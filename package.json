@@ -1,0 +1,59 @@
+{
+  "name": "volunteer-event",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run db:generate && npm run codegen && concurrently -k -n backend,frontend -c blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:frontend": "npm run dev --workspace @volunteer-event/frontend",
+    "dev:backend": "npm run dev --workspace @volunteer-event/backend",
+    "build": "npm run db:generate && npm run codegen && npm run build --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run db:generate && npm run codegen && npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "codegen": "graphql-codegen --config codegen.ts",
+    "db:up": "docker compose -f docker/docker-compose.yml up -d postgres",
+    "db:down": "docker compose -f docker/docker-compose.yml down",
+    "db:migrate": "npm run prisma:migrate --workspace @volunteer-event/backend",
+    "db:seed": "npm run prisma:seed --workspace @volunteer-event/backend",
+    "db:reset": "npm run prisma:reset --workspace @volunteer-event/backend",
+    "db:generate": "npm run prisma:generate --workspace @volunteer-event/backend",
+    "postinstall": "npm run db:generate",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.34.0",
+    "@graphql-codegen/cli": "^5.0.7",
+    "@graphql-codegen/typescript": "^4.1.6",
+    "@graphql-codegen/typescript-operations": "^4.6.1",
+    "@graphql-codegen/typescript-react-apollo": "^4.3.3",
+    "@graphql-codegen/typescript-resolvers": "^4.5.2",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.34.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^16.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.1.5",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.42.0"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{json,css,md,yml,yaml,graphql}": [
+      "prettier --write"
+    ]
+  }
+}

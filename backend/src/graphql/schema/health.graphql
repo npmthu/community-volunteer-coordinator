@@ -1,0 +1,7 @@
+type HealthStatus {
+  status: String!
+}
+
+type Query {
+  health: HealthStatus!
+}
