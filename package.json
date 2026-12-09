@@ -24,7 +24,7 @@
     "db:seed": "npm run prisma:seed --workspace @volunteer-event/backend",
     "db:reset": "npm run prisma:reset --workspace @volunteer-event/backend",
     "db:generate": "npm run prisma:generate --workspace @volunteer-event/backend",
-    "postinstall": "npm run db:generate",
+    "postinstall": "npm run db:generate && npm run codegen",
     "prepare": "husky"
   },
   "devDependencies": {

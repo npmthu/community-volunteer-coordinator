@@ -14,7 +14,8 @@ A volunteer-event web app skeleton built for a small team. It includes a React f
 From a fresh clone, run:
 
 ```sh
-nvm use
+nvm install 24.22.0
+nvm use 24.22.0
 cp .env.example .env
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
@@ -25,9 +26,29 @@ npm run db:seed
 npm run dev
 ```
 
-On PowerShell, copy the example files with `Copy-Item .env.example .env`, `Copy-Item backend/.env.example backend/.env`, and `Copy-Item frontend/.env.example frontend/.env`. Open <http://localhost:5173>. The home page requests `health` through Apollo Client and displays the backend status. The API is at <http://localhost:4000/graphql>; `GET /health` is also available.
+On PowerShell, copy the example files with `Copy-Item .env.example .env`, `Copy-Item backend/.env.example backend/.env`, and `Copy-Item frontend/.env.example frontend/.env`. `npm install` generates Prisma Client and the shared GraphQL types. Open <http://localhost:5173>. The home page requests `health` through Apollo Client and displays the backend status. The API is at <http://localhost:3000/graphql>; `GET /health` is also available.
 
 `npm run db:up` starts only PostgreSQL. The frontend and backend run as local Node processes. Stop them with Ctrl+C; stop the database with `npm run db:down`.
+
+## Run one app at a time
+
+After installing dependencies from the repository root, run app commands from that app's directory:
+
+```sh
+cd frontend
+npm run dev
+npm run build
+npm run typecheck
+```
+
+```sh
+cd backend
+npm run dev
+npm run build
+npm run typecheck
+```
+
+The frontend reads its API URLs from `frontend/.env`. The backend reads its database and port settings from `backend/.env`; PostgreSQL must be running for database-backed API operations.
 
 ## Common commands
 
@@ -46,7 +67,7 @@ On PowerShell, copy the example files with `Copy-Item .env.example .env`, `Copy-
 | `npm run db:seed`                   | Add one coordinator and two volunteers                 |
 | `npm run db:reset`                  | Reset the local database, apply migrations, and reseed |
 
-Prisma Client is generated during install. Generated Prisma and GraphQL types are gitignored because they are reproducible from the checked-in schema and operation documents. Root `dev`, `typecheck`, and `build` commands generate the required types before starting or checking the apps. Update the `.graphql` files, then run `npm run codegen`; do not edit generated output directly.
+Prisma Client and GraphQL types are generated during install. Generated Prisma and GraphQL types are gitignored because they are reproducible from the checked-in schema and operation documents. Root `dev`, `typecheck`, and `build` commands also generate the required types before starting or checking the apps. Update the `.graphql` files, then run `npm run codegen`; do not edit generated output directly.
 
 ## Repository map
 
@@ -59,7 +80,7 @@ Prisma Client is generated during install. Generated Prisma and GraphQL types ar
 
 ## Troubleshooting
 
-- **Port 5433, 4000, or 5173 is occupied:** stop the other process. For PostgreSQL, set a different `POSTGRES_PORT` in root `.env` and update the host port in `backend/.env`'s `DATABASE_URL` to match.
+- **Port 5433, 3000, or 5173 is occupied:** stop the other process. For PostgreSQL, set a different `POSTGRES_PORT` in root `.env` and update the host port in `backend/.env`'s `DATABASE_URL` to match.
 - **Docker is not running:** start Docker Desktop, then retry `npm run db:up`.
 - **Prisma Client is missing:** run `npm run db:generate` from the backend workspace with `npm run prisma:generate --workspace @volunteer-event/backend`, or rerun `npm install`.
 - **GraphQL codegen reports no documents:** confirm frontend `.graphql` files live under `frontend/src/` and match the configured glob.

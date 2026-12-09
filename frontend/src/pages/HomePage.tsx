@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useHealthQuery } from '../generated/graphql';
+import { buttonVariants } from '../lib/button-variants';
 
 export function HomePage() {
   const { data, loading, error } = useHealthQuery();
@@ -22,7 +23,10 @@ export function HomePage() {
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <Link
               to="/events"
-              className="rounded-full bg-emerald-800 px-6 py-3 font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-900"
+              className={buttonVariants({
+                size: 'lg',
+                className: 'shadow-sm hover:-translate-y-0.5',
+              })}
             >
               Find a volunteer event <span aria-hidden="true">→</span>
             </Link>

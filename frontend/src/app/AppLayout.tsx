@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import { buttonVariants } from '../lib/button-variants';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `text-sm font-medium transition hover:text-emerald-800 ${isActive ? 'text-emerald-800' : 'text-stone-600'}`;
@@ -32,7 +33,7 @@ export function AppLayout() {
             </NavLink>
             <NavLink
               to="/register"
-              className="rounded-full bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900"
+              className={buttonVariants({ size: 'sm' })}
             >
               Join your neighbors
             </NavLink>

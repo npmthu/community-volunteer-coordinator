@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const envSchema = z.object({
   DATABASE_URL: z.string().url(),
-  BACKEND_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  BACKEND_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
 });
 
