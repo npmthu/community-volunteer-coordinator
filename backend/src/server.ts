@@ -4,13 +4,12 @@ import cors from 'cors';
 import express from 'express';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PrismaClient } from '@prisma/client';
 import { env } from './config/env.js';
 import type { GraphQLContext } from './graphql/context.js';
 import { resolvers } from './graphql/resolvers/index.js';
+import { prisma } from './lib/prisma.js';
 import { errorHandler } from './middleware/error-handler.js';
 
-const prisma = new PrismaClient();
 const schemaDirectory = new URL('./graphql/schema/', import.meta.url);
 const typeDefs = [
   readFileSync(fileURLToPath(new URL('health.graphql', schemaDirectory)), 'utf8'),
