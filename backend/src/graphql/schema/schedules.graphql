@@ -1,0 +1,44 @@
+type Schedule {
+  volunteerId: Int!
+  shiftId: Int!
+  isAssigned: Boolean!
+  notes: String
+  createdAt: String!
+  updatedAt: String!
+  volunteer: User
+  shift: ScheduleShift
+}
+
+type ScheduleShift {
+  id: Int!
+  eventId: Int!
+  shiftName: String!
+  shiftDate: String!
+  startTime: String!
+  endTime: String!
+  quota: Int!
+}
+
+input CreateScheduleInput {
+  volunteerId: Int!
+  shiftId: Int!
+  isAssigned: Boolean = true
+  notes: String
+}
+
+input UpdateScheduleInput {
+  isAssigned: Boolean
+  notes: String
+}
+
+extend type Query {
+  schedules(shiftId: Int, volunteerId: Int, isAssigned: Boolean): [Schedule!]!
+  schedule(volunteerId: Int!, shiftId: Int!): Schedule
+  mySchedules: [Schedule!]!
+}
+
+extend type Mutation {
+  createSchedule(input: CreateScheduleInput!): Schedule!
+  updateSchedule(volunteerId: Int!, shiftId: Int!, input: UpdateScheduleInput!): Schedule!
+  deleteSchedule(volunteerId: Int!, shiftId: Int!): Boolean!
+}
