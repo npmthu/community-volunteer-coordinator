@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
 import type { GraphQLContext } from './graphql/context.js';
+import { createGraphQLContext } from './graphql/context.js';
 import { resolvers } from './graphql/resolvers/index.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler } from './middleware/error-handler.js';
@@ -14,6 +15,7 @@ const schemaDirectory = new URL('./graphql/schema/', import.meta.url);
 const typeDefs = [
   readFileSync(fileURLToPath(new URL('health.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('events.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('shift.graphql', schemaDirectory)), 'utf8'),
 ];
 const apollo = new ApolloServer<GraphQLContext>({
   typeDefs,
@@ -40,7 +42,7 @@ app.post('/upload', (_request, response) =>
 app.use(
   '/graphql',
   expressMiddleware(apollo, {
-    context: async () => ({ prisma, currentUser: null }),
+    context: async ({ req }) => createGraphQLContext(prisma, req.headers),
   }),
 );
 app.use(errorHandler);
