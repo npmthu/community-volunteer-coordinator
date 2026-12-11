@@ -1,0 +1,27 @@
+meta {
+  name: List shifts
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query {
+    shifts(eventId: "active-community-drive") {
+      id
+      name
+      shiftDate
+      startTime
+      endTime
+      quota
+      status
+      signedUpCount
+      slotsLeft
+    }
+  }
+}

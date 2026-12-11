@@ -169,7 +169,6 @@ model Attendance {
   status      AttendanceStatus @default(PENDING)
 
   schedule Schedule @relation(fields: [volunteerId, shiftId], references: [volunteerId, shiftId], onDelete: Cascade)
-
   @@id([volunteerId, shiftId])
   @@map("attendances")
 }

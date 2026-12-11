@@ -1,0 +1,23 @@
+meta {
+  name: Get shift
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query {
+    shift(id: "shift-morning") {
+      id
+      name
+      quota
+      signedUpCount
+      slotsLeft
+    }
+  }
+}

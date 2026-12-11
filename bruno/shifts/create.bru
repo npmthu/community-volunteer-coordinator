@@ -1,0 +1,35 @@
+meta {
+  name: Create shift
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  x-user-id: {{coordinatorId}}
+  Content-Type: application/json
+}
+
+body:graphql {
+  mutation {
+    createShift(input: {
+      eventId: "active-community-drive"
+      name: "Late Afternoon Sort"
+      shiftDate: "2026-12-14"
+      startTime: "15:00"
+      endTime: "18:00"
+      quota: 6
+    }) {
+      id
+      name
+      status
+      signedUpCount
+      slotsLeft
+    }
+  }
+}

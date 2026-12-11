@@ -1,0 +1,22 @@
+meta {
+  name: Failure - quota below sign-ups
+  type: graphql
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  x-user-id: {{coordinatorId}}
+  Content-Type: application/json
+}
+
+body:graphql {
+  mutation {
+    updateShift(id: "shift-morning", input: { quota: 0 }) { id }
+  }
+}

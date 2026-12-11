@@ -1,0 +1,53 @@
+type Shift {
+  id: Int!
+  eventId: Int!
+  shiftName: String!
+  shiftDate: String!
+  startTime: String!
+  endTime: String!
+  quota: Int!
+  description: String
+  expRequired: Boolean!
+  requiredSkills: [Skill!]!
+  signedUpCount: Int!
+  slotsLeft: Int!
+}
+
+type Skill {
+  id: Int!
+  name: String!
+}
+
+input CreateShiftInput {
+  eventId: Int!
+  shiftName: String!
+  shiftDate: String!
+  startTime: String!
+  endTime: String!
+  quota: Int!
+  description: String
+  expRequired: Boolean = false
+  skillIds: [Int!] = []
+}
+
+input UpdateShiftInput {
+  shiftName: String
+  shiftDate: String
+  startTime: String
+  endTime: String
+  quota: Int
+  description: String
+  expRequired: Boolean
+  skillIds: [Int!]
+}
+
+extend type Query {
+  shift(id: Int!): Shift
+  shifts(eventId: Int!): [Shift!]!
+}
+
+extend type Mutation {
+  createShift(input: CreateShiftInput!): Shift!
+  updateShift(id: Int!, input: UpdateShiftInput!): Shift!
+  deleteShift(id: Int!): Boolean!
+}
