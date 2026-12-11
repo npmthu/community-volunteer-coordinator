@@ -1,0 +1,22 @@
+meta {
+  name: Failure - cancelled shift edit
+  type: graphql
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  x-user-id: {{coordinatorId}}
+  Content-Type: application/json
+}
+
+body:graphql {
+  mutation {
+    updateShift(id: "shift-cancelled", input: { name: "Cannot edit" }) { id }
+  }
+}

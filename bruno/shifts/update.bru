@@ -1,0 +1,26 @@
+meta {
+  name: Update shift
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  x-user-id: {{coordinatorId}}
+  Content-Type: application/json
+}
+
+body:graphql {
+  mutation {
+    updateShift(id: "shift-afternoon", input: { quota: 10, status: CLOSED }) {
+      id
+      quota
+      status
+    }
+  }
+}
