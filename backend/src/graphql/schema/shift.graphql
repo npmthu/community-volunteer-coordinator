@@ -1,61 +1,53 @@
-enum ShiftStatus {
-  OPEN
-  CLOSED
-  CANCELLED
-}
-
 type Shift {
-  id: ID!
-  eventId: ID!
-  name: String!
+  id: Int!
+  eventId: Int!
+  shiftName: String!
   shiftDate: String!
   startTime: String!
   endTime: String!
   quota: Int!
   description: String
   expRequired: Boolean!
-  status: ShiftStatus!
   requiredSkills: [Skill!]!
   signedUpCount: Int!
   slotsLeft: Int!
 }
 
 type Skill {
-  id: ID!
+  id: Int!
   name: String!
 }
 
 input CreateShiftInput {
-  eventId: ID!
-  name: String!
+  eventId: Int!
+  shiftName: String!
   shiftDate: String!
   startTime: String!
   endTime: String!
   quota: Int!
   description: String
   expRequired: Boolean = false
-  skillIds: [ID!] = []
+  skillIds: [Int!] = []
 }
 
 input UpdateShiftInput {
-  name: String
+  shiftName: String
   shiftDate: String
   startTime: String
   endTime: String
   quota: Int
   description: String
   expRequired: Boolean
-  status: ShiftStatus
-  skillIds: [ID!]
+  skillIds: [Int!]
 }
 
 extend type Query {
-  shift(id: ID!): Shift
-  shifts(eventId: ID!): [Shift!]!
+  shift(id: Int!): Shift
+  shifts(eventId: Int!): [Shift!]!
 }
 
-type Mutation {
+extend type Mutation {
   createShift(input: CreateShiftInput!): Shift!
-  updateShift(id: ID!, input: UpdateShiftInput!): Shift!
-  deleteShift(id: ID!): Boolean!
+  updateShift(id: Int!, input: UpdateShiftInput!): Shift!
+  deleteShift(id: Int!): Boolean!
 }

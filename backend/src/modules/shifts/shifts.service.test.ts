@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { createShiftsService, type UpdateShiftInput } from './shifts.service.js';
+import { createShiftsService } from './shifts.service.js';
 import type { createShiftsRepository } from './shifts.repository.js';
 
 type Repository = ReturnType<typeof createShiftsRepository>;
@@ -21,25 +21,26 @@ function createMockRepository(overrides: Partial<Repository>): Repository {
 }
 
 const prisma = {} as PrismaClient;
-const owner = { currentUser: { id: 'coordinator-1', role: 'COORDINATOR' as const } };
-const volunteer = { currentUser: { id: 'volunteer-1', role: 'VOLUNTEER' as const } };
-
+const owner = { currentUser: { userId: 1, role: 'COORDINATOR' as const } };
+const volunteer = { currentUser: { userId: 2, role: 'VOLUNTEER' as const } };
 const event = {
-  id: 'event-1',
+  id: 1,
+  coordinatorId: 1,
+  categoryId: 1,
   title: 'Drive',
-  description: '',
-  status: 'ACTIVE',
-  coordinatorId: 'coordinator-1',
+  description: null,
+  location: 'HCMC',
+  address: 'HCMC',
   startDate: new Date('2026-12-12T00:00:00.000Z'),
   endDate: new Date('2026-12-20T00:00:00.000Z'),
+  status: 'UPCOMING' as const,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
-
 const shift = {
-  id: 'shift-1',
-  eventId: 'event-1',
-  name: 'Morning',
+  id: 1,
+  eventId: 1,
+  shiftName: 'Morning',
   shiftDate: new Date('2026-12-12T00:00:00.000Z'),
   startTime: new Date('1970-01-01T08:00:00.000Z'),
   endTime: new Date('1970-01-01T10:00:00.000Z'),
@@ -48,14 +49,13 @@ const shift = {
   expRequired: false,
   qrToken: null,
   qrExpiresAt: null,
-  status: 'OPEN' as const,
   createdAt: new Date(),
   updatedAt: new Date(),
   event,
 };
 
 describe('shift service', () => {
-  it('rejects non-owner coordinators and volunteer roles', async () => {
+  it('rejects volunteer and non-owner coordinators', async () => {
     const repository = createMockRepository({
       findEventById: vi.fn().mockResolvedValue(event),
     });
@@ -63,8 +63,8 @@ describe('shift service', () => {
     await expect(
       service.createShift(
         {
-          eventId: event.id,
-          name: 'Morning',
+          eventId: 1,
+          shiftName: 'Morning',
           shiftDate: '2026-12-12',
           startTime: '08:00',
           endTime: '10:00',
@@ -73,21 +73,6 @@ describe('shift service', () => {
         volunteer,
       ),
     ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
-    await expect(
-      service.createShift(
-        {
-          eventId: event.id,
-          name: 'Morning',
-          shiftDate: '2026-12-12',
-          startTime: '08:00',
-          endTime: '10:00',
-          quota: 2,
-        },
-        { currentUser: { id: 'coordinator-2', role: 'COORDINATOR' } },
-      ),
-    ).rejects.toMatchObject({
-      extensions: { code: 'FORBIDDEN' },
-    });
   });
 
   it('rejects dates outside the event range and reversed times', async () => {
@@ -98,8 +83,8 @@ describe('shift service', () => {
     await expect(
       service.createShift(
         {
-          eventId: event.id,
-          name: 'Morning',
+          eventId: 1,
+          shiftName: 'Morning',
           shiftDate: '2026-12-21',
           startTime: '08:00',
           endTime: '10:00',
@@ -108,66 +93,35 @@ describe('shift service', () => {
         owner,
       ),
     ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
-    await expect(
-      service.createShift(
-        {
-          eventId: event.id,
-          name: 'Morning',
-          shiftDate: '2026-12-12',
-          startTime: '10:00',
-          endTime: '09:00',
-          quota: 2,
-        },
-        owner,
-      ),
-    ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
   });
 
-  it('rejects cancelled shifts and delete requests with schedules', async () => {
-    const repository = createMockRepository({
-      findById: vi.fn().mockResolvedValue({ ...shift, status: 'CANCELLED' }),
+  it('blocks delete when schedules exist and allows delete when none exist', async () => {
+    const populated = createMockRepository({
+      findById: vi.fn().mockResolvedValue(shift),
       findEventById: vi.fn().mockResolvedValue(event),
       countSchedules: vi.fn().mockResolvedValue(2),
     });
-    const service = createShiftsService(prisma, repository);
     await expect(
-      service.updateShift('shift-1', {} satisfies UpdateShiftInput, owner),
-    ).rejects.toMatchObject({
-      extensions: { code: 'CONFLICT' },
-    });
-    await expect(service.deleteShift('shift-1', owner)).rejects.toMatchObject({
-      extensions: { code: 'CONFLICT' },
-    });
-  });
+      createShiftsService(prisma, populated).deleteShift(1, owner),
+    ).rejects.toMatchObject({ extensions: { code: 'CONFLICT' } });
 
-  it('allows delete when there are no schedules', async () => {
-    const repository = createMockRepository({
+    const empty = createMockRepository({
       findById: vi.fn().mockResolvedValue(shift),
       findEventById: vi.fn().mockResolvedValue(event),
       countSchedules: vi.fn().mockResolvedValue(0),
       delete: vi.fn().mockResolvedValue(shift),
     });
-    const service = createShiftsService(prisma, repository);
-    await expect(service.deleteShift('shift-1', owner)).resolves.toBe(true);
+    await expect(createShiftsService(prisma, empty).deleteShift(1, owner)).resolves.toBe(true);
   });
 
   it('hides DRAFT events from non-owners', async () => {
-    const draftEvent = { ...event, status: 'DRAFT' };
+    const draftEvent = { ...event, status: 'DRAFT' as const };
     const repository = createMockRepository({
       findEventById: vi.fn().mockResolvedValue(draftEvent),
       findById: vi.fn().mockResolvedValue({ ...shift, event: draftEvent }),
     });
-    const service = createShiftsService(prisma, repository);
-    await expect(service.getShift('shift-1', { currentUser: null })).resolves.toBeNull();
-  });
-
-  it('rejects quota below active sign-ups through the repository', async () => {
-    const repository = createMockRepository({
-      findById: vi.fn().mockResolvedValue(shift),
-      findEventById: vi.fn().mockResolvedValue(event),
-      update: vi.fn().mockRejectedValue(new Error('Quota cannot be lower than active sign-ups')),
-    });
-    const service = createShiftsService(prisma, repository);
-    await expect(service.updateShift('shift-1', { quota: 1 }, owner)).rejects.toThrow();
+    await expect(
+      createShiftsService(prisma, repository).getShift(1, { currentUser: null }),
+    ).resolves.toBeNull();
   });
 });

@@ -11,98 +11,164 @@ enum UserRole {
   VOLUNTEER
 }
 
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserGender {
+  MALE
+  FEMALE
+  OTHER
+}
+
 enum EventStatus {
   DRAFT
-  ACTIVE
+  UPCOMING
+  IN_PROGRESS
   COMPLETED
   CANCELLED
 }
 
-enum ShiftStatus {
-  OPEN
-  CLOSED
-  CANCELLED
-}
-
 enum AttendanceStatus {
+  PENDING
   PRESENT
   ABSENT
-  EXCUSED
 }
 
 model User {
-  id          String            @id @default(cuid())
-  email       String            @unique
-  name        String
-  role        UserRole          @default(VOLUNTEER)
-  events      Event[]           @relation("EventCoordinator")
-  schedules   Schedule[]
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
+  id          Int         @id @default(autoincrement()) @map("user_id")
+  status      UserStatus  @default(ACTIVE)
+  fullName    String      @map("full_name") @db.VarChar(100)
+  dateOfBirth DateTime?   @map("date_of_birth") @db.Date
+  email       String      @unique @db.VarChar(254)
+  password    String      @map("password_hash") @db.VarChar(255)
+  phone       String?     @db.VarChar(20)
+  role        UserRole
+  gender      UserGender?
+  location    String?     @db.VarChar(150)
+  isAvailable Boolean?    @map("is_available")
+  joinedDate  DateTime    @default(dbgenerated("CURRENT_DATE")) @map("joined_date") @db.Date
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at")
+
+  coordinatedEvents Event[]          @relation("EventCoordinator")
+  schedules         Schedule[]
+  volunteerSkills   VolunteerSkill[]
 
   @@map("users")
 }
 
+model Skill {
+  id        Int    @id @default(autoincrement()) @map("skill_id")
+  skillName String @unique @map("skill_name") @db.VarChar(100)
+
+  volunteerSkills VolunteerSkill[]
+  shiftSkills     ShiftSkillRequired[]
+
+  @@map("skills")
+}
+
+model VolunteerSkill {
+  volunteerId Int @map("volunteer_id")
+  skillId     Int @map("skill_id")
+
+  volunteer User  @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  skill     Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([volunteerId, skillId])
+  @@map("volunteer_skills")
+}
+
+model EventCategory {
+  id           Int    @id @default(autoincrement()) @map("category_id")
+  categoryName String @unique @map("category_name") @db.VarChar(100)
+
+  events Event[]
+
+  @@map("event_categories")
+}
+
 model Event {
-  id            String      @id @default(cuid())
-  title         String
-  description   String      @default("")
-  status        EventStatus @default(DRAFT)
-  coordinatorId String      @map("coordinator_id")
-  coordinator   User        @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  id            Int         @id @default(autoincrement()) @map("event_id")
+  coordinatorId Int         @map("coordinator_id")
+  categoryId    Int         @map("category_id")
+  title         String      @db.VarChar(150)
+  description   String?     @db.Text
+  location      String      @db.VarChar(150)
+  address       String      @db.VarChar(255)
   startDate     DateTime    @map("start_date") @db.Date
   endDate       DateTime    @map("end_date") @db.Date
-  shifts        Shift[]
+  status        EventStatus @default(DRAFT)
   createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @updatedAt @map("updated_at")
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at")
+
+  coordinator User          @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  category    EventCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shifts      Shift[]
 
   @@index([coordinatorId])
+  @@index([categoryId])
   @@map("events")
 }
 
 model Shift {
-  id          String     @id @default(cuid())
-  eventId     String     @map("event_id")
-  event       Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name        String
-  shiftDate   DateTime   @map("shift_date") @db.Date
-  startTime   DateTime   @map("start_time") @db.Time(0)
-  endTime     DateTime   @map("end_time") @db.Time(0)
+  id          Int       @id @default(autoincrement()) @map("shift_id")
+  eventId     Int       @map("event_id")
+  shiftName   String    @map("shift_name") @db.VarChar(100)
+  shiftDate   DateTime  @map("shift_date") @db.Date
+  startTime   DateTime  @map("start_time") @db.Time
+  endTime     DateTime  @map("end_time") @db.Time
   quota       Int
-  description String?
-  expRequired Boolean    @default(false) @map("exp_required")
-  qrToken     String?    @unique @map("qr_token")
-  qrExpiresAt DateTime?  @map("qr_expires_at")
-  status      ShiftStatus @default(OPEN)
-  schedules   Schedule[]
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+  description String?   @db.Text
+  expRequired Boolean   @default(false) @map("exp_required")
+  qrToken     String?   @unique @map("qr_token") @db.VarChar(255)
+  qrExpiresAt DateTime? @map("qr_expires_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
 
-  @@index([eventId])
+  event       Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  schedules   Schedule[]
+  shiftSkills ShiftSkillRequired[]
+
+  @@index([eventId, shiftDate])
   @@map("shifts")
 }
 
+model ShiftSkillRequired {
+  shiftId Int @map("shift_id")
+  skillId Int @map("skill_id")
+
+  shift Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([shiftId, skillId])
+  @@map("shift_skills_required")
+}
+
 model Schedule {
-  volunteerId String     @map("volunteer_id")
-  shiftId     String     @map("shift_id")
-  isAssigned  Boolean    @default(false) @map("is_assigned")
-  volunteer   User       @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
-  shift       Shift      @relation(fields: [shiftId], references: [id], onDelete: Restrict)
-  attendance  Attendance?
-  createdAt   DateTime   @default(now()) @map("created_at")
+  volunteerId Int      @map("volunteer_id")
+  shiftId     Int      @map("shift_id")
+  isAssigned  Boolean  @default(true) @map("is_assigned")
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  volunteer  User        @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  shift      Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  attendance Attendance?
 
   @@id([volunteerId, shiftId])
-  @@index([shiftId])
   @@map("schedules")
 }
 
 model Attendance {
-  volunteerId String           @map("volunteer_id")
-  shiftId     String           @map("shift_id")
-  schedule    Schedule         @relation(fields: [volunteerId, shiftId], references: [volunteerId, shiftId], onDelete: Cascade)
-  status      AttendanceStatus
-  recordedAt  DateTime         @default(now()) @map("recorded_at")
+  volunteerId Int              @map("volunteer_id")
+  shiftId     Int              @map("shift_id")
+  checkinTime DateTime?        @map("checkin_time")
+  status      AttendanceStatus @default(PENDING)
 
+  schedule Schedule @relation(fields: [volunteerId, shiftId], references: [volunteerId, shiftId], onDelete: Cascade)
   @@id([volunteerId, shiftId])
   @@map("attendances")
 }

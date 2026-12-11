@@ -1,5 +1,5 @@
 import type { PrismaClient, UserRole } from '@prisma/client';
-import { EventStatus, ShiftStatus } from '@prisma/client';
+import { EventStatus } from '@prisma/client';
 import { ZodError } from 'zod';
 import { badUserInput, conflict, forbidden, notFound, unauthenticated } from '../../lib/errors.js';
 import {
@@ -11,48 +11,48 @@ import { fromDbDate, fromDbTime, toDbDate, toDbTime } from './shifts.time.js';
 import { validateShiftRange } from './shifts.validation.js';
 
 export interface ShiftServiceContext {
-  currentUser: { id: string; role: UserRole } | null;
+  currentUser: { userId: number; role: UserRole } | null;
 }
 
 export interface CreateShiftInput {
-  eventId: string;
-  name: string;
+  eventId: number;
+  shiftName: string;
   shiftDate: string;
   startTime: string;
   endTime: string;
   quota: number;
   description?: string | null;
   expRequired?: boolean;
-  skillIds?: string[];
+  skillIds?: number[];
 }
 
 export interface UpdateShiftInput {
-  name?: string;
+  shiftName?: string;
   shiftDate?: string;
   startTime?: string;
   endTime?: string;
   quota?: number;
   description?: string | null;
   expRequired?: boolean;
-  status?: 'OPEN' | 'CLOSED' | 'CANCELLED';
-  skillIds?: string[];
+  skillIds?: number[];
 }
 
 export function createShiftsService(
   prisma: PrismaClient,
   repository = createShiftsRepository(prisma),
 ) {
-  async function requireCoordinatorOwner(eventId: string, ctx: ShiftServiceContext) {
+  async function requireCoordinatorOwner(eventId: number, ctx: ShiftServiceContext) {
     if (!ctx.currentUser) throw unauthenticated();
     if (ctx.currentUser.role !== 'COORDINATOR') throw forbidden('Coordinator role required.');
 
     const event = await repository.findEventById(eventId);
     if (!event) throw notFound('Event not found.');
-    if (event.coordinatorId !== ctx.currentUser.id) throw forbidden('You do not own this event.');
+    if (event.coordinatorId !== ctx.currentUser.userId)
+      throw forbidden('You do not own this event.');
     return event;
   }
 
-  async function requireShiftOwner(shiftId: string, ctx: ShiftServiceContext) {
+  async function requireShiftOwner(shiftId: number, ctx: ShiftServiceContext) {
     const shift = await repository.findById(shiftId);
     if (!shift) throw notFound('Shift not found.');
     await requireCoordinatorOwner(shift.eventId, ctx);
@@ -62,7 +62,7 @@ export function createShiftsService(
   function validateCreateRange(input: CreateShiftInput) {
     try {
       return validateShiftRange({
-        name: input.name,
+        shiftName: input.shiftName,
         shiftDate: input.shiftDate,
         startTime: input.startTime,
         endTime: input.endTime,
@@ -92,26 +92,21 @@ export function createShiftsService(
 
       const data: CreateShiftData = {
         eventId: input.eventId,
-        name: range.name,
+        shiftName: range.shiftName,
         shiftDate,
         startTime: toDbTime(range.startTime),
         endTime: toDbTime(range.endTime),
         quota: range.quota,
         description: range.description ?? null,
         expRequired: range.expRequired ?? false,
-        status: ShiftStatus.OPEN,
       };
       return repository.create(data);
     },
 
-    async updateShift(id: string, input: UpdateShiftInput, ctx: ShiftServiceContext) {
+    async updateShift(id: number, input: UpdateShiftInput, ctx: ShiftServiceContext) {
       const existing = await requireShiftOwner(id, ctx);
-      if (existing.status === ShiftStatus.CANCELLED) {
-        throw conflict('A cancelled shift cannot be edited.');
-      }
-
       const merged = {
-        name: input.name ?? existing.name,
+        shiftName: input.shiftName ?? existing.shiftName,
         shiftDate: input.shiftDate ?? fromDbDate(existing.shiftDate),
         startTime: input.startTime ?? fromDbTime(existing.startTime),
         endTime: input.endTime ?? fromDbTime(existing.endTime),
@@ -136,7 +131,7 @@ export function createShiftsService(
       }
 
       const data: UpdateShiftData = {
-        name: range.name,
+        shiftName: range.shiftName,
         shiftDate,
         startTime: toDbTime(range.startTime),
         endTime: toDbTime(range.endTime),
@@ -144,29 +139,27 @@ export function createShiftsService(
         description: range.description ?? null,
         expRequired: range.expRequired ?? false,
       };
-      if (input.status !== undefined) data.status = input.status;
-
       return repository.update(id, data);
     },
 
-    async deleteShift(id: string, ctx: ShiftServiceContext) {
+    async deleteShift(id: number, ctx: ShiftServiceContext) {
       await requireShiftOwner(id, ctx);
       const scheduleCount = await repository.countSchedules(id);
       if (scheduleCount > 0) {
-        throw conflict('Shift has sign-ups. Set it to CANCELLED instead.');
+        throw conflict('Shift has sign-ups and cannot be deleted.');
       }
       await repository.delete(id);
       return true;
     },
 
-    async getShift(id: string, ctx: ShiftServiceContext) {
+    async getShift(id: number, ctx: ShiftServiceContext) {
       const shift = await repository.findById(id);
       if (!shift) return null;
       if (shift.event.status === EventStatus.DRAFT) {
         if (
           !ctx.currentUser ||
           ctx.currentUser.role !== 'COORDINATOR' ||
-          shift.event.coordinatorId !== ctx.currentUser.id
+          shift.event.coordinatorId !== ctx.currentUser.userId
         ) {
           return null;
         }
@@ -174,14 +167,14 @@ export function createShiftsService(
       return shift;
     },
 
-    async listShifts(eventId: string, ctx: ShiftServiceContext) {
+    async listShifts(eventId: number, ctx: ShiftServiceContext) {
       const event = await repository.findEventById(eventId);
       if (!event) throw notFound('Event not found.');
       if (event.status === EventStatus.DRAFT) {
         if (
           !ctx.currentUser ||
           ctx.currentUser.role !== 'COORDINATOR' ||
-          event.coordinatorId !== ctx.currentUser.id
+          event.coordinatorId !== ctx.currentUser.userId
         ) {
           throw notFound('Event not found.');
         }

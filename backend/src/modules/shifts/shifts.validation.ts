@@ -12,7 +12,7 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 export const createShiftSchema = z
   .object({
-    name: z.string().trim().min(1).max(100),
+    shiftName: z.string().trim().min(1).max(100),
     shiftDate: dateSchema,
     startTime: timeSchema,
     endTime: timeSchema,
@@ -26,7 +26,7 @@ export const createShiftSchema = z
   });
 
 export function validateShiftRange(values: {
-  name: string;
+  shiftName: string;
   shiftDate: string;
   startTime: string;
   endTime: string;

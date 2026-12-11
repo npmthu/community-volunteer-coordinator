@@ -1,53 +1,34 @@
-import type { Resolvers, Shift, UpdateShiftInput } from '../../generated/resolver-types.js';
-import { ShiftStatus as GraphQLShiftStatus } from '../../generated/resolver-types.js';
-import type { ShiftStatus as PrismaShiftStatus } from '@prisma/client';
+import type { Resolvers, Shift } from '../../generated/resolver-types.js';
 import { createShiftsService } from '../../modules/shifts/shifts.service.js';
 import { fromDbDate, fromDbTime } from '../../modules/shifts/shifts.time.js';
 
 type DbShift = {
-  id: string;
-  eventId: string;
-  name: string;
+  id: number;
+  eventId: number;
+  shiftName: string;
   shiftDate: Date;
   startTime: Date;
   endTime: Date;
   quota: number;
   description: string | null;
   expRequired: boolean;
-  status: PrismaShiftStatus;
 };
-
-function mapStatus(status: PrismaShiftStatus): GraphQLShiftStatus {
-  if (status === 'CLOSED') return GraphQLShiftStatus.Closed;
-  if (status === 'CANCELLED') return GraphQLShiftStatus.Cancelled;
-  return GraphQLShiftStatus.Open;
-}
 
 function mapShift(shift: DbShift): Shift {
   return {
     id: shift.id,
     eventId: shift.eventId,
-    name: shift.name,
+    shiftName: shift.shiftName,
     shiftDate: fromDbDate(shift.shiftDate),
     startTime: fromDbTime(shift.startTime),
     endTime: fromDbTime(shift.endTime),
     quota: shift.quota,
     description: shift.description,
     expRequired: shift.expRequired,
-    status: mapStatus(shift.status),
     requiredSkills: [],
     signedUpCount: 0,
     slotsLeft: Math.max(shift.quota, 0),
   };
-}
-
-function mapStatusInput(
-  status: UpdateShiftInput['status'],
-): 'OPEN' | 'CLOSED' | 'CANCELLED' | undefined {
-  if (status === 'OPEN') return 'OPEN';
-  if (status === 'CLOSED') return 'CLOSED';
-  if (status === 'CANCELLED') return 'CANCELLED';
-  return undefined;
 }
 
 export const shiftResolvers: Resolvers = {
@@ -67,7 +48,7 @@ export const shiftResolvers: Resolvers = {
         .createShift(
           {
             eventId: args.input.eventId,
-            name: args.input.name,
+            shiftName: args.input.shiftName,
             shiftDate: args.input.shiftDate,
             startTime: args.input.startTime,
             endTime: args.input.endTime,
@@ -81,7 +62,8 @@ export const shiftResolvers: Resolvers = {
         .then(mapShift),
     updateShift: (_parent, args, context) => {
       const input: Parameters<ReturnType<typeof createShiftsService>['updateShift']>[1] = {};
-      if (args.input.name !== undefined && args.input.name !== null) input.name = args.input.name;
+      if (args.input.shiftName !== undefined && args.input.shiftName !== null)
+        input.shiftName = args.input.shiftName;
       if (args.input.shiftDate !== undefined && args.input.shiftDate !== null)
         input.shiftDate = args.input.shiftDate;
       if (args.input.startTime !== undefined && args.input.startTime !== null)
@@ -93,8 +75,6 @@ export const shiftResolvers: Resolvers = {
       if (args.input.description !== undefined) input.description = args.input.description;
       if (args.input.expRequired !== undefined && args.input.expRequired !== null)
         input.expRequired = args.input.expRequired;
-      const status = mapStatusInput(args.input.status);
-      if (status !== undefined) input.status = status;
       if (args.input.skillIds !== undefined) input.skillIds = args.input.skillIds ?? undefined;
       return createShiftsService(context.prisma)
         .updateShift(args.id, input, context)

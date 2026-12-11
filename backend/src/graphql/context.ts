@@ -1,34 +1,22 @@
 import type { PrismaClient } from '@prisma/client';
-import type { UserRole } from '@prisma/client';
 import DataLoader from 'dataloader';
-import type { IncomingHttpHeaders } from 'node:http';
+import type { Request } from 'express';
+import { prisma } from '../lib/prisma.js'; // import đúng instance prisma
+import { getUserFromToken, type AuthUser } from '../middleware/auth.js';
 
-export interface CurrentUser {
-  id: string;
-  role: UserRole;
-}
+export type CurrentUser = AuthUser | null;
 
 export interface GraphQLContext {
   prisma: PrismaClient;
-  currentUser: CurrentUser | null;
-  signedUpCountLoader: DataLoader<string, number>;
-  requiredSkillsLoader: DataLoader<string, Array<{ id: string; name: string }>>;
+  currentUser: CurrentUser;
+  req: Request;
+  signedUpCountLoader: DataLoader<number, number>;
+  requiredSkillsLoader: DataLoader<number, Array<{ id: number; name: string }>>;
 }
 
-export async function createGraphQLContext(
-  prisma: PrismaClient,
-  headers: IncomingHttpHeaders,
-): Promise<GraphQLContext> {
-  const headerUserId = headers['x-user-id'];
-  const userId = Array.isArray(headerUserId) ? headerUserId[0] : headerUserId;
-  const user = userId
-    ? await prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, role: true },
-      })
-    : null;
-
-  const signedUpCountLoader = new DataLoader<string, number>(async (ids) => {
+export const createContext = ({ req }: { req: Request }): GraphQLContext => {
+  const currentUser = getUserFromToken(req);
+  const signedUpCountLoader = new DataLoader<number, number>(async (ids) => {
     const counts = await prisma.schedule.groupBy({
       by: ['shiftId'],
       where: { shiftId: { in: [...ids] }, isAssigned: true },
@@ -37,15 +25,27 @@ export async function createGraphQLContext(
     const countsById = new Map(counts.map((count) => [count.shiftId, count._count._all]));
     return ids.map((id) => countsById.get(id) ?? 0);
   });
-
-  const requiredSkillsLoader = new DataLoader<string, Array<{ id: string; name: string }>>(
-    async (ids) => ids.map(() => []),
+  const requiredSkillsLoader = new DataLoader<number, Array<{ id: number; name: string }>>(
+    async (ids) => {
+      const records = await prisma.shiftSkillRequired.findMany({
+        where: { shiftId: { in: [...ids] } },
+        include: { skill: { select: { id: true, skillName: true } } },
+      });
+      const skillsByShift = new Map<number, Array<{ id: number; name: string }>>();
+      for (const record of records) {
+        const skills = skillsByShift.get(record.shiftId) ?? [];
+        skills.push({ id: record.skill.id, name: record.skill.skillName });
+        skillsByShift.set(record.shiftId, skills);
+      }
+      return ids.map((id) => skillsByShift.get(id) ?? []);
+    },
   );
 
   return {
     prisma,
-    currentUser: user,
+    currentUser,
+    req,
     signedUpCountLoader,
     requiredSkillsLoader,
   };
-}
+};

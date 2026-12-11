@@ -21,7 +21,7 @@ describe('shift time helpers', () => {
 describe('shift validation', () => {
   it('rejects impossible dates', () => {
     const result = createShiftSchema.safeParse({
-      name: 'Morning',
+      shiftName: 'Morning',
       shiftDate: '2026-02-30',
       startTime: '08:00',
       endTime: '10:00',
@@ -33,7 +33,7 @@ describe('shift validation', () => {
   it('rejects invalid time and reversed range', () => {
     expect(
       createShiftSchema.safeParse({
-        name: 'Morning',
+        shiftName: 'Morning',
         shiftDate: '2026-12-12',
         startTime: '25:00',
         endTime: '10:00',
@@ -42,7 +42,7 @@ describe('shift validation', () => {
     ).toBe(false);
     expect(
       createShiftSchema.safeParse({
-        name: 'Morning',
+        shiftName: 'Morning',
         shiftDate: '2026-12-12',
         startTime: '10:00',
         endTime: '10:00',
@@ -54,7 +54,7 @@ describe('shift validation', () => {
   it('rejects empty names and non-positive quotas', () => {
     expect(
       createShiftSchema.safeParse({
-        name: ' ',
+        shiftName: ' ',
         shiftDate: '2026-12-12',
         startTime: '08:00',
         endTime: '10:00',
