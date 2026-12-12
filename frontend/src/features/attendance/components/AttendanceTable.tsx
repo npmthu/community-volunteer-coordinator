@@ -7,18 +7,17 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/Table';
-import type { AttendanceRecord, AttendanceStatus } from '../hooks/useAttendance';
+import type { AttendanceRecord } from '../hooks/useAttendance';
 import { AttendanceRow } from './AttendanceRow';
 
 interface AttendanceTableProps {
   records: AttendanceRecord[];
-  onUpdateStatus: (id: string, status: AttendanceStatus) => void;
   onDelete: (id: string) => void;
 }
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 8;
 
-export function AttendanceTable({ records, onUpdateStatus, onDelete }: AttendanceTableProps) {
+export function AttendanceTable({ records, onDelete }: AttendanceTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
 
   const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
@@ -68,7 +67,6 @@ export function AttendanceTable({ records, onUpdateStatus, onDelete }: Attendanc
                   key={record.id}
                   index={(currentPage - 1) * PAGE_SIZE + idx}
                   record={record}
-                  onUpdateStatus={onUpdateStatus}
                   onDelete={onDelete}
                 />
               ))

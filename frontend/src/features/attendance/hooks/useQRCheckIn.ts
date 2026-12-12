@@ -10,6 +10,37 @@ interface UseQRCheckInParams {
   onVolunteerCheckedIn?: (shiftId: number) => void;
 }
 
+function getRemainingSecondsFromExpiresAt(expiresAt: string | null): number {
+  if (!expiresAt) return 0;
+  const expiresAtMs = new Date(expiresAt).getTime();
+  if (Number.isNaN(expiresAtMs)) return 0;
+  return Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 1000));
+}
+
+function normalizeSessionWithExpiry(session: QRCheckInSession): QRCheckInSession {
+  if (session.status !== 'ACTIVE') {
+    return {
+      ...session,
+      remainingSeconds: 0,
+    };
+  }
+
+  const remaining = getRemainingSecondsFromExpiresAt(session.expiresAt);
+  if (remaining <= 0) {
+    return {
+      ...session,
+      status: 'EXPIRED',
+      qrToken: null,
+      remainingSeconds: 0,
+    };
+  }
+
+  return {
+    ...session,
+    remainingSeconds: remaining,
+  };
+}
+
 export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheckInParams) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [sessionsByShift, setSessionsByShift] = useState<Record<number, QRCheckInSession>>({});
@@ -18,9 +49,17 @@ export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheck
     if (!selectedShift) return null;
 
     const existing = sessionsByShift[selectedShift.shiftId];
-    if (existing) return existing;
+    if (existing) {
+      return normalizeSessionWithExpiry(existing);
+    }
 
-    return {
+    const isActiveInitially =
+      selectedShift.initialStatus === 'ACTIVE' && selectedShift.initialRemainingSeconds > 0;
+    const expiresAt = isActiveInitially
+      ? new Date(Date.now() + selectedShift.initialRemainingSeconds * 1000).toISOString()
+      : null;
+
+    const rawSession: QRCheckInSession = {
       shiftId: selectedShift.shiftId,
       eventName: selectedShift.eventName,
       shiftName: selectedShift.shiftName,
@@ -28,32 +67,32 @@ export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheck
       startTime: selectedShift.startTime,
       endTime: selectedShift.endTime,
       allowedFromLabel: selectedShift.allowedFromLabel,
-      status: selectedShift.initialStatus,
-      qrToken:
-        selectedShift.initialStatus === 'ACTIVE'
-          ? `SHIFT-${selectedShift.shiftId}-TOKEN-DEMO`
-          : null,
-      expiresAt:
-        selectedShift.initialStatus === 'ACTIVE'
-          ? new Date(Date.now() + selectedShift.initialRemainingSeconds * 1000).toISOString()
-          : null,
-      remainingSeconds:
-        selectedShift.initialStatus === 'ACTIVE' ? selectedShift.initialRemainingSeconds : 0,
+      status: isActiveInitially
+        ? 'ACTIVE'
+        : selectedShift.initialStatus === 'ACTIVE'
+          ? 'EXPIRED'
+          : selectedShift.initialStatus,
+      qrToken: isActiveInitially ? `SHIFT-${selectedShift.shiftId}-TOKEN-DEMO` : null,
+      expiresAt,
+      remainingSeconds: isActiveInitially ? selectedShift.initialRemainingSeconds : 0,
       totalAssigned: selectedShift.totalAssigned,
       totalCheckedIn: selectedShift.totalCheckedIn,
     };
+
+    return normalizeSessionWithExpiry(rawSession);
   }, [selectedShift, sessionsByShift]);
 
-  // Đếm ngược mỗi giây khi phiên đang ACTIVE
+  // Đồng bộ countdown theo mốc expiresAt thực tế mỗi giây và tự chuyển EXPIRED khi hết hạn
   useEffect(() => {
     if (!currentSession || currentSession.status !== 'ACTIVE') return;
 
-    const timer = window.setInterval(() => {
+    const syncCountdown = () => {
       setSessionsByShift((prev) => {
         const active = prev[currentSession.shiftId] ?? currentSession;
         if (active.status !== 'ACTIVE') return prev;
 
-        if (active.remainingSeconds <= 1) {
+        const remaining = getRemainingSecondsFromExpiresAt(active.expiresAt);
+        if (remaining <= 0) {
           return {
             ...prev,
             [active.shiftId]: {
@@ -65,15 +104,20 @@ export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheck
           };
         }
 
+        if (active.remainingSeconds === remaining) return prev;
+
         return {
           ...prev,
           [active.shiftId]: {
             ...active,
-            remainingSeconds: active.remainingSeconds - 1,
+            remainingSeconds: remaining,
           },
         };
       });
-    }, 1000);
+    };
+
+    syncCountdown();
+    const timer = window.setInterval(syncCountdown, 1000);
 
     return () => window.clearInterval(timer);
   }, [currentSession]);
@@ -89,13 +133,11 @@ export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheck
     if (!selectedShift || !currentSession) return;
     if (currentSession.status === 'NOT_AVAILABLE') return;
 
-    setSessionsByShift((prev) => {
-      if (prev[currentSession.shiftId]) return prev;
-      return {
-        ...prev,
-        [currentSession.shiftId]: currentSession,
-      };
-    });
+    const normalized = normalizeSessionWithExpiry(currentSession);
+    setSessionsByShift((prev) => ({
+      ...prev,
+      [normalized.shiftId]: normalized,
+    }));
     setIsModalOpen(true);
   }, [selectedShift, currentSession]);
 
@@ -129,7 +171,8 @@ export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheck
     if (currentSession.totalCheckedIn >= currentSession.totalAssigned) return;
 
     setSessionsByShift((prev) => {
-      const base = prev[currentSession.shiftId] ?? currentSession;
+      const base = normalizeSessionWithExpiry(prev[currentSession.shiftId] ?? currentSession);
+      if (base.status !== 'ACTIVE') return prev;
       const nextCount = Math.min(base.totalAssigned, base.totalCheckedIn + 1);
       return {
         ...prev,
@@ -153,6 +196,7 @@ export function useQRCheckIn({ selectedShift, onVolunteerCheckedIn }: UseQRCheck
         ...currentSession,
         status: 'EXPIRED',
         qrToken: null,
+        expiresAt: null,
         remainingSeconds: 0,
       },
     }));

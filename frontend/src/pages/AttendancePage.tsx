@@ -1,3 +1,4 @@
+import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/assets/attendanceBanner';
 import { Link } from 'react-router-dom';
 import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
@@ -14,9 +15,6 @@ import {
   SelectValue,
 } from '@/shared/components/Select';
 
-const HERO_BANNER_IMAGE =
-  'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=1600&q=80';
-
 export function AttendancePage() {
   const {
     records,
@@ -32,7 +30,7 @@ export function AttendancePage() {
     setFilterDate,
     filterShift,
     setFilterShift,
-    updateAttendanceStatus,
+
     deleteAttendance,
     markOneVolunteerCheckedInByShift,
   } = useAttendance();
@@ -59,7 +57,7 @@ export function AttendancePage() {
       {/* Hero Banner + Floating Navbar */}
       <div
         className="relative h-56 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${HERO_BANNER_IMAGE})` }}
+        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
       >
         <div className="absolute inset-0 bg-black/55" />
 
@@ -179,7 +177,7 @@ export function AttendancePage() {
         {/* Bảng danh sách */}
         <AttendanceTable
           records={records}
-          onUpdateStatus={updateAttendanceStatus}
+
           onDelete={deleteAttendance}
         />
 
