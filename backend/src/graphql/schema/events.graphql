@@ -1,8 +1,71 @@
+enum EventStatus {
+  DRAFT
+  UPCOMING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+type EventCategory {
+  id: Int!
+  categoryName: String!
+}
+
+type EventCoordinator {
+  id: Int!
+  fullName: String!
+  email: String!
+}
+
 type Event {
   id: Int!
+  coordinatorId: Int!
+  categoryId: Int!
   title: String!
+  description: String
+  location: String!
+  address: String!
+  startDate: String!
+  endDate: String!
+  status: EventStatus!
+  createdAt: String!
+  updatedAt: String!
+  coordinator: EventCoordinator
+  category: EventCategory
+}
+
+input CreateEventInput {
+  coordinatorId: Int!
+  categoryId: Int!
+  title: String!
+  description: String
+  location: String!
+  address: String!
+  startDate: String!
+  endDate: String!
+  status: EventStatus = DRAFT
+}
+
+input UpdateEventInput {
+  coordinatorId: Int
+  categoryId: Int
+  title: String
+  description: String
+  location: String
+  address: String
+  startDate: String
+  endDate: String
+  status: EventStatus
 }
 
 extend type Query {
-  events: [Event!]!
+  events(status: EventStatus, categoryId: Int, location: String): [Event!]!
+  event(id: Int!): Event
+  eventCategories: [EventCategory!]!
+}
+
+extend type Mutation {
+  createEvent(input: CreateEventInput!): Event!
+  updateEvent(id: Int!, input: UpdateEventInput!): Event!
+  deleteEvent(id: Int!): Boolean!
 }
