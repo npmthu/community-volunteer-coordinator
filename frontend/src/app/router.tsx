@@ -1,11 +1,14 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
+import { CoordinatorRoute } from './CoordinatorRoute';
 import { LandingPage } from '../pages/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
 import { EventDetailPage } from '../pages/EventDetailPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
+import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 
 export const router = createBrowserRouter([
   {
@@ -14,6 +17,14 @@ export const router = createBrowserRouter([
       { path: '/', element: <LandingPage /> },
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
+      { path: '/coordinator/events', element: <EventsManagementPage /> },
+      {
+        element: <CoordinatorRoute />,
+        children: [
+          { path: '/coordinator/events/new', element: <EventFormPage /> },
+          { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
+        ],
+      },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '*', element: <NotFoundPage /> },
