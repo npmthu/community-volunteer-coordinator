@@ -1,0 +1,55 @@
+enum AttendanceStatus {
+  PENDING
+  PRESENT
+  ABSENT
+}
+
+type AttendanceVolunteer {
+  id: Int!
+  email: String!
+  fullName: String!
+  role: UserRole!
+}
+
+type AttendanceShift {
+  id: Int!
+  eventId: Int!
+  shiftName: String!
+  shiftDate: String!
+  startTime: String!
+  endTime: String!
+  quota: Int!
+}
+
+type Attendance {
+  volunteerId: Int!
+  shiftId: Int!
+  checkinTime: String
+  status: AttendanceStatus!
+  volunteer: AttendanceVolunteer
+  shift: AttendanceShift
+}
+
+input CreateAttendanceInput {
+  volunteerId: Int!
+  shiftId: Int!
+  status: AttendanceStatus = PENDING
+  checkinTime: String
+}
+
+input UpdateAttendanceInput {
+  status: AttendanceStatus
+  checkinTime: String
+}
+
+extend type Query {
+  attendances(shiftId: Int, volunteerId: Int, status: AttendanceStatus): [Attendance!]!
+  attendance(volunteerId: Int!, shiftId: Int!): Attendance
+  myAttendances: [Attendance!]!
+}
+
+extend type Mutation {
+  createAttendance(input: CreateAttendanceInput!): Attendance!
+  updateAttendance(volunteerId: Int!, shiftId: Int!, input: UpdateAttendanceInput!): Attendance!
+  deleteAttendance(volunteerId: Int!, shiftId: Int!): Boolean!
+}
