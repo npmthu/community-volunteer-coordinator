@@ -11,6 +11,7 @@ export interface GraphQLContext {
   currentUser: CurrentUser;
   req: Request;
   signedUpCountLoader: DataLoader<number, number>;
+  viewerSignedUpLoader: DataLoader<number, boolean>;
   requiredSkillsLoader: DataLoader<number, Array<{ id: number; name: string }>>;
 }
 
@@ -24,6 +25,19 @@ export const createContext = ({ req }: { req: Request }): GraphQLContext => {
     });
     const countsById = new Map(counts.map((count) => [count.shiftId, count._count._all]));
     return ids.map((id) => countsById.get(id) ?? 0);
+  });
+  const viewerSignedUpLoader = new DataLoader<number, boolean>(async (ids) => {
+    if (!currentUser) return ids.map(() => false);
+    const schedules = await prisma.schedule.findMany({
+      where: {
+        volunteerId: currentUser.userId,
+        shiftId: { in: [...ids] },
+        isAssigned: true,
+      },
+      select: { shiftId: true },
+    });
+    const signedUpShiftIds = new Set(schedules.map((schedule) => schedule.shiftId));
+    return ids.map((id) => signedUpShiftIds.has(id));
   });
   const requiredSkillsLoader = new DataLoader<number, Array<{ id: number; name: string }>>(
     async (ids) => {
@@ -46,6 +60,7 @@ export const createContext = ({ req }: { req: Request }): GraphQLContext => {
     currentUser,
     req,
     signedUpCountLoader,
+    viewerSignedUpLoader,
     requiredSkillsLoader,
   };
 };
