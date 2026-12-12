@@ -1,75 +1,110 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { z } from 'zod';
 import { Button } from '@/shared/components/Button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/Select';
 import {
   DEMO_CATEGORIES,
   getEvents,
   nextEventId,
   saveEvents,
   type DemoEvent,
-  type EventStatus,
 } from '../data/eventsStore';
 
-const emptyForm = {
-  title: '',
-  description: '',
-  location: '',
-  address: '',
-  categoryId: '1',
-  startDate: '',
-  endDate: '',
-  status: 'DRAFT' as EventStatus,
-};
+const EVENT_STATUS_OPTIONS = [
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+] as const;
+
+const eventFormSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Event title is required.')
+      .max(150, 'Maximum 150 characters allowed.'),
+    description: z.string().trim(),
+    categoryId: z.string().min(1, 'Please select a category.'),
+    location: z.string().trim().min(1, 'Location / City is required.'),
+    address: z.string().trim().min(1, 'Detailed address is required.'),
+    startDate: z.string().min(1, 'Start date is required.'),
+    endDate: z.string().min(1, 'End date is required.'),
+    status: z.enum(['DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED']),
+  })
+  .refine((data) => !data.startDate || !data.endDate || data.endDate >= data.startDate, {
+    message: 'End date must be on or after start date.',
+    path: ['endDate'],
+  });
+
+type EventFormValues = z.infer<typeof eventFormSchema>;
 
 export function EventFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const existing = id ? getEvents().find((event) => event.id === Number(id)) : undefined;
-  const [form, setForm] = useState(
-    existing
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<EventFormValues>({
+    resolver: zodResolver(eventFormSchema),
+    defaultValues: existing
       ? {
           title: existing.title,
           description: existing.description,
+          categoryId: String(existing.categoryId),
           location: existing.location,
           address: existing.address,
-          categoryId: String(existing.categoryId),
           startDate: existing.startDate,
           endDate: existing.endDate,
           status: existing.status,
         }
-      : emptyForm,
-  );
-  const [error, setError] = useState('');
+      : {
+          title: '',
+          description: '',
+          categoryId: '1',
+          location: '',
+          address: '',
+          startDate: '',
+          endDate: '',
+          status: 'DRAFT',
+        },
+  });
+
+  const titleValue = watch('title') ?? '';
+  const startDateValue = watch('startDate') ?? '';
+
   const fieldClass =
     'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
   const labelClass = 'text-sm font-semibold text-slate-700';
 
-  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError('');
-    if (!form.title.trim() || form.title.trim().length > 150)
-      return setError('Enter an event title (maximum 150 characters).');
-    if (!form.location.trim() || !form.address.trim())
-      return setError('Location and detailed address are required.');
-    if (!form.startDate || !form.endDate) return setError('Start date and end date are required.');
-    if (form.endDate < form.startDate) return setError('End date must be on or after start date.');
+  function onSubmit(values: EventFormValues) {
     const events = getEvents();
     const payload: DemoEvent = {
       id: existing?.id ?? nextEventId(events),
-      title: form.title.trim(),
-      description: form.description.trim(),
-      location: form.location.trim(),
-      address: form.address.trim(),
-      categoryId: Number(form.categoryId),
-      startDate: form.startDate,
-      endDate: form.endDate,
-      status: form.status,
+      title: values.title.trim(),
+      description: (values.description ?? '').trim(),
+      location: values.location.trim(),
+      address: values.address.trim(),
+      categoryId: Number(values.categoryId),
+      startDate: values.startDate,
+      endDate: values.endDate,
+      status: values.status,
     };
+
     saveEvents(
       existing
         ? events.map((item) => (item.id === existing.id ? payload : item))
@@ -78,7 +113,7 @@ export function EventFormPage() {
     navigate('/coordinator/events');
   }
 
-  if (id && !existing)
+  if (id && !existing) {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16">
         <h1 className="text-2xl font-bold">Event not found</h1>
@@ -87,6 +122,7 @@ export function EventFormPage() {
         </Link>
       </section>
     );
+  }
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
@@ -97,6 +133,7 @@ export function EventFormPage() {
         <ArrowLeft className="h-4 w-4" />
         Back to events
       </Link>
+
       <div className="mt-5">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">
           Coordinator workspace
@@ -108,8 +145,10 @@ export function EventFormPage() {
           Fill in the event details. Fields marked * are required.
         </p>
       </div>
+
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
         className="mt-7 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
       >
         <div>
@@ -118,15 +157,21 @@ export function EventFormPage() {
           </label>
           <input
             id="event-title"
-            required
             maxLength={150}
-            value={form.title}
-            onChange={(e) => update('title', e.target.value)}
+            {...register('title')}
             className={fieldClass}
             placeholder="e.g. Community clean-up day"
           />
-          <p className="mt-1 text-right text-xs text-slate-400">{form.title.length}/150</p>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            {errors.title ? (
+              <p className="text-xs font-medium text-red-600">{errors.title.message}</p>
+            ) : (
+              <span />
+            )}
+            <p className="text-xs text-slate-400">{titleValue.length}/150</p>
+          </div>
         </div>
+
         <div>
           <label className={labelClass} htmlFor="event-description">
             Description
@@ -134,113 +179,136 @@ export function EventFormPage() {
           <textarea
             id="event-description"
             rows={4}
-            value={form.description}
-            onChange={(e) => update('description', e.target.value)}
+            {...register('description')}
             className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             placeholder="Describe the purpose and activities..."
           />
         </div>
+
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label className={labelClass} htmlFor="event-category">
               Category *
             </label>
-            <select
-              id="event-category"
-              required
-              value={form.categoryId}
-              onChange={(e) => update('categoryId', e.target.value)}
-              className={fieldClass}
-            >
-              {DEMO_CATEGORIES.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+            <Controller
+              name="categoryId"
+              control={control}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger
+                    id="event-category"
+                    className="mt-1.5 h-11 w-full rounded-xl border-slate-200 bg-white px-3 text-sm"
+                  >
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEMO_CATEGORIES.map((category) => (
+                      <SelectItem key={category.id} value={String(category.id)}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.categoryId && (
+              <p className="mt-1 text-xs font-medium text-red-600">{errors.categoryId.message}</p>
+            )}
           </div>
+
           <div>
             <label className={labelClass} htmlFor="event-location">
               Location / City *
             </label>
             <input
               id="event-location"
-              required
-              value={form.location}
-              onChange={(e) => update('location', e.target.value)}
+              {...register('location')}
               className={fieldClass}
               placeholder="e.g. Ho Chi Minh City"
             />
+            {errors.location && (
+              <p className="mt-1 text-xs font-medium text-red-600">{errors.location.message}</p>
+            )}
           </div>
         </div>
+
         <div>
           <label className={labelClass} htmlFor="event-address">
             Detailed address *
           </label>
           <input
             id="event-address"
-            required
-            value={form.address}
-            onChange={(e) => update('address', e.target.value)}
+            {...register('address')}
             className={fieldClass}
             placeholder="Street, ward, district..."
           />
+          {errors.address && (
+            <p className="mt-1 text-xs font-medium text-red-600">{errors.address.message}</p>
+          )}
         </div>
+
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label className={labelClass} htmlFor="event-start">
               Start date *
             </label>
-            <input
-              id="event-start"
-              required
-              type="date"
-              value={form.startDate}
-              onChange={(e) => update('startDate', e.target.value)}
-              className={fieldClass}
-            />
+            <input id="event-start" type="date" {...register('startDate')} className={fieldClass} />
+            {errors.startDate && (
+              <p className="mt-1 text-xs font-medium text-red-600">{errors.startDate.message}</p>
+            )}
           </div>
+
           <div>
             <label className={labelClass} htmlFor="event-end">
               End date *
             </label>
             <input
               id="event-end"
-              required
               type="date"
-              min={form.startDate || undefined}
-              value={form.endDate}
-              onChange={(e) => update('endDate', e.target.value)}
+              min={startDateValue || undefined}
+              {...register('endDate')}
               className={fieldClass}
             />
+            {errors.endDate && (
+              <p className="mt-1 text-xs font-medium text-red-600">{errors.endDate.message}</p>
+            )}
           </div>
         </div>
+
         <div>
           <label className={labelClass} htmlFor="event-status">
             Status
           </label>
-          <select
-            id="event-status"
-            value={form.status}
-            onChange={(e) => update('status', e.target.value as EventStatus)}
-            className={fieldClass}
-          >
-            <option value="DRAFT">Draft</option>
-            <option value="ACTIVE">Active</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
+          <Controller
+            name="status"
+            control={control}
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger
+                  id="event-status"
+                  className="mt-1.5 h-11 w-full rounded-xl border-slate-200 bg-white px-3 text-sm"
+                >
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {EVENT_STATUS_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
         </div>
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+
         <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-5 sm:flex-row">
           <Button asChild type="button" variant="outline">
             <Link to="/coordinator/events">Cancel</Link>
           </Button>
-          <Button type="submit">{existing ? 'Save changes' : 'Create event'}</Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {existing ? 'Save changes' : 'Create event'}
+          </Button>
         </div>
       </form>
     </section>

@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
+import { CoordinatorRoute } from './CoordinatorRoute';
 import { LandingPage } from '../pages/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
 import { EventDetailPage } from '../pages/EventDetailPage';
@@ -17,8 +18,13 @@ export const router = createBrowserRouter([
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/coordinator/events', element: <EventsManagementPage /> },
-      { path: '/coordinator/events/new', element: <EventFormPage /> },
-      { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
+      {
+        element: <CoordinatorRoute />,
+        children: [
+          { path: '/coordinator/events/new', element: <EventFormPage /> },
+          { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
+        ],
+      },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '*', element: <NotFoundPage /> },

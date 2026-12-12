@@ -61,9 +61,6 @@ export function Header({ user, onSignOut, isSigningOut = false }: HeaderProps) {
           <NavLink to="/events" className={navLinkClass}>
             Explore events
           </NavLink>
-          <NavLink to="/coordinator/events" className={navLinkClass}>
-            Manage events
-          </NavLink>
 
           {user ? (
             <div className="relative" ref={dropdownRef}>
