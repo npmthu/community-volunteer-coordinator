@@ -1,0 +1,55 @@
+query GetShifts($eventId: Int!) {
+  shifts(eventId: $eventId) {
+    id
+    eventId
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
+    requiredSkills {
+      id
+      name
+    }
+  }
+}
+
+mutation CreateShift($input: CreateShiftInput!) {
+  createShift(input: $input) {
+    id
+    eventId
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
+  }
+}
+
+mutation UpdateShift($id: Int!, $input: UpdateShiftInput!) {
+  updateShift(id: $id, input: $input) {
+    id
+    eventId
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
+  }
+}
+
+mutation DeleteShift($id: Int!) {
+  deleteShift(id: $id)
+}
