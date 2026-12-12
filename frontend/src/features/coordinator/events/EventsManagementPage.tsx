@@ -1,0 +1,414 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Plus,
+  Search,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
+import { Badge } from '@/shared/components/Badge';
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/Select';
+import {
+  DEMO_CATEGORIES,
+  formatEventDate,
+  getCategoryName,
+  getEvents,
+  saveEvents,
+  type DemoEvent,
+  type EventStatus,
+} from '../data/eventsStore';
+
+type TimeTab = 'ALL' | 'PAST' | 'PRESENT' | 'UPCOMING';
+
+const TIME_TABS: TimeTab[] = ['ALL', 'PAST', 'PRESENT', 'UPCOMING'];
+const PAGE_SIZE = 5;
+
+const statusVariant: Record<EventStatus, 'success' | 'warning' | 'secondary' | 'destructive'> = {
+  ACTIVE: 'success',
+  DRAFT: 'warning',
+  COMPLETED: 'secondary',
+  CANCELLED: 'destructive',
+};
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function EventsManagementPage() {
+  const [events, setEvents] = useState<DemoEvent[]>(getEvents);
+  const [activeTab, setActiveTab] = useState<TimeTab>('ALL');
+  const [search, setSearch] = useState('');
+  const [location, setLocation] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState<DemoEvent | null>(null);
+
+  const today = useMemo(() => getTodayIsoDate(), []);
+
+  const locations = useMemo(
+    () => [...new Set(events.map((event) => event.location))].sort(),
+    [events],
+  );
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return events.filter((event) => {
+      const matchesTab =
+        activeTab === 'ALL' ||
+        (activeTab === 'PAST' && event.endDate < today) ||
+        (activeTab === 'PRESENT' && event.startDate <= today && event.endDate >= today) ||
+        (activeTab === 'UPCOMING' && event.startDate > today);
+
+      const matchesSearch =
+        !query || `${event.title} ${event.location} ${event.address}`.toLowerCase().includes(query);
+
+      const matchesLocation = !location || location === 'ALL' || event.location === location;
+      const matchesCategory =
+        !category || category === 'ALL' || String(event.categoryId) === category;
+      const matchesFromDate = !fromDate || event.endDate >= fromDate;
+      const matchesToDate = !toDate || event.startDate <= toDate;
+
+      return (
+        matchesTab &&
+        matchesSearch &&
+        matchesLocation &&
+        matchesCategory &&
+        matchesFromDate &&
+        matchesToDate
+      );
+    });
+  }, [events, activeTab, search, location, category, fromDate, toDate, today]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+  const paginatedEvents = filtered.slice(startIndex, startIndex + PAGE_SIZE);
+
+  const showingFrom = filtered.length === 0 ? 0 : startIndex + 1;
+  const showingTo = Math.min(startIndex + PAGE_SIZE, filtered.length);
+
+  function resetPage() {
+    setPage(1);
+  }
+
+  function deleteEvent() {
+    if (!deleteTarget) return;
+    const next = events.filter((event) => event.id !== deleteTarget.id);
+    saveEvents(next);
+    setEvents(next);
+    setDeleteTarget(null);
+  }
+
+  return (
+    <div className="min-h-screen bg-[#E2EBE4] text-[#243026]">
+      <div className="relative overflow-hidden bg-[#1E2620] px-4 py-14 text-center text-white sm:py-16">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at top, rgba(88, 112, 92, 0.38), rgba(20, 26, 22, 0.92))',
+          }}
+        />
+        <div className="relative mx-auto max-w-4xl">
+          <h1 className="text-3xl font-extrabold tracking-wide uppercase sm:text-4xl">EVENTS</h1>
+          <p className="mt-2 text-sm text-white/80 sm:text-base">Manage and track event shifts</p>
+        </div>
+      </div>
+
+      <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#C6D1C9] pb-0 sm:flex-row sm:items-end">
+          <div>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E3A30] transition hover:text-[#3F5139]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Home
+            </Link>
+
+            <div className="mt-3 flex items-center gap-2 sm:gap-5">
+              {TIME_TABS.map((tab) => {
+                const isActive = activeTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab);
+                      resetPage();
+                    }}
+                    className={`cursor-pointer border-b-[3px] px-3 pb-2.5 text-xs font-bold tracking-wider transition ${
+                      isActive
+                        ? 'border-[#3F5139] text-[#243026]'
+                        : 'border-transparent text-[#5A685D] hover:text-[#243026]'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pb-3">
+            <Link
+              to="/coordinator/events/new"
+              className="inline-flex items-center gap-2 rounded-full bg-[#3F5139] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#33422E]"
+            >
+              <Plus className="h-4 w-4" />
+              Create Event
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.45fr)_repeat(4,minmax(130px,1fr))]">
+          <div className="relative">
+            <input
+              aria-label="Search an event"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                resetPage();
+              }}
+              placeholder="Search an event"
+              className="h-10 w-full rounded-full border border-transparent bg-white pl-4 pr-10 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
+            />
+            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A685D]" />
+          </div>
+
+          <Select
+            value={location}
+            onValueChange={(value) => {
+              setLocation(value);
+              resetPage();
+            }}
+          >
+            <SelectTrigger
+              aria-label="Location"
+              className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
+            >
+              <SelectValue placeholder="Location" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Locations</SelectItem>
+              {locations.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <input
+            type={fromDate ? 'date' : 'text'}
+            onFocus={(e) => {
+              e.currentTarget.type = 'date';
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.value) e.currentTarget.type = 'text';
+            }}
+            placeholder="From Date"
+            aria-label="From Date"
+            value={fromDate}
+            onChange={(event) => {
+              setFromDate(event.target.value);
+              resetPage();
+            }}
+            className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
+          />
+
+          <input
+            type={toDate ? 'date' : 'text'}
+            onFocus={(e) => {
+              e.currentTarget.type = 'date';
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.value) e.currentTarget.type = 'text';
+            }}
+            placeholder="To Date"
+            aria-label="To Date"
+            min={fromDate || undefined}
+            value={toDate}
+            onChange={(event) => {
+              setToDate(event.target.value);
+              resetPage();
+            }}
+            className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
+          />
+
+          <Select
+            value={category}
+            onValueChange={(value) => {
+              setCategory(value);
+              resetPage();
+            }}
+          >
+            <SelectTrigger
+              aria-label="Category"
+              className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
+            >
+              <SelectValue placeholder="Category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Categories</SelectItem>
+              {DEMO_CATEGORIES.map((item) => (
+                <SelectItem key={item.id} value={String(item.id)}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="mt-5 hidden grid-cols-[minmax(0,2.2fr)_1.1fr_1.2fr_120px_90px] items-center gap-4 rounded-full bg-[#CBD4CD] px-6 py-3 text-xs font-bold text-[#243026] md:grid">
+          <span>Event</span>
+          <span>Date</span>
+          <span>Location</span>
+          <span className="text-center">Status</span>
+          <span className="text-right">Actions</span>
+        </div>
+
+        <div className="mt-3 space-y-2.5">
+          {paginatedEvents.length === 0 ? (
+            <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
+              <CalendarDays className="mx-auto h-9 w-9 text-[#8B988E]" />
+              <h2 className="mt-3 font-semibold text-[#243026]">No events found</h2>
+              <p className="mt-1 text-sm text-[#5A685D]">
+                Try adjusting your filters or create a new event.
+              </p>
+            </div>
+          ) : (
+            paginatedEvents.map((event) => (
+              <div
+                key={event.id}
+                className="grid gap-3 rounded-2xl bg-white px-6 py-3.5 shadow-2xs transition hover:shadow-xs md:grid-cols-[minmax(0,2.2fr)_1.1fr_1.2fr_120px_90px] md:items-center md:gap-4 md:rounded-full"
+              >
+                <div className="min-w-0">
+                  <Link
+                    to={`/events/${event.id}`}
+                    className="block truncate text-sm font-bold text-[#243026] transition hover:text-[#3F5139]"
+                  >
+                    {event.title}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-[#6B786E]">
+                    {getCategoryName(event.categoryId)}
+                  </p>
+                </div>
+
+                <span className="text-xs font-medium text-[#3C4A3F]">
+                  {formatEventDate(event.startDate)}
+                  {event.endDate !== event.startDate ? ` - ${formatEventDate(event.endDate)}` : ''}
+                </span>
+
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1 truncate text-xs font-semibold text-[#243026]">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5A685D]" />
+                    {event.location}
+                  </p>
+                  <p className="truncate pl-4 text-[11px] text-[#6B786E]">{event.address}</p>
+                </div>
+
+                <div className="md:text-center">
+                  <Badge variant={statusVariant[event.status]}>{event.status}</Badge>
+                </div>
+
+                <div className="flex items-center gap-2 md:justify-end">
+                  <Link
+                    aria-label={`Edit ${event.title}`}
+                    to={`/coordinator/events/${event.id}/edit`}
+                    className="rounded-lg p-1.5 text-[#3C4A3F] transition hover:bg-[#E2EBE4] hover:text-[#243026]"
+                  >
+                    <SquarePen className="h-4 w-4" />
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${event.title}`}
+                    onClick={() => setDeleteTarget(event)}
+                    className="cursor-pointer rounded-lg p-1.5 text-red-600 transition hover:bg-red-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="mt-5 flex flex-col items-center justify-between gap-3 text-xs text-[#4C5A4F] sm:flex-row">
+          <p>
+            Showing <span className="font-bold text-[#243026]">{showingFrom}</span> to{' '}
+            <span className="font-bold text-[#243026]">{showingTo}</span> of{' '}
+            <span className="font-bold text-[#243026]">{filtered.length}</span> events
+          </p>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#3C4A3F] transition hover:bg-[#CBD4CD] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+
+            {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                onClick={() => setPage(pageNumber)}
+                className={`grid h-7 w-7 cursor-pointer place-items-center rounded-full text-xs font-bold transition ${
+                  pageNumber === currentPage
+                    ? 'bg-[#3F5139] text-white shadow-2xs'
+                    : 'text-[#3C4A3F] hover:bg-[#CBD4CD]'
+                }`}
+              >
+                {pageNumber}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#3C4A3F] transition hover:bg-[#CBD4CD] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={deleteEvent}
+        title="Delete event?"
+        confirmLabel="Delete event"
+      >
+        This will permanently delete "{deleteTarget?.title}" from this browser's demo data.
+      </ConfirmDialog>
+    </div>
+  );
+}
