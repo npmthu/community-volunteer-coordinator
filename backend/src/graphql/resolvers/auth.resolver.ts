@@ -52,7 +52,7 @@ export const authResolver: Resolvers = {
       return { token };
     },
 
-    register: async (_parent, { email, password, fullName, role }, { prisma }) => {
+    register: async (_parent, { email, password, fullName }, { prisma }) => {
       const existingUser = await prisma.user.findUnique({ where: { email } });
       if (existingUser) {
         throw new Error('Email already in use');
@@ -64,7 +64,7 @@ export const authResolver: Resolvers = {
           email,
           password: hashedPassword,
           fullName,
-          role: (role ?? UserRole.Volunteer) as PrismaUserRole,
+          role: PrismaUserRole.VOLUNTEER,
         },
       });
 
