@@ -20,7 +20,7 @@ function requireCoordinator(currentUser: { userId: number; role: string } | null
 export const attendanceResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
   Query: {
     attendances: (_parent, args, context) => {
-      requireAuth(context.currentUser);
+      requireCoordinator(context.currentUser);
       return createAttendanceService(context.prisma).list({
         shiftId: args.shiftId,
         volunteerId: args.volunteerId,
@@ -29,7 +29,10 @@ export const attendanceResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
     },
 
     attendance: (_parent, args, context) => {
-      requireAuth(context.currentUser);
+      const user = requireAuth(context.currentUser);
+      if (user.role !== 'COORDINATOR' && user.userId !== args.volunteerId) {
+        throw forbidden('You can only view your own attendance record.');
+      }
       return createAttendanceService(context.prisma).getById(args.volunteerId, args.shiftId);
     },
 
