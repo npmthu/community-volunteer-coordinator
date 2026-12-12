@@ -1,0 +1,29 @@
+meta {
+  name: Failure - other coordinator
+  type: graphql
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  x-user-id: {{otherCoordinatorId}}
+  Content-Type: application/json
+}
+
+body:graphql {
+  mutation {
+    createShift(input: {
+      eventId: "active-community-drive"
+      name: "Unauthorized"
+      shiftDate: "2026-12-14"
+      startTime: "09:00"
+      endTime: "12:00"
+      quota: 2
+    }) { id }
+  }
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Failure - bad times
+  type: graphql
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  x-user-id: {{coordinatorId}}
+  Content-Type: application/json
+}
+
+body:graphql {
+  mutation {
+    createShift(input: {
+      eventId: "active-community-drive"
+      name: "Invalid"
+      shiftDate: "2026-12-14"
+      startTime: "18:00"
+      endTime: "17:00"
+      quota: 2
+    }) { id }
+  }
+}
