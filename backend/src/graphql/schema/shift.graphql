@@ -11,6 +11,7 @@ type Shift {
   requiredSkills: [Skill!]!
   signedUpCount: Int!
   slotsLeft: Int!
+  viewerSignedUp: Boolean!
 }
 
 type Skill {
