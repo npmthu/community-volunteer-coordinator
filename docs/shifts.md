@@ -1,29 +1,28 @@
-# Shift CRUD
+# Shifts
 
-Shifts are time slots inside an event. They use UTC date/time strings and carry a volunteer quota.
+A shift is a dated time slot within an event. The current shift model has no
+shift status or cancel operation. Do not treat event statuses as shift statuses.
 
-## Status rules
+## GraphQL operations
 
-| Status    | Allowed transitions                 |
-| --------- | ----------------------------------- |
-| OPEN      | OPEN -> CLOSED, OPEN -> CANCELLED   |
-| CLOSED    | CLOSED -> OPEN, CLOSED -> CANCELLED |
-| CANCELLED | No edits allowed                    |
-
-Cancelled is terminal. A shift with schedules cannot be deleted; cancel it instead.
-
-## GraphQL examples
+Shift and event IDs are `Int` values. Shift names use the `shiftName` field.
 
 ```graphql
-query ActiveEventShifts {
-  shifts(eventId: "active-community-drive") {
+query ShiftsForEvent($eventId: Int!) {
+  shifts(eventId: $eventId) {
     id
-    name
+    eventId
+    shiftName
     shiftDate
     startTime
     endTime
     quota
-    status
+    description
+    expRequired
+    requiredSkills {
+      id
+      name
+    }
     signedUpCount
     slotsLeft
   }
@@ -31,31 +30,74 @@ query ActiveEventShifts {
 ```
 
 ```graphql
-mutation CreateShift {
-  createShift(
-    input: {
-      eventId: "active-community-drive"
-      name: "Late Afternoon Sort"
-      shiftDate: "2026-12-14"
-      startTime: "15:00"
-      endTime: "18:00"
-      quota: 6
-    }
-  ) {
+mutation CreateShift($input: CreateShiftInput!) {
+  createShift(input: $input) {
     id
-    status
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
   }
 }
 ```
 
-Set `x-user-id` to the coordinator's user ID for mutations.
+The create input requires `eventId`, `shiftName`, `shiftDate`, `startTime`,
+`endTime`, and `quota`. `description` and `expRequired` are optional.
 
-## Validation rules
+```graphql
+mutation UpdateShift($id: Int!, $input: UpdateShiftInput!) {
+  updateShift(id: $id, input: $input) {
+    id
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
+  }
+}
+```
 
-- Names are 1-100 characters.
-- Dates use `YYYY-MM-DD`.
-- Times use `HH:mm` in UTC.
-- End time must be later than start time.
-- Quota must be at least 1.
-- Shift dates must fall within the event date range.
-- Quota cannot be lower than the active sign-up count.
+```graphql
+mutation DeleteShift($id: Int!) {
+  deleteShift(id: $id)
+}
+```
+
+Mutations require the coordinator's user ID in the `x-user-id` request header.
+The coordinator must own the event containing the shift.
+
+## Validation and behavior
+
+- `shiftName` is trimmed and must contain 1–100 characters.
+- `shiftDate` uses `YYYY-MM-DD` and must fall within the event's inclusive date
+  range.
+- `startTime` and `endTime` use `HH:mm` in UTC. The end time must be later than
+  the start time.
+- `quota` must be an integer of at least 1. It cannot be reduced below the
+  number of active sign-ups.
+- `description` may be null or omitted and is limited to 1,000 characters.
+- Shifts cannot be created for completed or cancelled events.
+- A shift with any schedule cannot be deleted. The API returns a `CONFLICT`
+  error; there is no cancel-shift operation to offer instead.
+- Draft-event shifts are only visible to the event's coordinator. Other event
+  shifts follow the event's visibility rules.
+- `signedUpCount` counts assigned schedules, and `slotsLeft` is the quota minus
+  that count, floored at zero.
+
+GraphQL errors use `extensions.code` and a message. Expected codes include
+`UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `BAD_USER_INPUT`, and `CONFLICT`.
+
+## Skills
+
+`requiredSkills` is returned by shift queries. Although `skillIds` appears in the
+create and update GraphQL inputs, the current shift service does not persist
+those input values; do not rely on skill assignment through these mutations yet.

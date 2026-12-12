@@ -5,7 +5,7 @@ const config: CodegenConfig = {
   documents: 'frontend/src/**/*.graphql',
   generates: {
     'frontend/src/generated/graphql.tsx': {
-      plugins: ['typescript', 'typescript-operations', 'typescript-react-apollo'],
+      plugins: ['typescript-operations', 'typescript-react-apollo'],
       config: { withHooks: true, withComponent: false, withHOC: false },
     },
     'backend/src/generated/resolver-types.ts': {

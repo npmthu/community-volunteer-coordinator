@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Gradients matching the CoordiNet cool blue-green palette -->
+    <linearGradient id="heartLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4A90E2" />
+      <stop offset="100%" stop-color="#1E6B7B" />
+    </linearGradient>
+    <linearGradient id="heartRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7BC8A4" />
+      <stop offset="100%" stop-color="#2E8B68" />
+    </linearGradient>
+    <linearGradient id="centerPersonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4DA1E8" />
+      <stop offset="100%" stop-color="#2B7BB9" />
+    </linearGradient>
+    <linearGradient id="leftPersonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E3B3E" />
+      <stop offset="100%" stop-color="#185354" />
+    </linearGradient>
+    <linearGradient id="rightPersonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#45B07E" />
+      <stop offset="100%" stop-color="#267353" />
+    </linearGradient>
+    <linearGradient id="netGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A5C63" />
+      <stop offset="50%" stop-color="#3B94B8" />
+      <stop offset="100%" stop-color="#399E76" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Geometric Network Lines -->
+  <g stroke="url(#netGrad)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- Outer Perimeter -->
+    <polyline points="256,128 176,84 88,136 52,244 92,352 256,442 420,352 460,244 424,136 336,84 256,128" />
+    <!-- Inner Truss Connections -->
+    <line x1="88" y1="136" x2="152" y2="152" />
+    <line x1="88" y1="136" x2="114" y2="288" />
+    <line x1="52" y1="244" x2="114" y2="288" />
+    <line x1="92" y1="352" x2="164" y2="340" />
+    <line x1="256" y1="442" x2="206" y2="348" />
+    <line x1="256" y1="442" x2="306" y2="348" />
+    <line x1="420" y1="352" x2="348" y2="340" />
+    <line x1="460" y1="244" x2="398" y2="288" />
+    <line x1="424" y1="136" x2="398" y2="288" />
+    <line x1="424" y1="136" x2="360" y2="152" />
+  </g>
+
+  <!-- 4-Point Sleek Diamond Nodes -->
+  <g>
+    <!-- Top Center -->
+    <polygon points="256,112 263,122 273,128 263,134 256,144 249,134 239,128 249,122" fill="#46A2AD" />
+    <!-- Top Left -->
+    <polygon points="176,65 184,77 196,84 184,91 176,103 168,91 156,84 168,77" fill="#3B82C4" />
+    <!-- Top Right -->
+    <polygon points="336,65 344,77 356,84 344,91 336,103 328,91 316,84 328,77" fill="#5BB88D" />
+    <!-- Upper Left -->
+    <polygon points="88,113 98,127 112,136 98,145 88,159 78,145 64,136 78,127" fill="#123F42" />
+    <!-- Upper Right -->
+    <polygon points="424,113 434,127 448,136 434,145 424,159 414,145 400,136 414,127" fill="#4793D1" />
+    <!-- Mid Left -->
+    <polygon points="52,221 62,235 76,244 62,253 52,267 42,253 28,244 42,235" fill="#23665D" />
+    <!-- Mid Right -->
+    <polygon points="460,221 470,235 484,244 470,253 460,267 450,253 436,244 450,235" fill="#48AE7E" />
+    <!-- Lower Left -->
+    <polygon points="92,328 102,343 117,352 102,361 92,376 82,361 67,352 82,343" fill="#47A2D1" />
+    <!-- Lower Right -->
+    <polygon points="420,328 430,343 445,352 430,361 420,376 410,361 395,352 410,343" fill="#1E7B8C" />
+    <!-- Bottom Center -->
+    <polygon points="256,416 267,432 283,442 267,452 256,468 245,452 229,442 245,432" fill="#1C7285" />
+    <!-- Inner Nodes -->
+    <polygon points="114,272 121,282 131,288 121,294 114,304 107,294 97,288 107,282" fill="#215E59" />
+    <polygon points="164,324 171,334 181,340 171,346 164,356 157,346 147,340 157,334" fill="#246B66" />
+    <polygon points="348,324 355,334 365,340 355,346 348,356 341,346 331,340 341,334" fill="#1D7582" />
+    <polygon points="398,272 405,282 415,288 405,294 398,304 391,294 381,288 391,282" fill="#32918B" />
+  </g>
+
+  <!-- Central Heart Framing Arcs -->
+  <path d="M256,184 C232,144 166,146 152,200 C142,238 164,274 188,298 C174,264 176,220 202,202 C224,188 246,198 256,214 Z" fill="url(#heartLeftGrad)" />
+  <path d="M256,184 C280,144 346,146 360,200 C370,238 348,274 324,298 C338,264 336,220 310,202 C288,188 266,198 256,214 Z" fill="url(#heartRightGrad)" />
+
+  <!-- Three Stylized Community Figures -->
+  <!-- Left Figure -->
+  <circle cx="196" cy="260" r="14" fill="url(#leftPersonGrad)" />
+  <path d="M148,214 C144,254 166,312 222,346 C224,324 222,306 232,292 C240,282 252,276 254,268 C255,263 249,261 244,264 C228,274 210,282 192,280 C172,276 156,246 148,214 Z" fill="url(#leftPersonGrad)" />
+
+  <!-- Right Figure -->
+  <circle cx="316" cy="260" r="14" fill="url(#rightPersonGrad)" />
+  <path d="M364,214 C368,254 346,312 256,374 C244,366 232,356 222,346 C248,342 276,326 286,304 C294,286 282,276 270,270 C286,278 304,282 320,280 C340,276 356,246 364,214 Z" fill="url(#rightPersonGrad)" />
+
+  <!-- Center Figure (Reaching Up) -->
+  <circle cx="256" cy="238" r="15" fill="url(#centerPersonGrad)" />
+  <path d="M204,220 C208,216 213,218 216,224 C226,242 240,256 256,256 C272,256 286,242 296,224 C299,218 304,216 308,220 C311,223 309,230 305,238 C294,258 280,272 274,292 C268,314 256,342 222,346 C236,334 244,316 242,296 C240,276 222,260 207,238 C203,230 201,223 204,220 Z" fill="url(#centerPersonGrad)" />
+</svg>
