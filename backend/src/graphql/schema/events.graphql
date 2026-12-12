@@ -1,8 +1,66 @@
+enum EventStatus {
+  DRAFT
+  UPCOMING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum EventSortField {
+  TITLE
+  START_DATE
+  CREATED_AT
+}
+
+enum SortDirection {
+  ASC
+  DESC
+}
+
+input PageInput {
+  page: Int = 1
+  limit: Int = 20
+}
+
+input EventFilter {
+  search: String
+  status: EventStatus
+  categoryId: Int
+  location: String
+  startDateFrom: String
+  startDateTo: String
+}
+
+input EventSort {
+  field: EventSortField = START_DATE
+  direction: SortDirection = ASC
+}
+
+type EventCategory {
+  id: Int!
+  name: String!
+}
+
 type Event {
   id: Int!
   title: String!
+  description: String
+  location: String!
+  address: String!
+  startDate: String!
+  endDate: String!
+  status: EventStatus!
+  category: EventCategory!
+}
+
+type EventPage {
+  items: [Event!]!
+  totalCount: Int!
+  page: Int!
+  limit: Int!
+  hasMore: Boolean!
 }
 
 extend type Query {
-  events: [Event!]!
+  events(filter: EventFilter, page: PageInput, sort: EventSort): EventPage!
 }
