@@ -1,0 +1,107 @@
+meta {
+  name: TC36 - Volunteer Analytics - Success
+  type: graphql
+  seq: 36
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query VolunteerAnalytics {
+    dashboardVolunteers(
+      input: {
+        startDate: "2026-12-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalVolunteers
+      }
+      availability {
+        status
+        count
+      }
+      skillsDistribution {
+        skillId
+        skillName
+        count
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("All availability statuses returned", function() {
+    const data = res.getBody().data.dashboardVolunteers;
+    const statuses = data.availability.map(function(item) {
+      return item.status;
+    });
+
+    expect(statuses).to.deep.equal([
+      "AVAILABLE",
+      "UNAVAILABLE",
+      "UNKNOWN"
+    ]);
+  });
+
+  test("Availability counts are valid", function() {
+    const data = res.getBody().data.dashboardVolunteers;
+
+    data.availability.forEach(function(item) {
+      expect(Number.isInteger(item.count)).to.equal(true);
+      expect(item.count).to.be.at.least(0);
+    });
+  });
+
+  test("Availability total equals active volunteers", function() {
+    const data = res.getBody().data.dashboardVolunteers;
+
+    const total = data.availability.reduce(function(sum, item) {
+      return sum + item.count;
+    }, 0);
+
+    expect(total).to.equal(data.summary.totalVolunteers);
+  });
+
+  test("Valid skills distribution", function() {
+    const data = res.getBody().data.dashboardVolunteers;
+
+    expect(data.skillsDistribution).to.be.an("array");
+
+    data.skillsDistribution.forEach(function(item) {
+      expect(Number.isInteger(item.skillId)).to.equal(true);
+      expect(item.skillName).to.be.a("string");
+      expect(Number.isInteger(item.count)).to.equal(true);
+      expect(item.count).to.be.at.least(0);
+      expect(item.count).to.be.at.most(
+        data.summary.totalVolunteers
+      );
+    });
+  });
+
+  test("Skills sorted by count descending", function() {
+    const skills = res.getBody().data.dashboardVolunteers.skillsDistribution;
+
+    for (let i = 1; i < skills.length; i++) {
+      expect(skills[i].count).to.be.at.most(
+        skills[i - 1].count
+      );
+    }
+  });
+}

@@ -1,0 +1,41 @@
+meta {
+  name: TC41 - Ranking - Invalid Page Size
+  type: graphql
+  seq: 41
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query {
+    volunteerRanking(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+        page: 1
+        pageSize: 101
+      }
+    ) {
+      totalCount
+    }
+  }
+}
+
+tests {
+  test("Invalid page size is rejected", function() {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+
+    expect(body.errors[0].extensions.code)
+      .to.equal("BAD_USER_INPUT");
+  });
+}
