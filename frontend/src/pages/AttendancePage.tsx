@@ -1,5 +1,5 @@
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/assets/attendanceBanner';
 import { Link } from 'react-router-dom';
+import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/assets/attendanceBanner';
 import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
@@ -7,13 +7,7 @@ import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInMod
 import { useAttendance } from '@/features/attendance/hooks/useAttendance';
 import { useQRCheckIn } from '@/features/attendance/hooks/useQRCheckIn';
 import { Input } from '@/shared/components/Input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
+import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 
 export function AttendancePage() {
   const {
@@ -30,7 +24,6 @@ export function AttendancePage() {
     setFilterDate,
     filterShift,
     setFilterShift,
-
     deleteAttendance,
     markOneVolunteerCheckedInByShift,
   } = useAttendance();
@@ -48,6 +41,19 @@ export function AttendancePage() {
     selectedShift,
     onVolunteerCheckedIn: markOneVolunteerCheckedInByShift,
   });
+
+  const hasActiveFilter =
+    searchText.trim().length > 0 ||
+    filterEvent !== 'ALL' ||
+    Boolean(filterDate) ||
+    filterShift !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearchText('');
+    setFilterEvent('ALL');
+    setFilterDate('');
+    setFilterShift('ALL');
+  };
 
   return (
     <div
@@ -89,71 +95,54 @@ export function AttendancePage() {
           </Link>
         </div>
 
-        {/* Filter bar: Search by name | Events | Date | Shift | QR Check in */}
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <div className="min-w-[220px] flex-1">
-            <Input
-              type="text"
-              placeholder="Search by name"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className="h-10 rounded-lg border-slate-200 bg-white text-slate-800 placeholder:text-slate-400"
+        {/* Filter bar: Search by name | Events | Shift | Date | Reset | QR Check in */}
+        <div className="mb-6">
+          <SearchFilterBar
+            searchValue={searchText}
+            onSearchChange={setSearchText}
+            searchPlaceholder="Search by name"
+            filters={[
+              {
+                key: 'event',
+                placeholder: 'Events',
+                allLabel: 'Events',
+                value: filterEvent,
+                onChange: (val) => {
+                  setFilterEvent(val);
+                  setFilterShift('ALL');
+                },
+                options: eventOptions.map((ev) => ({ label: ev, value: ev })),
+                className: 'w-36',
+              },
+              {
+                key: 'shift',
+                placeholder: 'Shift',
+                allLabel: 'Shift',
+                value: filterShift,
+                onChange: setFilterShift,
+                options: shiftOptions.map((sh) => ({ label: sh, value: sh })),
+                className: 'w-44',
+              },
+            ]}
+            showReset={hasActiveFilter}
+            onReset={handleResetFilters}
+          >
+            <div className="w-40">
+              <Input
+                type="date"
+                aria-label="Date"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+                className="h-10 rounded-lg border-slate-200 bg-white text-slate-700"
+              />
+            </div>
+
+            <QRCheckInButton
+              buttonState={buttonState}
+              allowedFromLabel={selectedShift?.allowedFromLabel}
+              onClick={openModal}
             />
-          </div>
-
-          <div className="w-36">
-            <Select
-              value={filterEvent}
-              onValueChange={(val) => {
-                setFilterEvent(val);
-                setFilterShift('ALL');
-              }}
-            >
-              <SelectTrigger className="h-10 rounded-lg border-slate-200 bg-white text-slate-700">
-                <SelectValue placeholder="Events" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Events</SelectItem>
-                {eventOptions.map((ev) => (
-                  <SelectItem key={ev} value={ev}>
-                    {ev}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="w-40">
-            <Input
-              type="date"
-              aria-label="Date"
-              value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
-              className="h-10 rounded-lg border-slate-200 bg-white text-slate-700"
-            />
-          </div>
-
-          <div className="w-44">
-            <Select value={filterShift} onValueChange={setFilterShift}>
-              <SelectTrigger className="h-10 rounded-lg border-slate-200 bg-white text-slate-700">
-                <SelectValue placeholder="Shift" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Shift</SelectItem>
-                {shiftOptions.map((sh) => (
-                  <SelectItem key={sh} value={sh}>
-                    {sh}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <QRCheckInButton
-            buttonState={buttonState}
-            allowedFromLabel={selectedShift?.allowedFromLabel}
-            onClick={openModal}
-          />
+          </SearchFilterBar>
         </div>
 
         {/* 3 thẻ thống kê số lớn */}
@@ -175,11 +164,7 @@ export function AttendancePage() {
         </div>
 
         {/* Bảng danh sách */}
-        <AttendanceTable
-          records={records}
-
-          onDelete={deleteAttendance}
-        />
+        <AttendanceTable records={records} onDelete={deleteAttendance} />
 
         {/* Modal QR Check-in */}
         <QRCheckInModal
