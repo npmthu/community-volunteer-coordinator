@@ -1,7 +1,11 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { UserRole as PrismaUserRole } from '@prisma/client';
+import { Prisma, UserRole as PrismaUserRole } from '@prisma/client';
 import { Resolvers, UserRole } from '../../generated/resolver-types.js';
+
+function toPrismaRole(role?: UserRole | null): PrismaUserRole {
+  return role === UserRole.Coordinator ? PrismaUserRole.COORDINATOR : PrismaUserRole.VOLUNTEER;
+}
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 
@@ -59,14 +63,13 @@ export const authResolver: Resolvers = {
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
-      const user = await prisma.user.create({
-        data: {
-          email,
-          password: hashedPassword,
-          fullName,
-          role: (role ?? UserRole.Volunteer) as PrismaUserRole,
-        },
-      });
+      const data: Prisma.UserCreateInput = {
+        email,
+        password: hashedPassword,
+        fullName,
+        role: toPrismaRole(role),
+      };
+      const user = await prisma.user.create({ data });
 
       return {
         ...user,
