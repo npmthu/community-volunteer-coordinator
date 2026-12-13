@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '@/shared/components/Button';
@@ -12,16 +13,15 @@ import {
   SelectValue,
 } from '@/shared/components/Select';
 import {
-  DEMO_CATEGORIES,
-  getEvents,
-  nextEventId,
-  saveEvents,
-  type DemoEvent,
-} from '../data/eventsStore';
+  useGetEventQuery,
+  useGetEventCategoriesQuery,
+  useUpdateEventMutation,
+} from '@/generated/graphql';
 
 const EVENT_STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Draft' },
-  { value: 'ACTIVE', label: 'Active' },
+  { value: 'UPCOMING', label: 'Upcoming' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'CANCELLED', label: 'Cancelled' },
 ] as const;
@@ -39,7 +39,7 @@ const eventFormSchema = z
     address: z.string().trim().min(1, 'Detailed address is required.'),
     startDate: z.string().min(1, 'Start date is required.'),
     endDate: z.string().min(1, 'End date is required.'),
-    status: z.enum(['DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED']),
+    status: z.enum(['DRAFT', 'UPCOMING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   })
   .refine((data) => !data.startDate || !data.endDate || data.endDate >= data.startDate, {
     message: 'End date must be on or after start date.',
@@ -51,38 +51,70 @@ type EventFormValues = z.infer<typeof eventFormSchema>;
 export function EventFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const existing = id ? getEvents().find((event) => event.id === Number(id)) : undefined;
+
+  const eventId = id ? Number(id) : undefined;
+  const isValidEventId = eventId !== undefined && Number.isInteger(eventId) && eventId > 0;
+
+  const {
+    data: eventData,
+    loading: eventLoading,
+    error: eventError,
+    refetch: refetchEvent,
+  } = useGetEventQuery({
+    variables: { id: eventId ?? 0 },
+    skip: !isValidEventId,
+    fetchPolicy: 'cache-and-network',
+  });
+
+  const {
+    data: categoriesData,
+    loading: categoriesLoading,
+    error: categoriesError,
+  } = useGetEventCategoriesQuery({
+    fetchPolicy: 'cache-and-network',
+  });
+
+  const existing = eventData?.event;
+
+  const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
+
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
     control,
     handleSubmit,
     watch,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
     resolver: zodResolver(eventFormSchema),
-    defaultValues: existing
-      ? {
-          title: existing.title,
-          description: existing.description,
-          categoryId: String(existing.categoryId),
-          location: existing.location,
-          address: existing.address,
-          startDate: existing.startDate,
-          endDate: existing.endDate,
-          status: existing.status,
-        }
-      : {
-          title: '',
-          description: '',
-          categoryId: '1',
-          location: '',
-          address: '',
-          startDate: '',
-          endDate: '',
-          status: 'DRAFT',
-        },
+    defaultValues: {
+      title: '',
+      description: '',
+      categoryId: '',
+      location: '',
+      address: '',
+      startDate: '',
+      endDate: '',
+      status: 'DRAFT',
+    },
   });
+
+  useEffect(() => {
+    if (!existing) return;
+
+    reset({
+      title: existing.title,
+      description: existing.description ?? '',
+      categoryId: String(existing.categoryId),
+      location: existing.location,
+      address: existing.address,
+      startDate: existing.startDate.slice(0, 10),
+      endDate: existing.endDate.slice(0, 10),
+      status: existing.status,
+    });
+  }, [existing, reset]);
 
   const titleValue = watch('title') ?? '';
   const startDateValue = watch('startDate') ?? '';
@@ -91,29 +123,85 @@ export function EventFormPage() {
     'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
   const labelClass = 'text-sm font-semibold text-slate-700';
 
-  function onSubmit(values: EventFormValues) {
-    const events = getEvents();
-    const payload: DemoEvent = {
-      id: existing?.id ?? nextEventId(events),
-      title: values.title.trim(),
-      description: (values.description ?? '').trim(),
-      location: values.location.trim(),
-      address: values.address.trim(),
-      categoryId: Number(values.categoryId),
-      startDate: values.startDate,
-      endDate: values.endDate,
-      status: values.status,
-    };
+  async function onSubmit(values: EventFormValues) {
+    setSubmitError(null);
 
-    saveEvents(
-      existing
-        ? events.map((item) => (item.id === existing.id ? payload : item))
-        : [...events, payload],
-    );
-    navigate('/coordinator/events');
+    // Create Event is waiting for the updated backend schema.
+    if (!existing || !eventId) {
+      setSubmitError(
+        'Create Event is temporarily unavailable while the backend API is being updated.',
+      );
+      return;
+    }
+
+    try {
+      await updateEventMutation({
+        variables: {
+          id: eventId,
+          input: {
+            title: values.title.trim(),
+            description: values.description.trim(),
+            categoryId: Number(values.categoryId),
+            location: values.location.trim(),
+            address: values.address.trim(),
+            startDate: values.startDate,
+            endDate: values.endDate,
+            status: values.status,
+          },
+        },
+      });
+
+      navigate('/coordinator/events');
+    } catch (error) {
+      console.error('Failed to update event:', error);
+
+      setSubmitError(
+        error instanceof Error ? error.message : 'Failed to update event. Please try again.',
+      );
+    }
   }
 
-  if (id && !existing) {
+  if (id && eventLoading && !eventData) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16">
+        <p className="text-sm text-slate-500">Loading event...</p>
+      </section>
+    );
+  }
+
+  if (id && eventError && !eventData) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16">
+        <h1 className="text-2xl font-bold">Unable to load event</h1>
+        <p className="mt-2 text-sm text-red-600" role="alert">
+          {eventError.message}
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetchEvent()}
+          className="mt-4 text-sm font-semibold text-blue-600"
+        >
+          Try again
+        </button>
+        <Link className="mt-4 ml-4 inline-block text-blue-600" to="/coordinator/events">
+          Back to events
+        </Link>
+      </section>
+    );
+  }
+
+  if (id && !isValidEventId) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16">
+        <h1 className="text-2xl font-bold">Invalid event ID</h1>
+        <Link className="mt-4 inline-block text-blue-600" to="/coordinator/events">
+          Back to events
+        </Link>
+      </section>
+    );
+  }
+
+  if (id && !eventLoading && !existing) {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16">
         <h1 className="text-2xl font-bold">Event not found</h1>
@@ -202,15 +290,30 @@ export function EventFormPage() {
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
-                    {DEMO_CATEGORIES.map((category) => (
-                      <SelectItem key={category.id} value={String(category.id)}>
-                        {category.name}
+                    {categoriesLoading && !categoriesData ? (
+                      <SelectItem value="loading" disabled>
+                        Loading categories...
                       </SelectItem>
-                    ))}
+                    ) : categoriesError && !categoriesData ? (
+                      <SelectItem value="error" disabled>
+                        Unable to load categories
+                      </SelectItem>
+                    ) : (
+                      (categoriesData?.eventCategories ?? []).map((category) => (
+                        <SelectItem key={category.id} value={String(category.id)}>
+                          {category.categoryName}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               )}
             />
+            {categoriesError && (
+              <p className="mt-1 text-xs font-medium text-red-600" role="alert">
+                Failed to load event categories. Please try again.
+              </p>
+            )}
             {errors.categoryId && (
               <p className="mt-1 text-xs font-medium text-red-600">{errors.categoryId.message}</p>
             )}
@@ -302,12 +405,18 @@ export function EventFormPage() {
           />
         </div>
 
+        {submitError && (
+          <p className="text-sm text-red-600" role="alert">
+            {submitError}
+          </p>
+        )}
+
         <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-5 sm:flex-row">
           <Button asChild type="button" variant="outline">
             <Link to="/coordinator/events">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {existing ? 'Save changes' : 'Create event'}
+          <Button type="submit" disabled={isSubmitting || isUpdating}>
+            {isSubmitting || isUpdating ? 'Saving...' : existing ? 'Save changes' : 'Create event'}
           </Button>
         </div>
       </form>
