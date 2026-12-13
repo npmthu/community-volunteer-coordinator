@@ -1,0 +1,111 @@
+query GetSchedules($shiftId: Int, $volunteerId: Int, $isAssigned: Boolean) {
+  schedules(shiftId: $shiftId, volunteerId: $volunteerId, isAssigned: $isAssigned) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+    createdAt
+    updatedAt
+    volunteer {
+      id
+      email
+      fullName
+      role
+      isEmailVerified
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+query GetMySchedules {
+  mySchedules {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+    createdAt
+    updatedAt
+    volunteer {
+      id
+      email
+      fullName
+      role
+      isEmailVerified
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+mutation CreateSchedule($input: CreateScheduleInput!) {
+  createSchedule(input: $input) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+    createdAt
+    updatedAt
+    volunteer {
+      id
+      email
+      fullName
+      role
+      isEmailVerified
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+mutation UpdateSchedule($volunteerId: Int!, $shiftId: Int!, $input: UpdateScheduleInput!) {
+  updateSchedule(volunteerId: $volunteerId, shiftId: $shiftId, input: $input) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+    createdAt
+    updatedAt
+    volunteer {
+      id
+      email
+      fullName
+      role
+      isEmailVerified
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+mutation DeleteSchedule($volunteerId: Int!, $shiftId: Int!) {
+  deleteSchedule(volunteerId: $volunteerId, shiftId: $shiftId)
+}
