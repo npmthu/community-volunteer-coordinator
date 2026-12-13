@@ -1,0 +1,40 @@
+meta {
+  name: AUTH03 - Login Volunteer
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  mutation LoginVolunteer {
+    login(
+      email: "volunteer1@example.com"
+      password: "123456"
+    ) {
+      token
+    }
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+  
+  if (body.data && body.data.login) {
+    bru.setVar("volunteerToken", body.data.login.token);
+  }
+}
+
+tests {
+  test("Volunteer login successfully", function () {
+    const body = res.getBody();
+  
+    expect(body.errors).to.be.undefined;
+    expect(body.data.login.token)
+      .to.be.a("string").and.not.be.empty;
+  });
+}
