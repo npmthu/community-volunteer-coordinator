@@ -1,0 +1,90 @@
+meta {
+  name: TC43 - Operations Summary - Success
+  type: graphql
+  seq: 43
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query OperationsSummary {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalShifts
+        upcomingShifts
+        understaffedShifts
+      }
+    }
+
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalShifts
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("All KPI values are non-negative integers", function() {
+    const data =
+      res.getBody().data.dashboardOperations.summary;
+
+    [
+      data.totalShifts,
+      data.upcomingShifts,
+      data.understaffedShifts
+    ].forEach(function(value) {
+      expect(Number.isInteger(value)).to.equal(true);
+      expect(value).to.be.at.least(0);
+    });
+  });
+
+  test("Upcoming shifts cannot exceed total shifts", function() {
+    const data =
+      res.getBody().data.dashboardOperations.summary;
+
+    expect(data.upcomingShifts)
+      .to.be.at.most(data.totalShifts);
+  });
+
+  test("Understaffed shifts cannot exceed upcoming shifts", function() {
+    const data =
+      res.getBody().data.dashboardOperations.summary;
+
+    expect(data.understaffedShifts)
+      .to.be.at.most(data.upcomingShifts);
+  });
+
+  test("Total shifts matches overview dashboard", function() {
+    const data = res.getBody().data;
+
+    expect(data.dashboardOperations.summary.totalShifts)
+      .to.equal(data.dashboardOverview.summary.totalShifts);
+  });
+}

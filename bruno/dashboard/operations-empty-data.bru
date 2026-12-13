@@ -1,0 +1,123 @@
+meta {
+  name: TC52 - Operations - Empty Data
+  type: graphql
+  seq: 52
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query EmptyOperations {
+    dashboardOperations(
+      input: {
+        startDate: "1900-01-01"
+        endDate: "1900-01-07"
+      }
+    ) {
+      summary {
+        totalShifts
+        upcomingShifts
+        understaffedShifts
+      }
+
+      trends {
+        totalShifts {
+          granularity
+          points {
+            value
+          }
+        }
+
+        upcomingShifts {
+          points {
+            value
+          }
+        }
+
+        understaffedShifts {
+          points {
+            value
+          }
+        }
+      }
+
+      weeklyActivityHeatmap {
+        dayOfWeek
+        timeSlot
+        count
+      }
+
+      attentionRequired {
+        totalCount
+        items {
+          shiftId
+        }
+      }
+    }
+  }
+}
+
+tests {
+  test("Returns successful response", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("All summary metrics are zero", function() {
+    const summary =
+      res.getBody().data.dashboardOperations.summary;
+
+    expect(summary.totalShifts).to.equal(0);
+    expect(summary.upcomingShifts).to.equal(0);
+    expect(summary.understaffedShifts).to.equal(0);
+  });
+
+  test("All trend points are zero", function() {
+    const trends =
+      res.getBody().data.dashboardOperations.trends;
+
+    expect(trends.totalShifts.granularity)
+      .to.equal("DAY");
+
+    [
+      trends.totalShifts,
+      trends.upcomingShifts,
+      trends.understaffedShifts
+    ].forEach(function(series) {
+      expect(series.points.length).to.equal(7);
+
+      series.points.forEach(function(point) {
+        expect(point.value).to.equal(0);
+      });
+    });
+  });
+
+  test("Heatmap contains 21 zero cells", function() {
+    const cells =
+      res.getBody().data.dashboardOperations
+        .weeklyActivityHeatmap;
+
+    expect(cells.length).to.equal(21);
+
+    cells.forEach(function(cell) {
+      expect(cell.count).to.equal(0);
+    });
+  });
+
+  test("Attention Required is empty", function() {
+    const attention =
+      res.getBody().data.dashboardOperations
+        .attentionRequired;
+
+    expect(attention.totalCount).to.equal(0);
+    expect(attention.items.length).to.equal(0);
+  });
+}
