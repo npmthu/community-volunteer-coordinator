@@ -20,6 +20,24 @@ export interface UpdateScheduleDto {
   notes?: string | null;
 }
 
+const VOLUNTEER_SELECT = {
+  id: true,
+  email: true,
+  fullName: true,
+  role: true,
+  isEmailVerified: true,
+} as const;
+
+const SHIFT_SELECT = {
+  id: true,
+  eventId: true,
+  shiftName: true,
+  shiftDate: true,
+  startTime: true,
+  endTime: true,
+  quota: true,
+} as const;
+
 function formatSchedule(record: {
   volunteerId: number;
   shiftId: number;
@@ -32,6 +50,7 @@ function formatSchedule(record: {
     email: string;
     fullName: string;
     role: 'COORDINATOR' | 'VOLUNTEER';
+    isEmailVerified: boolean;
   };
   shift?: {
     id: number;
@@ -63,6 +82,7 @@ function formatSchedule(record: {
       : undefined,
   };
 }
+
 export function createSchedulesService(prisma: PrismaClient) {
   return {
     async list(filter?: ScheduleFilter) {
@@ -73,20 +93,8 @@ export function createSchedulesService(prisma: PrismaClient) {
           ...(filter?.isAssigned != null ? { isAssigned: filter.isAssigned } : {}),
         },
         include: {
-          volunteer: {
-            select: { id: true, email: true, fullName: true, role: true },
-          },
-          shift: {
-            select: {
-              id: true,
-              eventId: true,
-              shiftName: true,
-              shiftDate: true,
-              startTime: true,
-              endTime: true,
-              quota: true,
-            },
-          },
+          volunteer: { select: VOLUNTEER_SELECT },
+          shift: { select: SHIFT_SELECT },
         },
         orderBy: [{ shiftId: 'asc' }, { createdAt: 'desc' }],
       });
@@ -100,20 +108,8 @@ export function createSchedulesService(prisma: PrismaClient) {
           volunteerId_shiftId: { volunteerId, shiftId },
         },
         include: {
-          volunteer: {
-            select: { id: true, email: true, fullName: true, role: true },
-          },
-          shift: {
-            select: {
-              id: true,
-              eventId: true,
-              shiftName: true,
-              shiftDate: true,
-              startTime: true,
-              endTime: true,
-              quota: true,
-            },
-          },
+          volunteer: { select: VOLUNTEER_SELECT },
+          shift: { select: SHIFT_SELECT },
         },
       });
 
@@ -180,20 +176,8 @@ export function createSchedulesService(prisma: PrismaClient) {
           notes: input.notes ?? null,
         },
         include: {
-          volunteer: {
-            select: { id: true, email: true, fullName: true, role: true },
-          },
-          shift: {
-            select: {
-              id: true,
-              eventId: true,
-              shiftName: true,
-              shiftDate: true,
-              startTime: true,
-              endTime: true,
-              quota: true,
-            },
-          },
+          volunteer: { select: VOLUNTEER_SELECT },
+          shift: { select: SHIFT_SELECT },
         },
       });
 
@@ -240,20 +224,8 @@ export function createSchedulesService(prisma: PrismaClient) {
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
         include: {
-          volunteer: {
-            select: { id: true, email: true, fullName: true, role: true },
-          },
-          shift: {
-            select: {
-              id: true,
-              eventId: true,
-              shiftName: true,
-              shiftDate: true,
-              startTime: true,
-              endTime: true,
-              quota: true,
-            },
-          },
+          volunteer: { select: VOLUNTEER_SELECT },
+          shift: { select: SHIFT_SELECT },
         },
       });
 
