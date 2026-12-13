@@ -1,0 +1,126 @@
+meta {
+  name: TC33 - Upcoming Events - Combined Query
+  type: graphql
+  seq: 33
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query UpcomingTC33 {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+    summary {
+      totalEvents
+      totalVolunteers
+      totalShifts
+      attendanceRate
+    }
+    trends {
+      events {
+        granularity
+        points { key label value }
+      }
+      volunteers {
+        granularity
+        points { key label value }
+      }
+      shifts {
+        granularity
+        points { key label value }
+      }
+      attendanceRate {
+        granularity
+        points { key label value }
+      }
+    }
+    eventAnalytics {
+      statusDistribution {
+        status
+        count
+      }
+      categoryDistribution {
+        categoryId
+        categoryName
+        count
+      }
+    }
+      upcomingEvents(limit: 5) {
+      eventId
+      title
+      categoryName
+      location
+      address
+      startDate
+      endDate
+      status
+      totalShifts
+      totalQuota
+      assignedCount
+      staffingRate
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("All four dashboard sections returned", function() {
+    const d = res.getBody().data.dashboardOverview;
+
+    expect(d.summary).to.be.an("object");
+    expect(d.trends).to.be.an("object");
+    expect(d.eventAnalytics).to.be.an("object");
+    expect(d.upcomingEvents).to.be.an("array");
+  });
+
+  test("Event analytics matches summary", function() {
+    const d = res.getBody().data.dashboardOverview;
+
+    const statusTotal = d.eventAnalytics.statusDistribution
+      .reduce((sum, item) => sum + item.count, 0);
+
+    const categoryTotal = d.eventAnalytics.categoryDistribution
+      .reduce((sum, item) => sum + item.count, 0);
+
+    expect(statusTotal).to.equal(d.summary.totalEvents);
+    expect(categoryTotal).to.equal(d.summary.totalEvents);
+  });
+
+  test("Event and shift trends match summary", function() {
+    const d = res.getBody().data.dashboardOverview;
+
+    const eventTotal = d.trends.events.points
+      .reduce((sum, p) => sum + p.value, 0);
+
+    const shiftTotal = d.trends.shifts.points
+      .reduce((sum, p) => sum + p.value, 0);
+
+    expect(eventTotal).to.equal(d.summary.totalEvents);
+    expect(shiftTotal).to.equal(d.summary.totalShifts);
+  });
+
+  test("Upcoming events respects limit", function() {
+    const events = res.getBody().data.dashboardOverview.upcomingEvents;
+    expect(events.length).to.be.at.most(5);
+  });
+}
