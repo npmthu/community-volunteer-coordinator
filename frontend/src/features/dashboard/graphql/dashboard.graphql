@@ -1,0 +1,159 @@
+fragment DashboardTrendFields on DashboardTrendSeries {
+  granularity
+  points {
+    key
+    label
+    startDate
+    endDate
+    value
+  }
+}
+
+query GetDashboardOverview($input: DashboardDateRangeInput!, $upcomingLimit: Int! = 5) {
+  dashboardOverview(input: $input) {
+    summary {
+      totalEvents
+      totalVolunteers
+      totalShifts
+      attendanceRate
+    }
+    trends {
+      events {
+        ...DashboardTrendFields
+      }
+      volunteers {
+        ...DashboardTrendFields
+      }
+      shifts {
+        ...DashboardTrendFields
+      }
+      attendanceRate {
+        ...DashboardTrendFields
+      }
+    }
+    eventAnalytics {
+      statusDistribution {
+        status
+        count
+      }
+      categoryDistribution {
+        categoryId
+        categoryName
+        count
+      }
+    }
+    upcomingEvents(limit: $upcomingLimit) {
+      eventId
+      title
+      categoryName
+      location
+      address
+      startDate
+      endDate
+      status
+      totalShifts
+      totalQuota
+      assignedCount
+      staffingRate
+    }
+  }
+}
+
+query GetDashboardVolunteers($input: DashboardDateRangeInput!) {
+  dashboardVolunteers(input: $input) {
+    summary {
+      totalVolunteers
+      assignedVolunteers
+      attendedVolunteers
+    }
+    trends {
+      newVolunteers {
+        ...DashboardTrendFields
+      }
+      assignedVolunteers {
+        ...DashboardTrendFields
+      }
+      attendedVolunteers {
+        ...DashboardTrendFields
+      }
+    }
+    availability {
+      status
+      count
+    }
+    skillsDistribution {
+      skillId
+      skillName
+      count
+    }
+  }
+}
+
+fragment DashboardRankingFields on DashboardRankingItem {
+  rank
+  volunteerId
+  fullName
+  assignedShifts
+  attendedShifts
+  absentShifts
+  pendingShifts
+  participatedEvents
+  attendanceRate
+}
+
+query GetVolunteerRanking($input: DashboardRankingInput!) {
+  volunteerRanking(input: $input) {
+    topThree {
+      ...DashboardRankingFields
+    }
+    items {
+      ...DashboardRankingFields
+    }
+    totalCount
+    totalPages
+    page
+    pageSize
+  }
+}
+
+query GetDashboardOperations($input: DashboardDateRangeInput!, $attentionLimit: Int! = 5) {
+  dashboardOperations(input: $input) {
+    summary {
+      totalShifts
+      upcomingShifts
+      understaffedShifts
+    }
+    trends {
+      totalShifts {
+        ...DashboardTrendFields
+      }
+      upcomingShifts {
+        ...DashboardTrendFields
+      }
+      understaffedShifts {
+        ...DashboardTrendFields
+      }
+    }
+    weeklyActivityHeatmap {
+      dayOfWeek
+      timeSlot
+      count
+    }
+    attentionRequired(limit: $attentionLimit) {
+      totalCount
+      items {
+        shiftId
+        eventId
+        eventTitle
+        shiftName
+        shiftDate
+        startTime
+        endTime
+        quota
+        assignedCount
+        missingCount
+        staffingRate
+      }
+    }
+  }
+}
