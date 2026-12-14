@@ -92,12 +92,20 @@ export function createEventsService(prisma: PrismaClient) {
     }
   }
 
+  function canViewDraft(eventCoordinatorId: number, currentUser?: EventActor | null) {
+    return Boolean(
+      currentUser &&
+      currentUser.role === 'COORDINATOR' &&
+      eventCoordinatorId === currentUser.userId,
+    );
+  }
+
   return {
     async list(filter?: EventFilterInput, currentUser?: EventActor | null) {
       const items = await repository.list(filter);
       const visibleItems = items.filter((item) => {
         if (item.status !== 'DRAFT') return true;
-        return Boolean(currentUser && item.coordinatorId === currentUser.userId);
+        return canViewDraft(item.coordinatorId, currentUser);
       });
       return visibleItems.map(serializeEvent);
     },
@@ -105,7 +113,7 @@ export function createEventsService(prisma: PrismaClient) {
     async getById(id: number, currentUser?: EventActor | null) {
       const item = await repository.findById(id);
       if (!item) return null;
-      if (item.status === 'DRAFT' && item.coordinatorId !== currentUser?.userId) {
+      if (item.status === 'DRAFT' && !canViewDraft(item.coordinatorId, currentUser)) {
         return null;
       }
       return serializeEvent(item);
