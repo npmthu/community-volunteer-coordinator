@@ -15,6 +15,8 @@ import {
 import {
   useGetEventQuery,
   useGetEventCategoriesQuery,
+  useGetCurrentUserQuery,
+  useCreateEventMutation,
   useUpdateEventMutation,
 } from '@/generated/graphql';
 
@@ -74,8 +76,18 @@ export function EventFormPage() {
     fetchPolicy: 'cache-and-network',
   });
 
+  const {
+    data: currentUserData,
+    loading: currentUserLoading,
+    error: currentUserError,
+  } = useGetCurrentUserQuery({
+    skip: Boolean(id),
+    fetchPolicy: 'cache-and-network',
+  });
+
   const existing = eventData?.event;
 
+  const [createEventMutation, { loading: isCreating }] = useCreateEventMutation();
   const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -126,37 +138,61 @@ export function EventFormPage() {
   async function onSubmit(values: EventFormValues) {
     setSubmitError(null);
 
-    // Create Event is waiting for the updated backend schema.
-    if (!existing || !eventId) {
+    if (existing && !eventId) {
+      setSubmitError('Unable to update this event because its ID is invalid.');
+      return;
+    }
+
+    if (!existing && currentUserData?.me?.role !== 'COORDINATOR') {
       setSubmitError(
-        'Create Event is temporarily unavailable while the backend API is being updated.',
+        'Unable to create an event because your coordinator account could not be found.',
       );
       return;
     }
 
+    const input = {
+      title: values.title.trim(),
+      description: values.description.trim(),
+      categoryId: Number(values.categoryId),
+      location: values.location.trim(),
+      address: values.address.trim(),
+      startDate: values.startDate,
+      endDate: values.endDate,
+      status: values.status,
+    };
+
     try {
-      await updateEventMutation({
-        variables: {
-          id: eventId,
-          input: {
-            title: values.title.trim(),
-            description: values.description.trim(),
-            categoryId: Number(values.categoryId),
-            location: values.location.trim(),
-            address: values.address.trim(),
-            startDate: values.startDate,
-            endDate: values.endDate,
-            status: values.status,
+      if (existing && eventId) {
+        await updateEventMutation({
+          variables: { id: eventId, input },
+        });
+      } else {
+        const coordinatorId = currentUserData?.me?.id;
+        if (!coordinatorId) {
+          setSubmitError(
+            'Unable to create an event because your coordinator account could not be found.',
+          );
+          return;
+        }
+
+        await createEventMutation({
+          variables: {
+            input: {
+              ...input,
+              coordinatorId,
+            },
           },
-        },
-      });
+        });
+      }
 
       navigate('/coordinator/events');
     } catch (error) {
-      console.error('Failed to update event:', error);
+      console.error(existing ? 'Failed to update event:' : 'Failed to create event:', error);
 
       setSubmitError(
-        error instanceof Error ? error.message : 'Failed to update event. Please try again.',
+        error instanceof Error
+          ? error.message
+          : `Failed to ${existing ? 'update' : 'create'} event. Please try again.`,
       );
     }
   }
@@ -410,13 +446,27 @@ export function EventFormPage() {
             {submitError}
           </p>
         )}
+        {!id && currentUserError && (
+          <p className="text-sm text-red-600" role="alert">
+            Unable to load your coordinator account: {currentUserError.message}
+          </p>
+        )}
 
         <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-5 sm:flex-row">
           <Button asChild type="button" variant="outline">
             <Link to="/coordinator/events">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={isSubmitting || isUpdating}>
-            {isSubmitting || isUpdating ? 'Saving...' : existing ? 'Save changes' : 'Create event'}
+          <Button
+            type="submit"
+            disabled={isSubmitting || isUpdating || isCreating || (!id && currentUserLoading)}
+          >
+            {isSubmitting || isUpdating || isCreating
+              ? existing
+                ? 'Saving...'
+                : 'Creating...'
+              : existing
+                ? 'Save changes'
+                : 'Create event'}
           </Button>
         </div>
       </form>

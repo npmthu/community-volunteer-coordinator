@@ -43,6 +43,32 @@ query GetEventCategories {
   }
 }
 
+query GetCurrentUser {
+  me {
+    id
+    role
+  }
+}
+
+mutation CreateEvent($input: CreateEventInput!) {
+  createEvent(input: $input) {
+    id
+    coordinatorId
+    categoryId
+    title
+    description
+    location
+    address
+    startDate
+    endDate
+    status
+    category {
+      id
+      categoryName
+    }
+  }
+}
+
 mutation UpdateEvent($id: Int!, $input: UpdateEventInput!) {
   updateEvent(id: $id, input: $input) {
     id
