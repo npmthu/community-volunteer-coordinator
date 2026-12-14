@@ -1,0 +1,59 @@
+enum VolunteerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum VolunteerGender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum VolunteerSortField {
+  FULL_NAME
+  JOINED_DATE
+}
+
+input VolunteerFilter {
+  search: String
+  status: VolunteerStatus
+  isAvailable: Boolean
+  location: String
+  gender: VolunteerGender
+  skillId: Int
+}
+
+input VolunteerSort {
+  field: VolunteerSortField = FULL_NAME
+  direction: SortDirection = ASC
+}
+
+type VolunteerSkill {
+  id: Int!
+  name: String!
+}
+
+type Volunteer {
+  id: Int!
+  fullName: String!
+  email: String!
+  phone: String
+  status: VolunteerStatus!
+  location: String
+  gender: VolunteerGender
+  isAvailable: Boolean
+  joinedDate: String!
+  skills: [VolunteerSkill!]!
+}
+
+type VolunteerPage {
+  items: [Volunteer!]!
+  totalCount: Int!
+  page: Int!
+  limit: Int!
+  hasMore: Boolean!
+}
+
+extend type Query {
+  volunteers(filter: VolunteerFilter, page: PageInput, sort: VolunteerSort): VolunteerPage!
+}

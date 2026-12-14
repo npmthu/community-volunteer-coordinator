@@ -6,6 +6,36 @@ enum EventStatus {
   CANCELLED
 }
 
+enum EventSortField {
+  TITLE
+  START_DATE
+  CREATED_AT
+}
+
+enum SortDirection {
+  ASC
+  DESC
+}
+
+input PageInput {
+  page: Int = 1
+  limit: Int = 20
+}
+
+input EventFilter {
+  search: String
+  status: EventStatus
+  categoryId: Int
+  location: String
+  startDateFrom: String
+  startDateTo: String
+}
+
+input EventSort {
+  field: EventSortField = START_DATE
+  direction: SortDirection = ASC
+}
+
 type EventCategory {
   id: Int!
   categoryName: String!
@@ -34,6 +64,14 @@ type Event {
   category: EventCategory
 }
 
+type EventPage {
+  items: [Event!]!
+  totalCount: Int!
+  page: Int!
+  limit: Int!
+  hasMore: Boolean!
+}
+
 input CreateEventInput {
   coordinatorId: Int!
   categoryId: Int!
@@ -60,6 +98,7 @@ input UpdateEventInput {
 
 extend type Query {
   events(status: EventStatus, categoryId: Int, location: String): [Event!]!
+  searchEvents(filter: EventFilter, page: PageInput, sort: EventSort): EventPage!
   event(id: Int!): Event
   eventCategories: [EventCategory!]!
 }
