@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { optionalSearchTextSchema } from '../../lib/validation.js';
 
 export const volunteerSearchSchema = z.object({
-  search: z.string().trim().max(150).optional(),
+  search: optionalSearchTextSchema,
   status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
   isAvailable: z.boolean().optional(),
-  location: z.string().trim().max(150).optional(),
+  location: optionalSearchTextSchema,
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
   skillId: z.number().int().positive().optional(),
   page: z.number().int().positive().default(1),

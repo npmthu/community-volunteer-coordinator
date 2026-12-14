@@ -1,0 +1,93 @@
+﻿query GetEvents {
+  events {
+    id
+    coordinatorId
+    categoryId
+    title
+    description
+    location
+    address
+    startDate
+    endDate
+    status
+    category {
+      id
+      categoryName
+    }
+  }
+}
+
+query GetEvent($id: Int!) {
+  event(id: $id) {
+    id
+    coordinatorId
+    categoryId
+    title
+    description
+    location
+    address
+    startDate
+    endDate
+    status
+    category {
+      id
+      categoryName
+    }
+  }
+}
+
+query GetEventCategories {
+  eventCategories {
+    id
+    categoryName
+  }
+}
+
+query GetCurrentUser {
+  me {
+    id
+    role
+  }
+}
+
+mutation CreateEvent($input: CreateEventInput!) {
+  createEvent(input: $input) {
+    id
+    coordinatorId
+    categoryId
+    title
+    description
+    location
+    address
+    startDate
+    endDate
+    status
+    category {
+      id
+      categoryName
+    }
+  }
+}
+
+mutation UpdateEvent($id: Int!, $input: UpdateEventInput!) {
+  updateEvent(id: $id, input: $input) {
+    id
+    coordinatorId
+    categoryId
+    title
+    description
+    location
+    address
+    startDate
+    endDate
+    status
+    category {
+      id
+      categoryName
+    }
+  }
+}
+
+mutation DeleteEvent($id: Int!) {
+  deleteEvent(id: $id)
+}

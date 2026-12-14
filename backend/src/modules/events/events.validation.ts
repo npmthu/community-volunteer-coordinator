@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalSearchTextSchema } from '../../lib/validation.js';
 
 const dateSchema = z
   .string()
@@ -10,10 +11,10 @@ const dateSchema = z
 
 export const eventSearchSchema = z
   .object({
-    search: z.string().trim().max(150).optional(),
+    search: optionalSearchTextSchema,
     status: z.enum(['DRAFT', 'UPCOMING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']).optional(),
     categoryId: z.number().int().positive().optional(),
-    location: z.string().trim().max(150).optional(),
+    location: optionalSearchTextSchema,
     startDateFrom: dateSchema.optional(),
     startDateTo: dateSchema.optional(),
     page: z.number().int().positive().default(1),

@@ -1,7 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
-import { ZodError } from 'zod';
 import type { VolunteerGender, VolunteerStatus } from '../../generated/resolver-types.js';
-import { badUserInput } from '../../lib/errors.js';
+import { parseInput } from '../../lib/validation.js';
 import { createVolunteersRepository } from './volunteers.repository.js';
 import { volunteerSearchSchema } from './volunteers.validation.js';
 
@@ -23,9 +22,9 @@ export function createVolunteersService(prisma: PrismaClient) {
 
   return {
     async list(input: VolunteerSearchInput = {}) {
-      let filters;
-      try {
-        filters = volunteerSearchSchema.parse({
+      const filters = parseInput(
+        volunteerSearchSchema,
+        {
           search: input.filter?.search ?? undefined,
           status: input.filter?.status ?? undefined,
           isAvailable: input.filter?.isAvailable ?? undefined,
@@ -36,13 +35,9 @@ export function createVolunteersService(prisma: PrismaClient) {
           limit: input.page?.limit ?? undefined,
           sortField: input.sort?.field ?? undefined,
           sortDirection: input.sort?.direction ?? undefined,
-        });
-      } catch (error) {
-        if (error instanceof ZodError) {
-          throw badUserInput(error.issues[0]?.message ?? 'Invalid volunteer search input.');
-        }
-        throw error;
-      }
+        },
+        'Invalid volunteer search input.',
+      );
 
       const result = await repository.list(filters);
       return {
