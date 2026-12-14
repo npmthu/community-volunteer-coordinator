@@ -15,14 +15,17 @@ function requireCoordinator(currentUser: { userId: number; role: string } | null
 export const eventsResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
   Query: {
     events: (_parent, args, context) =>
-      createEventsService(context.prisma).list({
-        status: args.status,
-        categoryId: args.categoryId,
-        location: args.location,
-      }) as never,
+      createEventsService(context.prisma).list(
+        {
+          status: args.status,
+          categoryId: args.categoryId,
+          location: args.location,
+        },
+        context.currentUser,
+      ) as never,
 
     event: (_parent, args, context) =>
-      createEventsService(context.prisma).getById(args.id) as never,
+      createEventsService(context.prisma).getById(args.id, context.currentUser) as never,
 
     eventCategories: (_parent, _args, context) =>
       createEventsService(context.prisma).listCategories(),
@@ -30,18 +33,18 @@ export const eventsResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
 
   Mutation: {
     createEvent: (_parent, args, context) => {
-      requireCoordinator(context.currentUser);
-      return createEventsService(context.prisma).create(args.input) as never;
+      const user = requireCoordinator(context.currentUser);
+      return createEventsService(context.prisma).create(args.input, user) as never;
     },
 
     updateEvent: (_parent, args, context) => {
-      requireCoordinator(context.currentUser);
-      return createEventsService(context.prisma).update(args.id, args.input) as never;
+      const user = requireCoordinator(context.currentUser);
+      return createEventsService(context.prisma).update(args.id, args.input, user) as never;
     },
 
     deleteEvent: (_parent, args, context) => {
-      requireCoordinator(context.currentUser);
-      return createEventsService(context.prisma).delete(args.id);
+      const user = requireCoordinator(context.currentUser);
+      return createEventsService(context.prisma).delete(args.id, user);
     },
   },
 };

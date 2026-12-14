@@ -1,0 +1,99 @@
+query GetAttendances($shiftId: Int, $volunteerId: Int, $status: AttendanceStatus) {
+  attendances(shiftId: $shiftId, volunteerId: $volunteerId, status: $status) {
+    volunteerId
+    shiftId
+    checkinTime
+    status
+    volunteer {
+      id
+      email
+      fullName
+      role
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+query GetMyAttendances {
+  myAttendances {
+    volunteerId
+    shiftId
+    checkinTime
+    status
+    volunteer {
+      id
+      email
+      fullName
+      role
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+mutation CreateAttendance($input: CreateAttendanceInput!) {
+  createAttendance(input: $input) {
+    volunteerId
+    shiftId
+    checkinTime
+    status
+    volunteer {
+      id
+      email
+      fullName
+      role
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+mutation UpdateAttendance($volunteerId: Int!, $shiftId: Int!, $input: UpdateAttendanceInput!) {
+  updateAttendance(volunteerId: $volunteerId, shiftId: $shiftId, input: $input) {
+    volunteerId
+    shiftId
+    checkinTime
+    status
+    volunteer {
+      id
+      email
+      fullName
+      role
+    }
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
+
+mutation DeleteAttendance($volunteerId: Int!, $shiftId: Int!) {
+  deleteAttendance(volunteerId: $volunteerId, shiftId: $shiftId)
+}

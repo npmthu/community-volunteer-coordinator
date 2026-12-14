@@ -1,3 +1,9 @@
+enum MyShiftsFilter {
+  UPCOMING
+  PAST
+  ALL
+}
+
 type Schedule {
   volunteerId: Int!
   shiftId: Int!
@@ -7,6 +13,7 @@ type Schedule {
   updatedAt: String!
   volunteer: User
   shift: ScheduleShift
+  attendanceStatus: AttendanceStatus
 }
 
 type ScheduleShift {
@@ -17,12 +24,19 @@ type ScheduleShift {
   startTime: String!
   endTime: String!
   quota: Int!
+  event: ScheduleEvent
+}
+
+type ScheduleEvent {
+  id: Int!
+  title: String!
+  status: EventStatus!
 }
 
 input CreateScheduleInput {
   volunteerId: Int!
   shiftId: Int!
-  isAssigned: Boolean = true
+  isAssigned: Boolean
   notes: String
 }
 
@@ -35,10 +49,13 @@ extend type Query {
   schedules(shiftId: Int, volunteerId: Int, isAssigned: Boolean): [Schedule!]!
   schedule(volunteerId: Int!, shiftId: Int!): Schedule
   mySchedules: [Schedule!]!
+  myShifts(when: MyShiftsFilter = UPCOMING): [Schedule!]!
 }
 
 extend type Mutation {
   createSchedule(input: CreateScheduleInput!): Schedule!
   updateSchedule(volunteerId: Int!, shiftId: Int!, input: UpdateScheduleInput!): Schedule!
   deleteSchedule(volunteerId: Int!, shiftId: Int!): Boolean!
+  signUpForShift(shiftId: Int!): Schedule!
+  cancelSignup(shiftId: Int!, note: String): Schedule!
 }

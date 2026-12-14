@@ -8,6 +8,8 @@ import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
+import { AttendancePage } from '../pages/AttendancePage';
+import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 
@@ -18,13 +20,16 @@ export const router = createBrowserRouter([
       { path: '/', element: <LandingPage /> },
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
-      { path: '/coordinator/events', element: <EventsManagementPage /> },
       { path: '/coordinator/schedules', element: <SchedulesPage /> },
+      { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
       {
         element: <CoordinatorRoute />,
         children: [
+          { path: '/coordinator/events', element: <EventsManagementPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
+          { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
+          { path: '/attendance', element: <AttendancePage /> },
         ],
       },
       { path: '/login', element: <LoginPage /> },

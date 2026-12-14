@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql';
-import type { PrismaClient } from '@prisma/client';
-import type { UserRole } from '../../generated/resolver-types.js';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { formatScheduleRecord } from './schedules.mapper.js';
 
 export interface ScheduleFilter {
   shiftId?: number | null;
@@ -20,68 +20,24 @@ export interface UpdateScheduleDto {
   notes?: string | null;
 }
 
-const VOLUNTEER_SELECT = {
-  id: true,
-  email: true,
-  fullName: true,
-  role: true,
-  isEmailVerified: true,
-} as const;
-
-const SHIFT_SELECT = {
-  id: true,
-  eventId: true,
-  shiftName: true,
-  shiftDate: true,
-  startTime: true,
-  endTime: true,
-  quota: true,
-} as const;
-
-function formatSchedule(record: {
-  volunteerId: number;
-  shiftId: number;
-  isAssigned: boolean;
-  notes: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  volunteer?: {
-    id: number;
-    email: string;
-    fullName: string;
-    role: 'COORDINATOR' | 'VOLUNTEER';
-    isEmailVerified: boolean;
-  };
-  shift?: {
-    id: number;
-    eventId: number;
-    shiftName: string;
-    shiftDate: Date;
-    startTime: Date;
-    endTime: Date;
-    quota: number;
-  };
-}) {
-  return {
-    ...record,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-    volunteer: record.volunteer
-      ? {
-          ...record.volunteer,
-          role: record.volunteer.role as UserRole,
-        }
-      : undefined,
-    shift: record.shift
-      ? {
-          ...record.shift,
-          shiftDate: record.shift.shiftDate.toISOString().split('T')[0],
-          startTime: record.shift.startTime.toISOString(),
-          endTime: record.shift.endTime.toISOString(),
-        }
-      : undefined,
-  };
-}
+const scheduleReadInclude = {
+  volunteer: {
+    select: { id: true, email: true, fullName: true, role: true, isEmailVerified: true },
+  },
+  shift: {
+    select: {
+      id: true,
+      eventId: true,
+      shiftName: true,
+      shiftDate: true,
+      startTime: true,
+      endTime: true,
+      quota: true,
+      event: { select: { id: true, title: true, status: true } },
+    },
+  },
+  attendance: { select: { status: true } },
+} satisfies Prisma.ScheduleInclude;
 
 export function createSchedulesService(prisma: PrismaClient) {
   return {
@@ -92,14 +48,11 @@ export function createSchedulesService(prisma: PrismaClient) {
           ...(filter?.volunteerId != null ? { volunteerId: filter.volunteerId } : {}),
           ...(filter?.isAssigned != null ? { isAssigned: filter.isAssigned } : {}),
         },
-        include: {
-          volunteer: { select: VOLUNTEER_SELECT },
-          shift: { select: SHIFT_SELECT },
-        },
+        include: scheduleReadInclude,
         orderBy: [{ shiftId: 'asc' }, { createdAt: 'desc' }],
       });
 
-      return records.map(formatSchedule);
+      return records.map(formatScheduleRecord);
     },
 
     async getById(volunteerId: number, shiftId: number) {
@@ -107,13 +60,10 @@ export function createSchedulesService(prisma: PrismaClient) {
         where: {
           volunteerId_shiftId: { volunteerId, shiftId },
         },
-        include: {
-          volunteer: { select: VOLUNTEER_SELECT },
-          shift: { select: SHIFT_SELECT },
-        },
+        include: scheduleReadInclude,
       });
 
-      return record ? formatSchedule(record) : null;
+      return record ? formatScheduleRecord(record) : null;
     },
 
     async create(input: CreateScheduleDto) {
@@ -175,13 +125,10 @@ export function createSchedulesService(prisma: PrismaClient) {
           isAssigned: willAssign,
           notes: input.notes ?? null,
         },
-        include: {
-          volunteer: { select: VOLUNTEER_SELECT },
-          shift: { select: SHIFT_SELECT },
-        },
+        include: scheduleReadInclude,
       });
 
-      return formatSchedule(created);
+      return formatScheduleRecord(created);
     },
 
     async update(volunteerId: number, shiftId: number, input: UpdateScheduleDto) {
@@ -204,7 +151,6 @@ export function createSchedulesService(prisma: PrismaClient) {
         });
       }
 
-      // Nếu chuyển từ false -> true thì check lại quota của ca
       if (
         input.isAssigned === true &&
         !existing.isAssigned &&
@@ -223,13 +169,10 @@ export function createSchedulesService(prisma: PrismaClient) {
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
-        include: {
-          volunteer: { select: VOLUNTEER_SELECT },
-          shift: { select: SHIFT_SELECT },
-        },
+        include: scheduleReadInclude,
       });
 
-      return formatSchedule(updated);
+      return formatScheduleRecord(updated);
     },
 
     async delete(volunteerId: number, shiftId: number) {

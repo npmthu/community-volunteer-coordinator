@@ -16,6 +16,8 @@ export function badUserInput(message: string) {
   return new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
 }
 
-export function conflict(message: string) {
-  return new GraphQLError(message, { extensions: { code: 'CONFLICT' } });
+export function conflict(message: string, reason?: string) {
+  return new GraphQLError(message, {
+    extensions: { code: 'CONFLICT', ...(reason ? { reason } : {}) },
+  });
 }
