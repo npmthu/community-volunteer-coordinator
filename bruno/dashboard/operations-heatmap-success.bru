@@ -1,0 +1,107 @@
+meta {
+  name: TC45 - Weekly Activity Heatmap - Success
+  type: graphql
+  seq: 45
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query OperationsHeatmap {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalShifts
+      }
+
+      weeklyActivityHeatmap {
+        dayOfWeek
+        timeSlot
+        count
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Returns exactly 21 heatmap cells", function() {
+    const cells =
+      res.getBody().data.dashboardOperations
+        .weeklyActivityHeatmap;
+
+    expect(cells.length).to.equal(21);
+  });
+
+  test("Returns all weekday and time slot combinations", function() {
+    const cells =
+      res.getBody().data.dashboardOperations
+        .weeklyActivityHeatmap;
+
+    const days = [
+      "MONDAY", "TUESDAY", "WEDNESDAY",
+      "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"
+    ];
+
+    const slots = [
+      "MORNING", "AFTERNOON", "EVENING"
+    ];
+
+    days.forEach(function(day) {
+      slots.forEach(function(slot) {
+        const matches = cells.filter(function(cell) {
+          return cell.dayOfWeek === day &&
+            cell.timeSlot === slot;
+        });
+
+        expect(matches.length).to.equal(1);
+      });
+    });
+  });
+
+  test("All counts are non-negative integers", function() {
+    const cells =
+      res.getBody().data.dashboardOperations
+        .weeklyActivityHeatmap;
+
+    cells.forEach(function(cell) {
+      expect(Number.isInteger(cell.count))
+        .to.equal(true);
+
+      expect(cell.count).to.be.at.least(0);
+    });
+  });
+
+  test("Heatmap total matches Total Shifts KPI", function() {
+    const data =
+      res.getBody().data.dashboardOperations;
+
+    const total = data.weeklyActivityHeatmap.reduce(
+      function(sum, cell) {
+        return sum + cell.count;
+      },
+      0
+    );
+
+    expect(total).to.equal(data.summary.totalShifts);
+  });
+}

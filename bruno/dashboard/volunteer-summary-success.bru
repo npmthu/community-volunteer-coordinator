@@ -1,0 +1,65 @@
+meta {
+  name: TC34 - Volunteer Summary - Success
+  type: graphql
+  seq: 34
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query VolunteerSummary {
+    dashboardVolunteers(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalVolunteers
+        assignedVolunteers
+        attendedVolunteers
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Valid volunteer summary", function() {
+    const summary =
+      res.getBody().data.dashboardVolunteers.summary;
+
+    [
+      summary.totalVolunteers,
+      summary.assignedVolunteers,
+      summary.attendedVolunteers
+    ].forEach(value => {
+      expect(
+        Number.isInteger(value) && value >= 0
+      ).to.equal(true);
+    });
+  });
+
+  test("Attended volunteers cannot exceed assigned volunteers", function() {
+    const summary =
+      res.getBody().data.dashboardVolunteers.summary;
+
+    expect(summary.attendedVolunteers)
+      .to.be.at.most(summary.assignedVolunteers);
+  });
+}

@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/assets/attendanceBanner';
+import { useEffect } from 'react';
+import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
@@ -10,6 +11,15 @@ import { Input } from '@/shared/components/Input';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 
 export function AttendancePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const eventIdParam = searchParams.get('eventId');
+  const initialEventId = eventIdParam ? Number(eventIdParam) : undefined;
+  const initialEvent = searchParams.get('event');
+  const initialDate = searchParams.get('date');
+  const initialShift = searchParams.get('shift');
+  const initialQuery = searchParams.get('q');
+
   const {
     records,
     stats,
@@ -25,21 +35,48 @@ export function AttendancePage() {
     filterShift,
     setFilterShift,
     deleteAttendance,
-    markOneVolunteerCheckedInByShift,
-  } = useAttendance();
+  } = useAttendance({ eventId: initialEventId });
 
-  const {
-    isModalOpen,
-    buttonState,
-    session,
-    openModal,
-    closeModal,
-    openCheckInSession,
-    simulateVolunteerCheckIn,
-    simulateExpireQR,
-  } = useQRCheckIn({
+  useEffect(() => {
+    if (initialEvent && initialEvent !== 'ALL') {
+      setFilterEvent(initialEvent);
+    }
+    if (initialDate) {
+      setFilterDate(initialDate);
+    }
+    if (initialShift && initialShift !== 'ALL') {
+      setFilterShift(initialShift);
+    }
+    if (initialQuery) {
+      setSearchText(initialQuery);
+    }
+    // Khôi phục state từ URL query params một lần khi mount (hỗ trợ F5 giữ nguyên filter)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const updateQueryParam = (key: string, value: string, defaultValue = '') => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+
+        if (!value || value === defaultValue) {
+          next.delete(key);
+        } else {
+          next.set(key, value);
+        }
+
+        if (key === 'event') {
+          next.delete('eventId');
+        }
+
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const { isModalOpen, buttonState, session, openModal, closeModal } = useQRCheckIn({
     selectedShift,
-    onVolunteerCheckedIn: markOneVolunteerCheckedInByShift,
   });
 
   const hasActiveFilter =
@@ -53,6 +90,18 @@ export function AttendancePage() {
     setFilterEvent('ALL');
     setFilterDate('');
     setFilterShift('ALL');
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('q');
+        next.delete('event');
+        next.delete('eventId');
+        next.delete('date');
+        next.delete('shift');
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   return (
@@ -99,7 +148,10 @@ export function AttendancePage() {
         <div className="mb-6">
           <SearchFilterBar
             searchValue={searchText}
-            onSearchChange={setSearchText}
+            onSearchChange={(value) => {
+              setSearchText(value);
+              updateQueryParam('q', value);
+            }}
             searchPlaceholder="Search by name"
             filters={[
               {
@@ -110,6 +162,8 @@ export function AttendancePage() {
                 onChange: (val) => {
                   setFilterEvent(val);
                   setFilterShift('ALL');
+                  updateQueryParam('event', val, 'ALL');
+                  updateQueryParam('shift', 'ALL', 'ALL');
                 },
                 options: eventOptions.map((ev) => ({ label: ev, value: ev })),
                 className: 'w-36',
@@ -119,7 +173,10 @@ export function AttendancePage() {
                 placeholder: 'Shift',
                 allLabel: 'Shift',
                 value: filterShift,
-                onChange: setFilterShift,
+                onChange: (val) => {
+                  setFilterShift(val);
+                  updateQueryParam('shift', val, 'ALL');
+                },
                 options: shiftOptions.map((sh) => ({ label: sh, value: sh })),
                 className: 'w-44',
               },
@@ -132,7 +189,11 @@ export function AttendancePage() {
                 type="date"
                 aria-label="Date"
                 value={filterDate}
-                onChange={(e) => setFilterDate(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setFilterDate(value);
+                  updateQueryParam('date', value);
+                }}
                 className="h-10 rounded-lg border-slate-200 bg-white text-slate-700"
               />
             </div>
@@ -167,14 +228,7 @@ export function AttendancePage() {
         <AttendanceTable records={records} onDelete={deleteAttendance} />
 
         {/* Modal QR Check-in */}
-        <QRCheckInModal
-          isOpen={isModalOpen}
-          session={session}
-          onClose={closeModal}
-          onOpenCheckIn={openCheckInSession}
-          onSimulateCheckIn={simulateVolunteerCheckIn}
-          onSimulateExpire={simulateExpireQR}
-        />
+        <QRCheckInModal isOpen={isModalOpen} session={session} onClose={closeModal} />
       </div>
     </div>
   );

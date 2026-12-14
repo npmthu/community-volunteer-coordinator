@@ -1,0 +1,66 @@
+meta {
+  name: TC50 - Operations - Coordinator Data Scope
+  type: graphql
+  seq: 50
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherCoordinatorToken}}
+}
+
+body:graphql {
+  query OperationsAuthorization {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalShifts
+        upcomingShifts
+        understaffedShifts
+      }
+      attentionRequired {
+        totalCount
+        items {
+          shiftId
+          eventId
+          eventTitle
+        }
+      }
+    }
+  }
+}
+
+tests {
+  test("Other coordinator can access dashboard", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Summary metrics are consistent", function() {
+    const data =
+      res.getBody().data.dashboardOperations;
+
+    expect(data.summary.upcomingShifts)
+      .to.be.at.most(data.summary.totalShifts);
+
+    expect(data.summary.understaffedShifts)
+      .to.be.at.most(data.summary.upcomingShifts);
+  });
+
+  test("Attention count matches summary", function() {
+    const data =
+      res.getBody().data.dashboardOperations;
+
+    expect(data.attentionRequired.totalCount)
+      .to.equal(data.summary.understaffedShifts);
+  });
+}

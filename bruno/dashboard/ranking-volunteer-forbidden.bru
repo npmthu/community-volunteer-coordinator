@@ -1,0 +1,39 @@
+meta {
+  name: TC39 - Ranking - Volunteer Forbidden
+  type: graphql
+  seq: 39
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{volunteerToken}}
+}
+
+body:graphql {
+  query {
+    volunteerRanking(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      totalCount
+    }
+  }
+}
+
+tests {
+  test("Volunteer cannot access ranking", function() {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+
+    expect(body.errors[0].extensions.code)
+      .to.equal("FORBIDDEN");
+  });
+}

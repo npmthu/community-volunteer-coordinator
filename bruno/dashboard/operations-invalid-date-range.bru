@@ -1,0 +1,41 @@
+meta {
+  name: TC51 - Operations - Invalid Date Range
+  type: graphql
+  seq: 51
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query InvalidOperationsDateRange {
+    dashboardOperations(
+      input: {
+        startDate: "2026-12-31"
+        endDate: "2026-01-01"
+      }
+    ) {
+      summary {
+        totalShifts
+      }
+    }
+  }
+}
+
+tests {
+  test("Rejects reversed date range", function() {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+
+    expect(body.errors[0].extensions.code)
+      .to.equal("BAD_USER_INPUT");
+  });
+}

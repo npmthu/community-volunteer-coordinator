@@ -24,23 +24,21 @@ import {
 } from '@/shared/components/Select';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import {
-  DEMO_CATEGORIES,
-  formatEventDate,
-  getCategoryName,
-  getEvents,
-  saveEvents,
-  type DemoEvent,
+  useGetEventsQuery,
+  useGetEventCategoriesQuery,
+  useDeleteEventMutation,
   type EventStatus,
-} from '../data/eventsStore';
+} from '@/generated/graphql';
 
 type TimeTab = 'ALL' | 'PAST' | 'PRESENT' | 'UPCOMING';
 
 const TIME_TABS: TimeTab[] = ['ALL', 'PAST', 'PRESENT', 'UPCOMING'];
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 8;
 
 const statusVariant: Record<EventStatus, 'success' | 'warning' | 'secondary' | 'destructive'> = {
-  ACTIVE: 'success',
-  DRAFT: 'warning',
+  UPCOMING: 'success',
+  IN_PROGRESS: 'warning',
+  DRAFT: 'secondary',
   COMPLETED: 'secondary',
   CANCELLED: 'destructive',
 };
@@ -53,8 +51,44 @@ function getTodayIsoDate(): string {
   return `${year}-${month}-${day}`;
 }
 
+function formatEventDate(value: string): string {
+  if (!value) return '—';
+
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return date.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export function EventsManagementPage() {
-  const [events, setEvents] = useState<DemoEvent[]>(getEvents);
+  // Lấy danh sách Events từ GraphQL
+  const {
+    data: eventsData,
+    loading: eventsLoading,
+    error: eventsError,
+    refetch,
+  } = useGetEventsQuery({
+    fetchPolicy: 'cache-and-network',
+  });
+
+  // Lấy danh sách Categories từ GraphQL
+  const { data: categoriesData, loading: categoriesLoading } = useGetEventCategoriesQuery({
+    fetchPolicy: 'cache-and-network',
+  });
+
+  // Chuẩn bị dữ liệu để sử dụng trong giao diện
+  const events = eventsData?.events ?? [];
+  const categories = categoriesData?.eventCategories ?? [];
+
+  // Mutation xóa Event
+  const [deleteEventMutation, { loading: isDeleting }] = useDeleteEventMutation();
+
+  // State của bộ lọc và phân trang
   const [activeTab, setActiveTab] = useState<TimeTab>('ALL');
   const [search, setSearch] = useState('');
   const [location, setLocation] = useState('');
@@ -62,7 +96,10 @@ export function EventsManagementPage() {
   const [toDate, setToDate] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
-  const [deleteTarget, setDeleteTarget] = useState<DemoEvent | null>(null);
+
+  // Event đang được chọn để xóa
+  const [deleteTarget, setDeleteTarget] = useState<(typeof events)[number] | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 250);
   const today = useMemo(() => getTodayIsoDate(), []);
@@ -81,21 +118,30 @@ export function EventsManagementPage() {
 
   const filtered = useMemo(() => {
     return events.filter((event) => {
+      const eventStartDate = event.startDate.slice(0, 10);
+      const eventEndDate = event.endDate.slice(0, 10);
+
       const matchesTab =
         activeTab === 'ALL' ||
-        (activeTab === 'PAST' && event.endDate < today) ||
-        (activeTab === 'PRESENT' && event.startDate <= today && event.endDate >= today) ||
-        (activeTab === 'UPCOMING' && event.startDate > today);
+        (activeTab === 'PAST' && eventEndDate < today) ||
+        (activeTab === 'PRESENT' && eventStartDate <= today && eventEndDate >= today) ||
+        (activeTab === 'UPCOMING' && eventStartDate > today);
 
+      const categoryName = event.category?.categoryName ?? '';
       const matchesSearch =
         !debouncedSearch ||
-        `${event.title} ${event.location} ${event.address}`.toLowerCase().includes(debouncedSearch);
+        `${event.title} ${event.location} ${event.address} ${categoryName}`
+          .toLowerCase()
+          .includes(debouncedSearch);
 
       const matchesLocation = !location || location === 'ALL' || event.location === location;
       const matchesCategory =
-        !category || category === 'ALL' || String(event.categoryId) === category;
-      const matchesFromDate = !fromDate || event.endDate >= fromDate;
-      const matchesToDate = !toDate || event.startDate <= toDate;
+        !category ||
+        category === 'ALL' ||
+        String(event.categoryId) === category ||
+        categoryName === category;
+      const matchesFromDate = !fromDate || eventEndDate >= fromDate;
+      const matchesToDate = !toDate || eventStartDate <= toDate;
 
       return (
         matchesTab &&
@@ -129,12 +175,32 @@ export function EventsManagementPage() {
     setPage(1);
   }
 
-  function deleteEvent() {
+  async function deleteEvent() {
     if (!deleteTarget) return;
-    const next = events.filter((event) => event.id !== deleteTarget.id);
-    saveEvents(next);
-    setEvents(next);
-    setDeleteTarget(null);
+
+    try {
+      setDeleteError(null);
+
+      await deleteEventMutation({
+        variables: {
+          id: deleteTarget.id,
+        },
+      });
+
+      setDeleteTarget(null);
+
+      try {
+        await refetch();
+      } catch (error) {
+        console.error('Failed to refresh events:', error);
+      }
+    } catch (error) {
+      console.error('Failed to delete event:', error);
+
+      setDeleteError(
+        error instanceof Error ? error.message : 'Failed to delete event. Please try again.',
+      );
+    }
   }
 
   return (
@@ -310,11 +376,17 @@ export function EventsManagementPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Categories</SelectItem>
-                {DEMO_CATEGORIES.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {item.name}
+                {categoriesLoading && !categoriesData ? (
+                  <SelectItem value="__loading__" disabled>
+                    Loading categories...
                   </SelectItem>
-                ))}
+                ) : (
+                  categories.map((item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.categoryName}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -323,7 +395,7 @@ export function EventsManagementPage() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#B5C2B8] bg-white/80 px-4 text-xs font-semibold text-[#3C4A3F] transition hover:bg-white hover:text-[#243026]"
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#B8C4BA] bg-white px-4 text-xs font-semibold text-[#243026] transition hover:bg-[#F3F6F4]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -340,7 +412,25 @@ export function EventsManagementPage() {
         </div>
 
         <div className="mt-3 space-y-2.5">
-          {paginatedEvents.length === 0 ? (
+          {eventsLoading && !eventsData ? (
+            <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
+              <p className="text-sm text-[#5A685D]">Loading events...</p>
+            </div>
+          ) : eventsError && !eventsData ? (
+            <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
+              <h2 className="font-semibold text-[#243026]">Unable to load events</h2>
+              <p className="mt-1 text-sm text-[#5A685D]" role="alert">
+                {eventsError.message}
+              </p>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="mt-4 rounded-full bg-[#3F5139] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#32432D]"
+              >
+                Try again
+              </button>
+            </div>
+          ) : paginatedEvents.length === 0 ? (
             <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
               <CalendarDays className="mx-auto h-9 w-9 text-[#8B988E]" />
               <h2 className="mt-3 font-semibold text-[#243026]">No events found</h2>
@@ -372,13 +462,15 @@ export function EventsManagementPage() {
                     {event.title}
                   </Link>
                   <p className="mt-0.5 text-xs text-[#6B786E]">
-                    {getCategoryName(event.categoryId)}
+                    {event.category?.categoryName ?? 'Uncategorized'}
                   </p>
                 </div>
 
                 <span className="text-xs font-medium text-[#3C4A3F]">
                   {formatEventDate(event.startDate)}
-                  {event.endDate !== event.startDate ? ` - ${formatEventDate(event.endDate)}` : ''}
+                  {event.endDate.slice(0, 10) !== event.startDate.slice(0, 10)
+                    ? ` - ${formatEventDate(event.endDate)}`
+                    : ''}
                 </span>
 
                 <div className="min-w-0">
@@ -427,7 +519,7 @@ export function EventsManagementPage() {
               type="button"
               aria-label="Previous page"
               disabled={currentPage <= 1}
-              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              onClick={() => setPage(Math.max(1, currentPage - 1))}
               className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#3C4A3F] transition hover:bg-[#CBD4CD] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -452,7 +544,7 @@ export function EventsManagementPage() {
               type="button"
               aria-label="Next page"
               disabled={currentPage >= totalPages}
-              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
               className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#3C4A3F] transition hover:bg-[#CBD4CD] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" />
@@ -463,12 +555,27 @@ export function EventsManagementPage() {
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => {
+          if (isDeleting) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
         onConfirm={deleteEvent}
         title="Delete event?"
         confirmLabel="Delete event"
+        isPending={isDeleting}
+        pendingLabel="Deleting..."
       >
-        This will permanently delete "{deleteTarget?.title}" from this browser's demo data.
+        <p>
+          Are you sure you want to permanently delete "{deleteTarget?.title}"? This action cannot be
+          undone.
+        </p>
+
+        {deleteError && (
+          <p className="mt-3 text-sm text-red-600" role="alert">
+            {deleteError}
+          </p>
+        )}
       </ConfirmDialog>
     </div>
   );

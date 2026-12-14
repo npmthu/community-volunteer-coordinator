@@ -1,0 +1,65 @@
+meta {
+  name: TC01 - Overview - Success
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query DashboardOverview {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+        totalVolunteers
+        totalShifts
+        attendanceRate
+      }
+    }
+  }
+}
+
+tests {
+  test("Dashboard overview returns successfully", function () {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.undefined;
+    expect(body.data.dashboardOverview.summary).to.be.an("object");
+  });
+
+  test("Total events is valid", function () {
+    const summary = res.getBody().data.dashboardOverview.summary;
+    expect(summary.totalEvents).to.be.a("number").and.at.least(0);
+  });
+
+  test("Total volunteers is valid", function () {
+    const summary = res.getBody().data.dashboardOverview.summary;
+    expect(summary.totalVolunteers).to.be.a("number").and.at.least(0);
+  });
+
+  test("Total shifts is valid", function () {
+    const summary = res.getBody().data.dashboardOverview.summary;
+    expect(summary.totalShifts).to.be.a("number").and.at.least(0);
+  });
+
+  test("Attendance rate is valid", function () {
+    const summary = res.getBody().data.dashboardOverview.summary;
+
+    if (summary.attendanceRate !== null) {
+      expect(summary.attendanceRate).to.be.a("number").and.within(0, 100);
+    }
+  });
+}

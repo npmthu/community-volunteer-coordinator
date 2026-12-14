@@ -1,0 +1,190 @@
+meta {
+  name: TC18 - Trends - Coordinator Data Scope
+  type: graphql
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherCoordinatorToken}}
+}
+
+body:graphql {
+  query DashboardTrendsSuccess {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+        totalVolunteers
+        totalShifts
+        attendanceRate
+      }
+      trends {
+        events {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+        volunteers {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+        shifts {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+        attendanceRate {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+      }
+    }
+  }
+}
+
+tests {
+  const body = res.getBody();
+
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("GraphQL response has no errors", function () {
+    expect(body.errors).to.be.undefined;
+  });
+
+  test("Dashboard returns all four trend series", function () {
+    const trends = body.data.dashboardOverview.trends;
+
+    expect(trends.events).to.be.an("object");
+    expect(trends.volunteers).to.be.an("object");
+    expect(trends.shifts).to.be.an("object");
+    expect(trends.attendanceRate).to.be.an("object");
+  });
+
+  test("All trend series use MONTH granularity", function () {
+    const trends = body.data.dashboardOverview.trends;
+
+    Object.values(trends).forEach(function (series) {
+      expect(series.granularity).to.equal("MONTH");
+    });
+  });
+
+  test("Each trend series contains 12 monthly points", function () {
+    const trends = body.data.dashboardOverview.trends;
+
+    Object.values(trends).forEach(function (series) {
+      expect(series.points.length).to.equal(12);
+    });
+  });
+
+  test("Event trend matches total events", function () {
+    const overview = body.data.dashboardOverview;
+
+    const total = overview.trends.events.points.reduce(
+      function (sum, point) {
+        return sum + point.value;
+      },
+      0
+    );
+
+    expect(total).to.equal(overview.summary.totalEvents);
+  });
+
+  test("Shift trend matches total shifts", function () {
+    const overview = body.data.dashboardOverview;
+
+    const total = overview.trends.shifts.points.reduce(
+      function (sum, point) {
+        return sum + point.value;
+      },
+      0
+    );
+
+    expect(total).to.equal(overview.summary.totalShifts);
+  });
+
+  test("Count trends contain non-negative integers", function () {
+    const trends = body.data.dashboardOverview.trends;
+
+    [trends.events, trends.volunteers, trends.shifts]
+      .forEach(function (series) {
+        series.points.forEach(function (point) {
+          expect(Number.isInteger(point.value)).to.equal(true);
+          expect(point.value).to.be.at.least(0);
+        });
+      });
+  });
+
+  test("Attendance rates are null or between 0 and 100", function () {
+    const points =
+      body.data.dashboardOverview.trends.attendanceRate.points;
+
+    points.forEach(function (point) {
+      if (point.value !== null) {
+        expect(point.value).to.be.a("number");
+        expect(point.value).to.be.within(0, 100);
+      }
+    });
+  });
+
+  test("All series have matching time buckets", function () {
+    const trends = body.data.dashboardOverview.trends;
+
+    const getBuckets = function (series) {
+      return series.points.map(function (point) {
+        return {
+          key: point.key,
+          startDate: point.startDate,
+          endDate: point.endDate
+        };
+      });
+    };
+
+    const expected = getBuckets(trends.events);
+
+    Object.values(trends).forEach(function (series) {
+      expect(getBuckets(series)).to.deep.equal(expected);
+    });
+  });
+
+  test("Monthly buckets cover the requested date range", function () {
+    const points =
+      body.data.dashboardOverview.trends.events.points;
+
+    expect(points[0].startDate).to.equal("2026-01-01");
+    expect(points[11].endDate).to.equal("2026-12-31");
+  });
+}
