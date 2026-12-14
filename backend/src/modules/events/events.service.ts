@@ -1,10 +1,29 @@
 import type { EventStatus, PrismaClient } from '@prisma/client';
+import type { EventStatus as GraphQLEventStatus } from '../../generated/resolver-types.js';
 import { badUserInput, forbidden, notFound } from '../../lib/errors.js';
+import { parseInput } from '../../lib/validation.js';
 import { createEventsRepository, type EventFilterInput } from './events.repository.js';
+import { eventSearchSchema } from './events.validation.js';
 
 export interface EventActor {
   userId: number;
   role: string;
+}
+
+export interface EventSearchInput {
+  filter?: {
+    search?: string | null;
+    status?: 'DRAFT' | 'UPCOMING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+    categoryId?: number | null;
+    location?: string | null;
+    startDateFrom?: string | null;
+    startDateTo?: string | null;
+  } | null;
+  page?: { page?: number | null; limit?: number | null } | null;
+  sort?: {
+    field?: 'TITLE' | 'START_DATE' | 'CREATED_AT' | null;
+    direction?: 'ASC' | 'DESC' | null;
+  } | null;
 }
 
 export interface CreateEventServiceInput {
@@ -51,14 +70,24 @@ function ensureDateRange(startDate: Date, endDate: Date) {
 
 function serializeEvent<
   T extends {
+    status: EventStatus;
     startDate: Date;
     endDate: Date;
     createdAt: Date;
     updatedAt: Date;
   },
->(event: T) {
+>(
+  event: T,
+): Omit<T, 'status' | 'startDate' | 'endDate' | 'createdAt' | 'updatedAt'> & {
+  status: GraphQLEventStatus;
+  startDate: string;
+  endDate: string;
+  createdAt: string;
+  updatedAt: string;
+} {
   return {
     ...event,
+    status: event.status as unknown as GraphQLEventStatus,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate.toISOString(),
     createdAt: event.createdAt.toISOString(),
@@ -108,6 +137,34 @@ export function createEventsService(prisma: PrismaClient) {
         return canViewDraft(item.coordinatorId, currentUser);
       });
       return visibleItems.map(serializeEvent);
+    },
+
+    async search(input: EventSearchInput = {}, actor: EventActor) {
+      const filters = parseInput(
+        eventSearchSchema,
+        {
+          search: input.filter?.search ?? undefined,
+          status: input.filter?.status ?? undefined,
+          categoryId: input.filter?.categoryId ?? undefined,
+          location: input.filter?.location ?? undefined,
+          startDateFrom: input.filter?.startDateFrom ?? undefined,
+          startDateTo: input.filter?.startDateTo ?? undefined,
+          page: input.page?.page ?? undefined,
+          limit: input.page?.limit ?? undefined,
+          sortField: input.sort?.field ?? undefined,
+          sortDirection: input.sort?.direction ?? undefined,
+        },
+        'Invalid event search input.',
+      );
+
+      const result = await repository.search(filters, actor.userId);
+      return {
+        items: result.items.map(serializeEvent),
+        totalCount: result.totalCount,
+        page: filters.page,
+        limit: filters.limit,
+        hasMore: filters.page * filters.limit < result.totalCount,
+      };
     },
 
     async getById(id: number, currentUser?: EventActor | null) {
