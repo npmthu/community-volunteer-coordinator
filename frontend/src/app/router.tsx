@@ -26,7 +26,6 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events', element: <EventsManagementPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
-          { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/attendance', element: <AttendancePage /> },
         ],
       },
