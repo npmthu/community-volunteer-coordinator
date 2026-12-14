@@ -24,10 +24,9 @@
 
 ## Event publishing and seed data audit
 
-The current event module exposes only an `events` query. It has no event CRUD
-mutations and no `DRAFT` to `UPCOMING` publish operation. Signup therefore
-relies on events already being published through seed data or another existing
-administrative path; adding event CRUD is outside this feature.
+Coordinators publish events through the event CRUD mutations (`createEvent` and
+`updateEvent`, e.g. transitioning `DRAFT` to `UPCOMING`) in addition to the
+database seed data.
 
 The seed includes an eligible `UPCOMING` event `E1` (Community Clean-up), and
 the apply-ready shifts belong to it. Other fixture events intentionally retain

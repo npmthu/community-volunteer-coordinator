@@ -15,6 +15,25 @@ export interface GraphQLContext {
   requiredSkillsLoader: DataLoader<number, Array<{ id: number; name: string }>>;
 }
 
+export function createViewerSignedUpLoader(
+  prismaClient: Pick<PrismaClient, 'schedule'>,
+  currentUser: CurrentUser,
+): DataLoader<number, boolean> {
+  return new DataLoader<number, boolean>(async (ids) => {
+    if (!currentUser) return ids.map(() => false);
+    const schedules = await prismaClient.schedule.findMany({
+      where: {
+        volunteerId: currentUser.userId,
+        shiftId: { in: [...ids] },
+        isAssigned: true,
+      },
+      select: { shiftId: true },
+    });
+    const signedUpShiftIds = new Set(schedules.map((schedule) => schedule.shiftId));
+    return ids.map((id) => signedUpShiftIds.has(id));
+  });
+}
+
 export const createContext = ({ req }: { req: Request }): GraphQLContext => {
   const currentUser = getUserFromToken(req);
   const signedUpCountLoader = new DataLoader<number, number>(async (ids) => {
@@ -26,19 +45,7 @@ export const createContext = ({ req }: { req: Request }): GraphQLContext => {
     const countsById = new Map(counts.map((count) => [count.shiftId, count._count._all]));
     return ids.map((id) => countsById.get(id) ?? 0);
   });
-  const viewerSignedUpLoader = new DataLoader<number, boolean>(async (ids) => {
-    if (!currentUser) return ids.map(() => false);
-    const schedules = await prisma.schedule.findMany({
-      where: {
-        volunteerId: currentUser.userId,
-        shiftId: { in: [...ids] },
-        isAssigned: true,
-      },
-      select: { shiftId: true },
-    });
-    const signedUpShiftIds = new Set(schedules.map((schedule) => schedule.shiftId));
-    return ids.map((id) => signedUpShiftIds.has(id));
-  });
+  const viewerSignedUpLoader = createViewerSignedUpLoader(prisma, currentUser);
   const requiredSkillsLoader = new DataLoader<number, Array<{ id: number; name: string }>>(
     async (ids) => {
       const records = await prisma.shiftSkillRequired.findMany({

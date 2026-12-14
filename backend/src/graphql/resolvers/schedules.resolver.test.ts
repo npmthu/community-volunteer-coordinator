@@ -9,6 +9,8 @@ const scheduleSchema = readFileSync(
 );
 const schema = buildSchema(
   `enum UserRole { COORDINATOR VOLUNTEER }
+   enum AttendanceStatus { PENDING PRESENT ABSENT }
+   enum EventStatus { DRAFT UPCOMING IN_PROGRESS COMPLETED CANCELLED }
    type User { id: Int!, email: String!, role: UserRole!, fullName: String! }
    type Query { _placeholder: Boolean }
    type Mutation { _placeholder: Boolean }

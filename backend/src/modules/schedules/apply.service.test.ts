@@ -211,4 +211,105 @@ describe('apply service', () => {
     });
     expect(repository.deactivate).not.toHaveBeenCalled();
   });
+
+  it('validates shiftId and normalizes cancellation notes at the boundary', async () => {
+    const { service, repository } = setup(
+      { findSchedule: vi.fn().mockResolvedValue(schedule()) },
+      '2026-12-11T00:00:00.000Z',
+    );
+    await expect(service.signUpForShift(0, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    await expect(service.cancelSignup(-1, null, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    await expect(service.cancelSignup(7, 'a'.repeat(501), volunteer)).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    await service.cancelSignup(7, '   ', volunteer);
+    expect(repository.deactivate).toHaveBeenCalledWith(expect.anything(), 9, 7, null);
+  });
+
+  it('returns NOT_FOUND when cancelling a missing signup and allows cancelDeadlineHours = 0', async () => {
+    const missing = setup({ findSchedule: vi.fn().mockResolvedValue(null) });
+    await expect(missing.service.cancelSignup(7, null, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'NOT_FOUND' },
+    });
+
+    const prisma = {
+      $transaction: vi.fn((callback: (tx: object) => unknown) => callback({})),
+    } as unknown as PrismaClient;
+    const deactivate = vi.fn().mockResolvedValue(schedule(false));
+    const repository = {
+      findUserStatus: vi.fn().mockResolvedValue({ status: 'ACTIVE' }),
+      findUserStatusInTransaction: vi.fn().mockResolvedValue({ status: 'ACTIVE' }),
+      lockUser: vi.fn().mockResolvedValue(undefined),
+      lockShift: vi.fn().mockResolvedValue(undefined),
+      findSchedule: vi.fn().mockResolvedValue(schedule()),
+      hasAttendanceInTransaction: vi.fn().mockResolvedValue(false),
+      deactivate,
+    } as unknown as Repository;
+    const zeroDeadlineService = createApplyService(prisma, repository, {
+      now: () => new Date('2026-12-12T01:59:00.000Z'),
+      cancelDeadlineHours: 0,
+    });
+    await expect(zeroDeadlineService.cancelSignup(7, null, volunteer)).resolves.toMatchObject({
+      isAssigned: false,
+    });
+    expect(deactivate).toHaveBeenCalledOnce();
+  });
+
+  it('rechecks user status and shift eligibility inside the transaction', async () => {
+    const deactivatedUser = setup({
+      findUserStatusInTransaction: vi.fn().mockResolvedValue({ status: 'INACTIVE' }),
+    });
+    await expect(deactivatedUser.service.signUpForShift(7, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+
+    const cancelledShift = setup({
+      findShiftInTransaction: vi
+        .fn()
+        .mockResolvedValue({ ...shift, event: { ...event, status: 'CANCELLED' } }),
+    });
+    await expect(cancelledShift.service.signUpForShift(7, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'NOT_FOUND' },
+    });
+  });
+
+  it('filters and sorts myShifts by UPCOMING, PAST, and ALL', async () => {
+    const pastShift = {
+      ...shift,
+      id: 5,
+      shiftDate: toDbDate('2026-12-11'),
+      startTime: toDbTime('08:00'),
+      endTime: toDbTime('10:00'),
+    };
+    const laterShift = {
+      ...shift,
+      id: 8,
+      shiftDate: toDbDate('2026-12-13'),
+      startTime: toDbTime('14:00'),
+      endTime: toDbTime('16:00'),
+    };
+    const { service } = setup(
+      {
+        listByVolunteer: vi.fn().mockResolvedValue([
+          { ...schedule(), shiftId: 8, shift: laterShift },
+          { ...schedule(), shiftId: 5, shift: pastShift },
+          { ...schedule(), shiftId: 7, shift },
+        ]),
+      },
+      '2026-12-12T00:00:00.000Z',
+    );
+
+    const upcoming = await service.myShifts('UPCOMING', volunteer);
+    expect(upcoming.map((item) => item.shiftId)).toEqual([7, 8]);
+
+    const past = await service.myShifts('PAST', volunteer);
+    expect(past.map((item) => item.shiftId)).toEqual([5]);
+
+    const all = await service.myShifts('ALL', volunteer);
+    expect(all.map((item) => item.shiftId)).toEqual([5, 7, 8]);
+  });
 });

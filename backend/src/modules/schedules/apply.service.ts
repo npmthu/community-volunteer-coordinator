@@ -1,11 +1,9 @@
 import { EventStatus, UserStatus, type PrismaClient, type UserRole } from '@prisma/client';
-import {
-  AttendanceStatus as GraphQLAttendanceStatus,
-  EventStatus as GraphQLEventStatus,
-} from '../../generated/resolver-types.js';
 import { conflict, forbidden, notFound, unauthenticated } from '../../lib/errors.js';
-import { fromDbDate, fromDbTime, overlaps, shiftStartInstant } from '../shifts/shifts.time.js';
+import { overlaps, shiftStartInstant } from '../shifts/shifts.time.js';
+import { formatScheduleRecord } from './schedules.mapper.js';
 import { createSchedulesRepository } from './schedules.repository.js';
+import { validateCancelNote, validateShiftId } from './schedules.validation.js';
 
 export type MyShiftsFilter = 'UPCOMING' | 'PAST' | 'ALL';
 
@@ -16,60 +14,6 @@ export interface ScheduleServiceContext {
 export interface ScheduleServiceOptions {
   now?: () => Date;
   cancelDeadlineHours?: number;
-}
-
-function formatSchedule(record: {
-  volunteerId: number;
-  shiftId: number;
-  isAssigned: boolean;
-  notes: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  shift: {
-    id: number;
-    eventId: number;
-    shiftName: string;
-    shiftDate: Date;
-    startTime: Date;
-    endTime: Date;
-    quota: number;
-    event: { id: number; title: string; status: EventStatus };
-  };
-  attendance: { status: 'PENDING' | 'PRESENT' | 'ABSENT' } | null;
-}) {
-  const attendanceStatus = record.attendance
-    ? {
-        PENDING: GraphQLAttendanceStatus.Pending,
-        PRESENT: GraphQLAttendanceStatus.Present,
-        ABSENT: GraphQLAttendanceStatus.Absent,
-      }[record.attendance.status]
-    : null;
-  const eventStatus = {
-    DRAFT: GraphQLEventStatus.Draft,
-    UPCOMING: GraphQLEventStatus.Upcoming,
-    IN_PROGRESS: GraphQLEventStatus.InProgress,
-    COMPLETED: GraphQLEventStatus.Completed,
-    CANCELLED: GraphQLEventStatus.Cancelled,
-  }[record.shift.event.status];
-  return {
-    volunteerId: record.volunteerId,
-    shiftId: record.shiftId,
-    isAssigned: record.isAssigned,
-    notes: record.notes,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-    attendanceStatus,
-    shift: {
-      id: record.shift.id,
-      eventId: record.shift.eventId,
-      shiftName: record.shift.shiftName,
-      shiftDate: fromDbDate(record.shift.shiftDate),
-      startTime: fromDbTime(record.shift.startTime),
-      endTime: fromDbTime(record.shift.endTime),
-      quota: record.shift.quota,
-      event: { ...record.shift.event, status: eventStatus },
-    },
-  };
 }
 
 export function createApplyService(
@@ -109,8 +53,9 @@ export function createApplyService(
 
   return {
     async signUpForShift(shiftId: number, ctx: ScheduleServiceContext) {
+      const validShiftId = validateShiftId(shiftId);
       const user = await requireActiveVolunteer(ctx);
-      requireEligibleShift(await repository.findShift(shiftId));
+      requireEligibleShift(await repository.findShift(validShiftId));
 
       const schedule = await prisma.$transaction(async (tx) => {
         await repository.lockUser(tx, user.userId);
@@ -118,12 +63,14 @@ export function createApplyService(
         if (!status || status.status !== UserStatus.ACTIVE) {
           throw forbidden('Active volunteer required.');
         }
-        await repository.lockShift(tx, shiftId);
-        const shift = requireEligibleShift(await repository.findShiftInTransaction(tx, shiftId));
-        const existing = await repository.findSchedule(tx, user.userId, shiftId);
+        await repository.lockShift(tx, validShiftId);
+        const shift = requireEligibleShift(
+          await repository.findShiftInTransaction(tx, validShiftId),
+        );
+        const existing = await repository.findSchedule(tx, user.userId, validShiftId);
         if (existing?.isAssigned) return existing;
 
-        if ((await repository.countActive(tx, shiftId)) >= shift.quota) {
+        if ((await repository.countActive(tx, validShiftId)) >= shift.quota) {
           throw conflict('The shift is full.', 'SHIFT_FULL');
         }
         const sameDay = await repository.findActiveForVolunteerOnDate(
@@ -134,10 +81,10 @@ export function createApplyService(
         if (sameDay.some((entry) => overlaps(entry.shift, shift))) {
           throw conflict('This shift overlaps another active signup.', 'TIME_OVERLAP');
         }
-        return repository.activateOrCreate(tx, user.userId, shiftId);
+        return repository.activateOrCreate(tx, user.userId, validShiftId);
       });
 
-      return formatSchedule(schedule);
+      return formatScheduleRecord(schedule);
     },
 
     async cancelSignup(
@@ -145,6 +92,8 @@ export function createApplyService(
       note: string | null | undefined,
       ctx: ScheduleServiceContext,
     ) {
+      const validShiftId = validateShiftId(shiftId);
+      const validNote = validateCancelNote(note);
       const user = await requireActiveVolunteer(ctx);
 
       const schedule = await prisma.$transaction(async (tx) => {
@@ -153,8 +102,8 @@ export function createApplyService(
         if (!status || status.status !== UserStatus.ACTIVE) {
           throw forbidden('Active volunteer required.');
         }
-        await repository.lockShift(tx, shiftId);
-        const existing = await repository.findSchedule(tx, user.userId, shiftId);
+        await repository.lockShift(tx, validShiftId);
+        const existing = await repository.findSchedule(tx, user.userId, validShiftId);
         if (!existing) throw notFound('Signup not found.');
         if (!existing.isAssigned) return existing;
 
@@ -166,13 +115,13 @@ export function createApplyService(
         if (shiftStart.getTime() - currentTime.getTime() <= cancelDeadlineHours * 60 * 60 * 1000) {
           throw conflict('The cancellation deadline has passed.', 'TOO_LATE_TO_CANCEL');
         }
-        if (await repository.hasAttendanceInTransaction(tx, user.userId, shiftId)) {
+        if (await repository.hasAttendanceInTransaction(tx, user.userId, validShiftId)) {
           throw conflict('Attendance has already been recorded.', 'HAS_ATTENDANCE');
         }
-        return repository.deactivate(tx, user.userId, shiftId, note ?? null);
+        return repository.deactivate(tx, user.userId, validShiftId, validNote);
       });
 
-      return formatSchedule(schedule);
+      return formatScheduleRecord(schedule);
     },
 
     async myShifts(when: MyShiftsFilter | null | undefined, ctx: ScheduleServiceContext) {
@@ -188,7 +137,7 @@ export function createApplyService(
           return true;
         })
         .sort((a, b) => shiftStartInstant(a.shift).getTime() - shiftStartInstant(b.shift).getTime())
-        .map(formatSchedule);
+        .map(formatScheduleRecord);
     },
   };
 }

@@ -44,10 +44,10 @@ record the decisions, scope, and acceptance criteria used.
 
 ## Event and seed audit
 
-The current event module only lists events; it has no event CRUD or
-`DRAFT`-to-`UPCOMING` publish path. The seed includes `E1` as `UPCOMING`, with
-the apply-ready shifts attached to it. Other seeded events intentionally use
-other lifecycle states. Adding event CRUD is outside this apply-service plan.
+Coordinators can now create and publish events via event CRUD (`createEvent`,
+`updateEvent`) on `main`. The seed also includes `E1` as `UPCOMING`, with the
+apply-ready shifts attached to it. Other seeded events intentionally use other
+lifecycle states. Adding event CRUD was handled outside this apply-service plan.
 
 ## Implementation sequence
 
