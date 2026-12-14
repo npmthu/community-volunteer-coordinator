@@ -1,60 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import {
-  useGetSchedulesQuery,
-  useCreateScheduleMutation,
-  useUpdateScheduleMutation,
-  useDeleteScheduleMutation,
-} from '@/generated/graphql';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useDeleteScheduleMutation, useGetSchedulesQuery } from '@/generated/graphql';
 import { Button } from '@/shared/components/Button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
-import { Label } from '@/shared/components/Label';
-import { cn } from '@/shared/utils/cn';
-
-interface GraphQLErrorItem {
-  message?: string;
-  extensions?: {
-    code?: string;
-  };
-}
-
-function getScheduleErrorMessage(error: unknown, fallback = 'Schedule action failed.'): string {
-  if (typeof error === 'object' && error !== null && 'graphQLErrors' in error) {
-    const gqlErrors = (error as { graphQLErrors?: GraphQLErrorItem[] }).graphQLErrors;
-    const firstError = Array.isArray(gqlErrors) ? gqlErrors[0] : undefined;
-    const gqlCode = firstError?.extensions?.code;
-    const gqlMessage = firstError?.message;
-
-    switch (gqlCode) {
-      case 'CONFLICT':
-        return 'This volunteer already has a schedule for this shift.';
-      case 'BAD_USER_INPUT':
-        if (gqlMessage?.toLowerCase().includes('quota')) {
-          return 'This shift has reached its maximum volunteer quota.';
-        }
-        if (gqlMessage?.toLowerCase().includes('volunteer role')) {
-          return 'Only accounts with the VOLUNTEER role can be assigned to a shift.';
-        }
-        return gqlMessage || 'Invalid schedule assignment input.';
-      case 'FORBIDDEN':
-        return 'You do not have permission to perform this action.';
-      case 'UNAUTHENTICATED':
-        return 'Your session has expired. Please sign in again.';
-      case 'NOT_FOUND':
-        return 'Volunteer, shift, or schedule assignment was not found.';
-      default:
-        return gqlMessage || fallback;
-    }
-  }
-
-  if (error instanceof Error) {
-    return error.message || fallback;
-  }
-
-  return fallback;
-}
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/Select';
+import {
+  ScheduleFormDialog,
+  type ExistingScheduleSlot,
+  type ScheduleDialogState,
+  type VolunteerOption,
+} from '../features/schedules/components/ScheduleFormDialog';
+import {
+  ScheduleTable,
+  type VolunteerScheduleRow,
+} from '../features/schedules/components/ScheduleTable';
+import { getScheduleErrorMessage } from '../features/schedules/utils/scheduleErrors';
 
 function addDays(date: Date, days: number): Date {
   const next = new Date(date);
@@ -78,43 +46,41 @@ function normalizeDateKey(raw?: string | null): string {
   return Number.isNaN(parsed.getTime()) ? '' : toIsoDateKey(parsed);
 }
 
-function calcShiftHours(startTime?: string | null, endTime?: string | null): number {
-  if (!startTime || !endTime) return 0;
-
-  const timeMatchStart = startTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-  const timeMatchEnd = endTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-
-  if (timeMatchStart && timeMatchEnd) {
-    const startMinutes =
-      Number(timeMatchStart[1]) * 60 +
-      Number(timeMatchStart[2]) +
-      Number(timeMatchStart[3] ?? 0) / 60;
-    const endMinutes =
-      Number(timeMatchEnd[1]) * 60 + Number(timeMatchEnd[2]) + Number(timeMatchEnd[3] ?? 0) / 60;
-    const diff = (endMinutes - startMinutes) / 60;
-    return diff > 0 ? Number(diff.toFixed(1)) : 0;
+function parseMinutes(raw?: string | null): number | null {
+  if (!raw) return null;
+  const timeMatch = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (timeMatch) {
+    return Number(timeMatch[1]) * 60 + Number(timeMatch[2]) + Number(timeMatch[3] ?? 0) / 60;
   }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.getHours() * 60 + parsed.getMinutes() + parsed.getSeconds() / 60;
+}
 
-  const startMs = new Date(startTime).getTime();
-  const endMs = new Date(endTime).getTime();
-  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) return 0;
-  return Number(((endMs - startMs) / (1000 * 60 * 60)).toFixed(1));
+function calcShiftHours(startTime?: string | null, endTime?: string | null): number {
+  const startMin = parseMinutes(startTime);
+  const endMin = parseMinutes(endTime);
+  if (startMin === null || endMin === null || endMin <= startMin) return 0;
+  return Number(((endMin - startMin) / 60).toFixed(1));
+}
+
+function formatTimeRange(startTime?: string | null, endTime?: string | null): string {
+  if (!startTime || !endTime) return '';
+  const startLabel = /^\d{1,2}:\d{2}/.test(startTime)
+    ? startTime.slice(0, 5)
+    : new Date(startTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const endLabel = /^\d{1,2}:\d{2}/.test(endTime)
+    ? endTime.slice(0, 5)
+    : new Date(endTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${startLabel}–${endLabel}`;
 }
 
 function formatShortDate(date: Date): string {
   return date.toLocaleDateString('en-GB', {
+    weekday: 'short',
     day: '2-digit',
     month: 'short',
   });
-}
-
-interface EditingScheduleState {
-  volunteerId: number;
-  volunteerName: string;
-  shiftId: number;
-  shiftName: string;
-  isAssigned: boolean;
-  notes: string;
 }
 
 interface DeleteScheduleTarget {
@@ -128,116 +94,126 @@ export function SchedulesPage() {
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [searchVolunteer, setSearchVolunteer] = useState('');
   const [selectedEventId, setSelectedEventId] = useState<string>('ALL');
-  const [onlyAssigned, setOnlyAssigned] = useState<boolean | undefined>(undefined);
+  const [onlyAssigned, setOnlyAssigned] = useState(false);
   const [onlyConflicts, setOnlyConflicts] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Assign (Create) modal state
-  const [isAssignOpen, setIsAssignOpen] = useState(false);
-  const [volunteerIdInput, setVolunteerIdInput] = useState('');
-  const [shiftIdInput, setShiftIdInput] = useState('');
-  const [isAssignedInput, setIsAssignedInput] = useState(true);
-  const [notesInput, setNotesInput] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-
-  // Edit (Update) modal state
-  const [editingSchedule, setEditingSchedule] = useState<EditingScheduleState | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  // Delete confirmation modal state
+  const [formDialog, setFormDialog] = useState<ScheduleDialogState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteScheduleTarget | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState('');
+  const [toastMessage, setToastMessage] = useState('');
 
+  // Query toàn bộ schedules một lần; filter on/off ở client để không làm lệch tỷ lệ assigned/total và không làm mất dấu conflict
   const { data, loading, error, refetch } = useGetSchedulesQuery({
-    variables: {
-      isAssigned: onlyAssigned,
-    },
     fetchPolicy: 'cache-and-network',
   });
 
-  const [createSchedule, { loading: creating }] = useCreateScheduleMutation();
-  const [updateSchedule, { loading: updating }] = useUpdateScheduleMutation();
   const [deleteSchedule, { loading: deleting }] = useDeleteScheduleMutation();
 
   const todayKey = useMemo(() => toIsoDateKey(new Date()), []);
 
   useEffect(() => {
     if (!toastMessage) return;
-    const timer = window.setTimeout(() => setToastMessage(null), 3000);
+    const timer = window.setTimeout(() => setToastMessage(''), 3000);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsAssignOpen(false);
-        setEditingSchedule(null);
-        if (!deleting) {
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleting]);
 
   const weekDays = useMemo(
     () => Array.from({ length: 7 }, (_, idx) => addDays(anchorDate, idx)),
     [anchorDate],
   );
 
+  const weekDayKeySet = useMemo(
+    () => new Set(weekDays.map((day) => toIsoDateKey(day))),
+    [weekDays],
+  );
+
+  const schedules = useMemo(() => data?.schedules ?? [], [data]);
+
   const eventOptions = useMemo(() => {
     const map = new Map<number, string>();
-    for (const item of data?.schedules ?? []) {
+    for (const item of schedules) {
       const eventId = item.shift?.eventId;
       if (eventId != null && !map.has(eventId)) {
         map.set(eventId, `Event #${eventId}`);
       }
     }
     return Array.from(map.entries());
-  }, [data?.schedules]);
+  }, [schedules]);
 
-  const rows = useMemo(() => {
-    const allSchedules = data?.schedules ?? [];
+  const volunteerOptions = useMemo<VolunteerOption[]>(() => {
+    const map = new Map<number, VolunteerOption>();
+    for (const s of schedules) {
+      if (!map.has(s.volunteerId)) {
+        map.set(s.volunteerId, {
+          id: s.volunteerId,
+          fullName: s.volunteer?.fullName ?? `Volunteer #${s.volunteerId}`,
+          email: s.volunteer?.email ?? undefined,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [schedules]);
 
-    const conflictKeyCounts = new Map<string, number>();
-    for (const s of allSchedules) {
-      const dateKey = normalizeDateKey(s.shift?.shiftDate);
-      if (!dateKey) continue;
-      const key = `${s.volunteerId}__${dateKey}`;
-      conflictKeyCounts.set(key, (conflictKeyCounts.get(key) ?? 0) + 1);
+  const existingScheduleSlots = useMemo<ExistingScheduleSlot[]>(
+    () =>
+      schedules.map((s) => ({
+        volunteerId: s.volunteerId,
+        shiftId: s.shiftId,
+        shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
+        shiftDate: normalizeDateKey(s.shift?.shiftDate),
+        startTime: s.shift?.startTime ?? '',
+        endTime: s.shift?.endTime ?? '',
+      })),
+    [schedules],
+  );
+
+  // Phát hiện trùng giờ thực tế (startA < endB && startB < endA) trên toàn bộ schedules của từng volunteer
+  const conflictMap = useMemo(() => {
+    const result = new Map<string, string[]>();
+
+    for (let i = 0; i < schedules.length; i++) {
+      const a = schedules[i];
+      const dateA = normalizeDateKey(a.shift?.shiftDate);
+      const startA = parseMinutes(a.shift?.startTime);
+      const endA = parseMinutes(a.shift?.endTime);
+      if (!dateA || startA === null || endA === null) continue;
+
+      for (let j = i + 1; j < schedules.length; j++) {
+        const b = schedules[j];
+        if (a.volunteerId !== b.volunteerId) continue;
+
+        const dateB = normalizeDateKey(b.shift?.shiftDate);
+        if (dateA !== dateB) continue;
+
+        const startB = parseMinutes(b.shift?.startTime);
+        const endB = parseMinutes(b.shift?.endTime);
+        if (startB === null || endB === null) continue;
+
+        const isOverlapping = startA < endB && startB < endA;
+        if (!isOverlapping) continue;
+
+        const keyA = `${a.volunteerId}__${a.shiftId}`;
+        const keyB = `${b.volunteerId}__${b.shiftId}`;
+        const nameA = a.shift?.shiftName ?? `Shift #${a.shiftId}`;
+        const nameB = b.shift?.shiftName ?? `Shift #${b.shiftId}`;
+
+        result.set(keyA, [...(result.get(keyA) ?? []), nameB]);
+        result.set(keyB, [...(result.get(keyB) ?? []), nameA]);
+      }
     }
 
-    const byVolunteer = new Map<
-      number,
-      {
-        volunteerId: number;
-        fullName: string;
-        email: string;
-        totalHours: number;
-        byDay: Map<
-          string,
-          Array<{
-            shiftId: number;
-            eventId: number;
-            shiftName: string;
-            isAssigned: boolean;
-            notes?: string | null;
-            isConflict: boolean;
-          }>
-        >;
-      }
-    >();
+    return result;
+  }, [schedules]);
 
-    for (const s of allSchedules) {
+  const rows = useMemo<VolunteerScheduleRow[]>(() => {
+    const byVolunteer = new Map<number, VolunteerScheduleRow>();
+    const keyword = searchVolunteer.trim().toLowerCase();
+
+    for (const s of schedules) {
       const vName = s.volunteer?.fullName ?? `Volunteer #${s.volunteerId}`;
       const vEmail = s.volunteer?.email ?? '';
       const matchesSearch =
-        !searchVolunteer.trim() ||
-        vName.toLowerCase().includes(searchVolunteer.trim().toLowerCase()) ||
-        vEmail.toLowerCase().includes(searchVolunteer.trim().toLowerCase());
+        !keyword || vName.toLowerCase().includes(keyword) || vEmail.toLowerCase().includes(keyword);
 
       if (!matchesSearch) continue;
 
@@ -245,11 +221,10 @@ export function SchedulesPage() {
       const matchesEvent = selectedEventId === 'ALL' || String(eventId) === selectedEventId;
       if (!matchesEvent) continue;
 
-      const dateKey = normalizeDateKey(s.shift?.shiftDate);
-      const isConflict = dateKey
-        ? (conflictKeyCounts.get(`${s.volunteerId}__${dateKey}`) ?? 0) > 1
-        : false;
+      if (onlyAssigned && !s.isAssigned) continue;
 
+      const conflictWith = conflictMap.get(`${s.volunteerId}__${s.shiftId}`);
+      const isConflict = Boolean(conflictWith && conflictWith.length > 0);
       if (onlyConflicts && !isConflict) continue;
 
       if (!byVolunteer.has(s.volunteerId)) {
@@ -263,8 +238,12 @@ export function SchedulesPage() {
       }
 
       const row = byVolunteer.get(s.volunteerId)!;
-      const shiftHours = calcShiftHours(s.shift?.startTime, s.shift?.endTime);
-      row.totalHours = Number((row.totalHours + shiftHours).toFixed(1));
+      const dateKey = normalizeDateKey(s.shift?.shiftDate);
+
+      if (dateKey && weekDayKeySet.has(dateKey)) {
+        const shiftHours = calcShiftHours(s.shift?.startTime, s.shift?.endTime);
+        row.totalHours = Number((row.totalHours + shiftHours).toFixed(1));
+      }
 
       if (dateKey) {
         const listForDay = row.byDay.get(dateKey) ?? [];
@@ -272,106 +251,52 @@ export function SchedulesPage() {
           shiftId: s.shiftId,
           eventId,
           shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
+          timeRange: formatTimeRange(s.shift?.startTime, s.shift?.endTime),
           isAssigned: s.isAssigned,
           notes: s.notes,
           isConflict,
+          conflictWith,
         });
         row.byDay.set(dateKey, listForDay);
       }
     }
 
     return Array.from(byVolunteer.values());
-  }, [data?.schedules, searchVolunteer, selectedEventId, onlyConflicts]);
+  }, [
+    schedules,
+    searchVolunteer,
+    selectedEventId,
+    onlyAssigned,
+    onlyConflicts,
+    conflictMap,
+    weekDayKeySet,
+  ]);
 
-  const totalAssignments = data?.schedules?.length ?? 0;
-  const assignedCount = (data?.schedules ?? []).filter((s) => s.isAssigned).length;
+  const totalAssignments = schedules.length;
+  const assignedCount = schedules.filter((s) => s.isAssigned).length;
+  const conflictCount = conflictMap.size;
   const hasActiveFilters =
-    selectedEventId !== 'ALL' ||
-    searchVolunteer.trim().length > 0 ||
-    onlyAssigned === true ||
-    onlyConflicts;
+    selectedEventId !== 'ALL' || searchVolunteer.trim().length > 0 || onlyAssigned || onlyConflicts;
 
-  const openAssignModal = (prefillVolunteerId?: number, prefillDateKey?: string) => {
-    setFormError(null);
-    setActionError(null);
-    setVolunteerIdInput(prefillVolunteerId ? String(prefillVolunteerId) : '');
-    setShiftIdInput('');
-    setIsAssignedInput(true);
-    setNotesInput(prefillDateKey ? `Scheduled for ${prefillDateKey}` : '');
-    setIsAssignOpen(true);
-  };
-
-  const handleCreateAssign = async (e: React.SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setFormError(null);
-    setActionError(null);
-
-    const parsedVolunteerId = Number(volunteerIdInput);
-    const parsedShiftId = Number(shiftIdInput);
-
-    if (!Number.isInteger(parsedVolunteerId) || parsedVolunteerId <= 0) {
-      setFormError('Volunteer ID must be a positive integer.');
-      return;
-    }
-    if (!Number.isInteger(parsedShiftId) || parsedShiftId <= 0) {
-      setFormError('Shift ID must be a positive integer.');
-      return;
-    }
-
+  async function reload() {
     try {
-      await createSchedule({
-        variables: {
-          input: {
-            volunteerId: parsedVolunteerId,
-            shiftId: parsedShiftId,
-            isAssigned: isAssignedInput,
-            notes: notesInput.trim() ? notesInput.trim() : null,
-          },
-        },
-      });
-      setIsAssignOpen(false);
-      setVolunteerIdInput('');
-      setShiftIdInput('');
-      setIsAssignedInput(true);
-      setNotesInput('');
-      setToastMessage('Volunteer assigned to shift.');
       await refetch();
-    } catch (err) {
-      setFormError(getScheduleErrorMessage(err));
+      setPageError('');
+    } catch (reloadError) {
+      setPageError(getScheduleErrorMessage(reloadError));
     }
-  };
+  }
 
-  const handleUpdateSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!editingSchedule) return;
+  async function handleSaved(message: string) {
+    setFormDialog(null);
+    setToastMessage(message);
+    await reload();
+  }
 
-    setEditError(null);
-    setActionError(null);
-
-    try {
-      await updateSchedule({
-        variables: {
-          volunteerId: editingSchedule.volunteerId,
-          shiftId: editingSchedule.shiftId,
-          input: {
-            isAssigned: editingSchedule.isAssigned,
-            notes: editingSchedule.notes.trim() ? editingSchedule.notes.trim() : null,
-          },
-        },
-      });
-      setEditingSchedule(null);
-      setToastMessage('Schedule updated.');
-      await refetch();
-    } catch (err) {
-      setEditError(getScheduleErrorMessage(err));
-    }
-  };
-
-  const handleConfirmDelete = async () => {
+  async function handleDelete() {
     if (!deleteTarget) return;
 
-    setDeleteError(null);
-    setActionError(null);
+    setPageError('');
 
     try {
       await deleteSchedule({
@@ -380,537 +305,287 @@ export function SchedulesPage() {
           shiftId: deleteTarget.shiftId,
         },
       });
-      const removedName = deleteTarget.shiftName;
+    } catch (mutationError) {
       setDeleteTarget(null);
-      setToastMessage(`Removed "${removedName}".`);
-      await refetch();
-    } catch (err) {
-      setDeleteError(getScheduleErrorMessage(err));
+      setPageError(getScheduleErrorMessage(mutationError));
+      return;
     }
-  };
 
-  const handleClearFilters = () => {
+    const removedName = deleteTarget.shiftName;
+    setDeleteTarget(null);
+    setToastMessage(`Removed "${removedName}".`);
+    await reload();
+  }
+
+  function clearFilters() {
     setSelectedEventId('ALL');
     setSearchVolunteer('');
-    setOnlyAssigned(undefined);
+    setOnlyAssigned(false);
     setOnlyConflicts(false);
-  };
+  }
 
   return (
-    <div className="min-h-screen bg-[#E3EBE4] text-[#243026] pb-12">
-      {/* Hero Banner */}
-      <section className="bg-[#243026] text-white py-11 px-6 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#B8C7BA]">
-          Coordinator workspace
-        </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl tracking-wide uppercase">Schedule</h1>
-        <p className="mt-2 text-sm text-[#D6DCD7] italic">
-          Organize event shifts, assign volunteers, and monitor time slots
-        </p>
-      </section>
+    <>
+      <section className="min-h-screen bg-[#e5eae6] pb-12">
+        {/* Page banner */}
+        <div className="relative flex min-h-52 items-center justify-center overflow-hidden bg-[#263d30] px-6 text-center">
+          <div className="absolute inset-0 bg-gradient-to-r from-black/65 to-black/35" />
 
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 mt-6 space-y-4">
-        {/* Top bar: Back to Events | Date Range | Today + Assign */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link
-            to="/coordinator/events"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3C4A3F] hover:text-[#243026] hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to events
-          </Link>
+          <div className="relative z-10 text-white">
+            <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-100">
+              Coordinator workspace
+            </p>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-full border border-[#CBD4CD] text-sm shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setAnchorDate((d) => addDays(d, -7))}
-                className="grid h-6 w-6 place-items-center rounded-full text-[#3C4A3F] transition hover:bg-[#CBD4CD] cursor-pointer"
-                aria-label="Previous week"
-                title="Previous week"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="font-medium text-[#243026]">
-                From {formatShortDate(weekDays[0])} to {formatShortDate(weekDays[6])}
-              </span>
-              <button
-                type="button"
-                onClick={() => setAnchorDate((d) => addDays(d, 7))}
-                className="grid h-6 w-6 place-items-center rounded-full text-[#3C4A3F] transition hover:bg-[#CBD4CD] cursor-pointer"
-                aria-label="Next week"
-                title="Next week"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            <h1 className="mt-3 text-4xl font-bold tracking-wide">SCHEDULES</h1>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setAnchorDate(new Date())}
-              className="bg-white border-[#CBD4CD] text-[#243026] hover:bg-[#D6DCD7]/50 rounded-full px-4"
-            >
-              Today
-            </Button>
-
-            <Button
-              type="button"
-              onClick={() => openAssignModal()}
-              className="bg-[#3F5139] hover:bg-[#32432D] text-white rounded-full px-5"
-            >
-              + Assign
-            </Button>
+            <p className="mt-3 text-base text-white/85">
+              Organize event shifts, assign volunteers, and monitor time slots
+            </p>
           </div>
         </div>
 
-        {/* Filter bar */}
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={selectedEventId}
-            onChange={(e) => setSelectedEventId(e.target.value)}
-            aria-label="Filter by event"
-            className="h-10 rounded-xl border border-[#CBD4CD] bg-white px-3 text-sm text-[#243026] focus:outline-none focus:ring-2 focus:ring-[#3F5139]/30"
-          >
-            <option value="ALL">Event: all events</option>
-            {eventOptions.map(([id, label]) => (
-              <option key={id} value={String(id)}>
-                {label}
-              </option>
-            ))}
-          </select>
-
-          <Input
-            value={searchVolunteer}
-            onChange={(e) => setSearchVolunteer(e.target.value)}
-            placeholder="Search volunteer by name or email..."
-            className="w-72 bg-white border-[#CBD4CD] rounded-xl"
-          />
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="ml-auto text-sm font-medium underline text-[#5A685D] hover:text-[#243026] cursor-pointer"
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          {/* Back button, week range navigator and Assign CTA */}
+          <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+            <Link
+              to="/coordinator/events"
+              className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
             >
-              Clear Filters
-            </button>
-          )}
-        </div>
+              ← Back to Events
+            </Link>
 
-        {/* Sub-bar: Conflicts toggle | Assigned & ratio */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={onlyConflicts}
-              onChange={(e) => setOnlyConflicts(e.target.checked)}
-              className="sr-only peer"
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setAnchorDate((d) => addDays(d, -7))}
+                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-slate-100"
+                  aria-label="Previous week"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="font-medium text-slate-800">
+                  From {formatShortDate(weekDays[0])} to {formatShortDate(weekDays[6])}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAnchorDate((d) => addDays(d, 7))}
+                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-slate-100"
+                  aria-label="Next week"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAnchorDate(new Date())}
+                className="rounded-full border-0 bg-white px-5 text-slate-800 hover:bg-slate-50"
+              >
+                Today
+              </Button>
+
+              <Button
+                type="button"
+                onClick={() =>
+                  setFormDialog({
+                    mode: 'create',
+                    defaultEventId: selectedEventId,
+                  })
+                }
+                className="rounded-full bg-[#365b35] px-6 text-white hover:bg-[#29472a]"
+              >
+                + Assign
+              </Button>
+            </div>
+          </div>
+
+          {/* Search and event filter */}
+          <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_240px]">
+            <Input
+              type="search"
+              aria-label="Search volunteers"
+              placeholder="Search a volunteer..."
+              value={searchVolunteer}
+              onChange={(e) => setSearchVolunteer(e.target.value)}
+              className="h-11 rounded-full border-0 bg-white px-5"
             />
-            <span className="w-11 h-6 bg-[#CBD4CD] peer-checked:bg-[#3F5139] rounded-full relative transition-colors after:content-[''] after:w-5 after:h-5 after:bg-white after:rounded-full after:absolute after:top-0.5 after:left-0.5 peer-checked:after:translate-x-5 after:transition-transform" />
-            <span className="text-sm font-medium text-[#243026]">Conflicts</span>
-          </label>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setOnlyAssigned((prev) => (prev === true ? undefined : true))}
-              className={cn(
-                'text-sm underline cursor-pointer',
-                onlyAssigned === true
-                  ? 'font-semibold text-[#3F5139]'
-                  : 'text-[#3C4A3F] hover:text-[#243026]',
+            <Select value={selectedEventId} onValueChange={setSelectedEventId}>
+              <SelectTrigger
+                aria-label="Filter by event"
+                className="h-11 rounded-full border-0 bg-white px-4"
+              >
+                <SelectValue placeholder="All events" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All events</SelectItem>
+                {eventOptions.map(([id, label]) => (
+                  <SelectItem key={id} value={String(id)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Quick filter bar */}
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex cursor-pointer select-none items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={onlyConflicts}
+                  onChange={(e) => setOnlyConflicts(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="relative h-6 w-11 rounded-full bg-slate-300 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#e86a24] peer-checked:after:translate-x-5" />
+                <span className="text-sm font-medium text-slate-800">
+                  Conflicts{conflictCount > 0 ? ` (${conflictCount})` : ''}
+                </span>
+              </label>
+
+              <label className="inline-flex cursor-pointer select-none items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={onlyAssigned}
+                  onChange={(e) => setOnlyAssigned(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="relative h-6 w-11 rounded-full bg-slate-300 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#365b35] peer-checked:after:translate-x-5" />
+                <span className="text-sm font-medium text-slate-800">Assigned only</span>
+              </label>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="cursor-pointer text-sm font-medium text-slate-700 underline underline-offset-4 hover:text-emerald-800"
+                >
+                  Clear filters
+                </button>
               )}
-            >
-              Assigned only
-            </button>
+            </div>
+
             <span
               title="Assigned schedules / Total schedules"
-              className="px-3 py-1 rounded-full bg-white text-xs font-medium text-[#3C4A3F] border border-[#CBD4CD]"
+              className="rounded-full bg-white px-3.5 py-1 text-xs font-medium text-slate-700 shadow-2xs"
             >
-              {assignedCount}/{totalAssignments}
+              Assigned: {assignedCount}/{totalAssignments}
             </span>
           </div>
-        </div>
 
-        {toastMessage && (
-          <div className="rounded-2xl bg-white border border-[#CBD4CD] px-4 py-2.5 text-sm font-medium text-[#32432D] shadow-2xs">
-            {toastMessage}
-          </div>
-        )}
-
-        {(error || actionError) && (
-          <div
-            role="alert"
-            className="rounded-2xl bg-white border border-red-200 px-4 py-3 text-sm text-red-600 shadow-2xs"
-          >
-            {actionError || getScheduleErrorMessage(error)}
-          </div>
-        )}
-
-        {/* 7-day Matrix */}
-        <div className="bg-white rounded-3xl overflow-x-auto shadow-2xs border border-[#CBD4CD]/60">
-          <table className="w-full text-left border-collapse min-w-[880px]">
-            <thead>
-              <tr className="bg-[#D6DCD7] text-[#243026] text-xs font-semibold">
-                <th className="py-3.5 px-4">Volunteer</th>
-                <th className="py-3.5 px-3 text-center">Hours</th>
-                {weekDays.map((day, idx) => {
-                  const key = toIsoDateKey(day);
-                  const isToday = key === todayKey;
-                  return (
-                    <th
-                      key={key}
-                      className={cn(
-                        'py-3 px-3 text-center',
-                        isToday && 'bg-[#C5D1C7] text-[#243026]',
-                      )}
-                    >
-                      <div>Day {idx + 1}</div>
-                      <div className="text-[11px] font-normal text-[#5A685D]">
-                        {formatShortDate(day)}
-                      </div>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {loading && !data ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-[#5A685D]">
-                    Loading schedules...
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center">
-                    <CalendarDays className="mx-auto h-9 w-9 text-[#8B988E]" />
-                    <p className="mt-2 font-semibold text-[#243026]">No schedules found</p>
-                    <p className="mt-1 text-xs text-[#5A685D]">
-                      No schedules match the current filters.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row) => (
-                  <tr key={row.volunteerId} className="hover:bg-[#E3EBE4]/30 transition-colors">
-                    <td className="py-4 px-4">
-                      <div className="font-medium text-[#243026]">{row.fullName}</div>
-                      {row.email && <div className="text-xs text-[#6B786E]">{row.email}</div>}
-                    </td>
-                    <td className="py-4 px-3 text-center font-medium text-[#3C4A3F]">
-                      {row.totalHours}h
-                    </td>
-                    {weekDays.map((day) => {
-                      const key = toIsoDateKey(day);
-                      const items = row.byDay.get(key) ?? [];
-                      return (
-                        <td key={key} className="py-3 px-2 text-center align-middle">
-                          {items.length === 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => openAssignModal(row.volunteerId, key)}
-                              title={`Assign shift for ${row.fullName} on ${formatShortDate(day)}`}
-                              className="w-full py-2 rounded-xl text-[#8B988E] hover:text-[#3F5139] hover:bg-[#E3EBE4]/60 transition-colors cursor-pointer"
-                            >
-                              -
-                            </button>
-                          ) : (
-                            <div className="flex flex-col items-center gap-1.5">
-                              {items.map((slot) => {
-                                const isSelectedEvent =
-                                  selectedEventId !== 'ALL' &&
-                                  String(slot.eventId) === selectedEventId;
-
-                                return (
-                                  <div
-                                    key={`${row.volunteerId}-${slot.shiftId}`}
-                                    className={cn(
-                                      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium shadow-2xs',
-                                      slot.isConflict
-                                        ? 'bg-[#e86a24] text-white'
-                                        : isSelectedEvent
-                                          ? 'bg-[#3F5139] text-white'
-                                          : 'bg-[#D6DCD7] text-[#243026]',
-                                    )}
-                                    title={
-                                      slot.notes
-                                        ? `${slot.shiftName} (${slot.isAssigned ? 'Assigned' : 'Draft'}) — ${slot.notes}`
-                                        : `${slot.shiftName} (${slot.isAssigned ? 'Assigned' : 'Draft'})`
-                                    }
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditError(null);
-                                        setEditingSchedule({
-                                          volunteerId: row.volunteerId,
-                                          volunteerName: row.fullName,
-                                          shiftId: slot.shiftId,
-                                          shiftName: slot.shiftName,
-                                          isAssigned: slot.isAssigned,
-                                          notes: slot.notes ?? '',
-                                        });
-                                      }}
-                                      className="hover:underline cursor-pointer"
-                                    >
-                                      {slot.shiftName}
-                                      {!slot.isAssigned ? ' · Draft' : ''}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={deleting}
-                                      onClick={() => {
-                                        setDeleteError(null);
-                                        setDeleteTarget({
-                                          volunteerId: row.volunteerId,
-                                          volunteerName: row.fullName,
-                                          shiftId: slot.shiftId,
-                                          shiftName: slot.shiftName,
-                                        });
-                                      }}
-                                      aria-label={`Remove ${slot.shiftName}`}
-                                      className="ml-0.5 opacity-75 hover:opacity-100 cursor-pointer disabled:opacity-40"
-                                    >
-                                      ×
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 text-xs text-[#5A685D]">
-          <div className="flex flex-wrap items-center gap-6">
-            <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-xs bg-[#3F5139] inline-block" />
-              Selected event
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-xs bg-[#8B988E] inline-block" />
-              Other events / All events
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-xs bg-[#e86a24] inline-block" />
-              Conflict
-            </span>
-          </div>
-          <span>
-            Tip: Click a shift pill to edit status or notes; click &ldquo;-&rdquo; to quick-assign.
-          </span>
-        </div>
-      </div>
-
-      {/* Assign (Create) Modal */}
-      {isAssignOpen && (
-        <div
-          onClick={() => !creating && setIsAssignOpen(false)}
-          className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-50"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreateAssign}
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-lg border border-[#CBD4CD]/60 space-y-4"
-          >
-            <h2 className="text-lg font-semibold text-[#243026]">Assign Volunteer to Shift</h2>
-
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600"
-              >
-                {formError}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="volunteer-id" className="text-[#3C4A3F]">
-                Volunteer ID
-              </Label>
-              <Input
-                id="volunteer-id"
-                type="number"
-                min={1}
-                required
-                value={volunteerIdInput}
-                onChange={(e) => setVolunteerIdInput(e.target.value)}
-                placeholder="e.g. 2"
-                className="rounded-xl border-[#CBD4CD]"
-              />
+          {/* Toast feedback */}
+          {toastMessage && (
+            <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+              {toastMessage}
             </div>
+          )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="shift-id" className="text-[#3C4A3F]">
-                Shift ID
-              </Label>
-              <Input
-                id="shift-id"
-                type="number"
-                min={1}
-                required
-                value={shiftIdInput}
-                onChange={(e) => setShiftIdInput(e.target.value)}
-                placeholder="e.g. 1"
-                className="rounded-xl border-[#CBD4CD]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="schedule-notes" className="text-[#3C4A3F]">
-                Notes (optional)
-              </Label>
-              <Input
-                id="schedule-notes"
-                value={notesInput}
-                onChange={(e) => setNotesInput(e.target.value)}
-                placeholder="Assignment notes..."
-                className="rounded-xl border-[#CBD4CD]"
-              />
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-sm text-[#243026] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isAssignedInput}
-                onChange={(e) => setIsAssignedInput(e.target.checked)}
-              />
-              Mark as Assigned immediately
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsAssignOpen(false)}
-                disabled={creating}
-                className="rounded-full"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={creating}
-                className="bg-[#3F5139] hover:bg-[#32432D] text-white rounded-full px-5"
-              >
-                {creating ? 'Saving...' : 'Create Schedule'}
+          {/* Query error */}
+          {error && (
+            <div
+              role="alert"
+              className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            >
+              Failed to load schedules: {getScheduleErrorMessage(error)}
+              <Button variant="outline" size="sm" className="ml-3" onClick={() => void reload()}>
+                Retry
               </Button>
             </div>
-          </form>
+          )}
+
+          {/* Page error */}
+          {pageError && (
+            <div
+              role="alert"
+              className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            >
+              <span>{pageError}</span>
+
+              <button type="button" onClick={() => setPageError('')} className="font-semibold">
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Schedules matrix table */}
+          <ScheduleTable
+            rows={rows}
+            weekDays={weekDays}
+            todayKey={todayKey}
+            selectedEventId={selectedEventId}
+            loading={loading}
+            hasError={Boolean(error)}
+            deleting={deleting}
+            toDateKey={toIsoDateKey}
+            formatDayLabel={formatShortDate}
+            onQuickAssign={(volunteerId, dateKey) =>
+              setFormDialog({
+                mode: 'create',
+                prefillVolunteerId: volunteerId,
+                prefillDateKey: dateKey,
+                defaultEventId: selectedEventId,
+              })
+            }
+            onEdit={(schedule) => setFormDialog({ mode: 'edit', schedule })}
+            onDelete={(target) => setDeleteTarget(target)}
+          />
+
+          {/* Legend & footer summary */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
+            <div className="flex flex-wrap items-center gap-5 text-xs">
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-xs bg-[#365b35]" />
+                Selected event
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-xs bg-[#d6dcd7]" />
+                Other / All events
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-xs bg-[#e86a24]" />
+                Time conflict
+              </span>
+            </div>
+
+            <p>
+              Showing {rows.length} volunteers ({totalAssignments} assignments)
+            </p>
+          </div>
         </div>
+      </section>
+
+      {/* Create / Edit Schedule dialog */}
+      {formDialog && (
+        <ScheduleFormDialog
+          dialogState={formDialog}
+          eventOptions={eventOptions}
+          volunteerOptions={volunteerOptions}
+          existingSchedules={existingScheduleSlots}
+          onClose={() => setFormDialog(null)}
+          onSaved={handleSaved}
+        />
       )}
 
-      {/* Update Schedule Modal */}
-      {editingSchedule && (
-        <div
-          onClick={() => !updating && setEditingSchedule(null)}
-          className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-50"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleUpdateSubmit}
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-lg border border-[#CBD4CD]/60 space-y-4"
-          >
-            <div>
-              <h2 className="text-lg font-semibold text-[#243026]">Edit Schedule</h2>
-              <p className="text-xs text-[#6B786E] mt-0.5">
-                {editingSchedule.volunteerName} — {editingSchedule.shiftName}
-              </p>
-            </div>
-
-            {editError && (
-              <div
-                role="alert"
-                className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600"
-              >
-                {editError}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-schedule-notes" className="text-[#3C4A3F]">
-                Notes
-              </Label>
-              <Input
-                id="edit-schedule-notes"
-                value={editingSchedule.notes}
-                onChange={(e) =>
-                  setEditingSchedule((prev) => (prev ? { ...prev, notes: e.target.value } : null))
-                }
-                placeholder="Assignment notes..."
-                className="rounded-xl border-[#CBD4CD]"
-              />
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-sm text-[#243026] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={editingSchedule.isAssigned}
-                onChange={(e) =>
-                  setEditingSchedule((prev) =>
-                    prev ? { ...prev, isAssigned: e.target.checked } : null,
-                  )
-                }
-              />
-              Assigned
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingSchedule(null)}
-                disabled={updating}
-                className="rounded-full"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={updating}
-                className="bg-[#3F5139] hover:bg-[#32432D] text-white rounded-full px-5"
-              >
-                {updating ? 'Updating...' : 'Save Changes'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Delete Schedule Confirmation */}
+      {/* Delete confirmation dialog */}
       <ConfirmDialog
-        isOpen={!!deleteTarget}
+        isOpen={deleteTarget !== null}
         onClose={() => {
-          if (deleting) return;
-          setDeleteTarget(null);
-          setDeleteError(null);
+          if (!deleting) {
+            setDeleteTarget(null);
+          }
         }}
-        onConfirm={handleConfirmDelete}
-        title="Remove schedule?"
-        confirmLabel="Remove schedule"
-        isPending={deleting}
+        onConfirm={() => void handleDelete()}
+        title="Remove Schedule"
+        confirmLabel="Remove"
         pendingLabel="Removing..."
+        isPending={deleting}
       >
-        <p>
-          Are you sure you want to remove &ldquo;{deleteTarget?.shiftName}&rdquo; for{' '}
-          {deleteTarget?.volunteerName}? This action cannot be undone.
-        </p>
-        {deleteError && (
-          <p className="mt-3 text-sm text-red-600" role="alert">
-            {deleteError}
-          </p>
-        )}
+        Are you sure you want to remove &ldquo;{deleteTarget?.shiftName}&rdquo; for{' '}
+        {deleteTarget?.volunteerName}? This action cannot be undone.
       </ConfirmDialog>
-    </div>
+    </>
   );
 }

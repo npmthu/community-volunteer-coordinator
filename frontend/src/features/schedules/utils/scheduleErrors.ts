@@ -1,32 +1,39 @@
-import { ApolloError } from '@apollo/client';
+interface GraphQLErrorItem {
+  message?: string;
+  extensions?: {
+    code?: string;
+  };
+}
 
 export function getScheduleErrorMessage(
   error: unknown,
-  fallback = 'Thao tác lịch trực thất bại.',
+  fallback = 'Schedule action failed.',
 ): string {
-  if (error instanceof ApolloError) {
-    const gqlCode = error.graphQLErrors[0]?.extensions?.code;
-    const gqlMessage = error.graphQLErrors[0]?.message;
+  if (typeof error === 'object' && error !== null && 'graphQLErrors' in error) {
+    const gqlErrors = (error as { graphQLErrors?: GraphQLErrorItem[] }).graphQLErrors;
+    const firstError = Array.isArray(gqlErrors) ? gqlErrors[0] : undefined;
+    const gqlCode = firstError?.extensions?.code;
+    const gqlMessage = firstError?.message;
 
     switch (gqlCode) {
       case 'CONFLICT':
-        return 'Tình nguyện viên này đã có lịch trong ca trực này.';
+        return 'This volunteer already has a schedule for this shift.';
       case 'BAD_USER_INPUT':
         if (gqlMessage?.toLowerCase().includes('quota')) {
-          return 'Ca trực đã đạt giới hạn số lượng tình nguyện viên (quota).';
+          return 'This shift has reached its maximum volunteer quota.';
         }
         if (gqlMessage?.toLowerCase().includes('volunteer role')) {
-          return 'Chỉ tài khoản có vai trò VOLUNTEER mới được phân công ca.';
+          return 'Only accounts with the VOLUNTEER role can be assigned to a shift.';
         }
-        return gqlMessage || 'Dữ liệu phân công lịch trực không hợp lệ.';
+        return gqlMessage || 'Invalid schedule assignment input.';
       case 'FORBIDDEN':
-        return 'Bạn không có quyền thực hiện thao tác này.';
+        return 'You do not have permission to perform this action.';
       case 'UNAUTHENTICATED':
-        return 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.';
+        return 'Your session has expired. Please sign in again.';
       case 'NOT_FOUND':
-        return 'Không tìm thấy tình nguyện viên, ca trực hoặc lịch phân công.';
+        return 'Volunteer, shift, or schedule assignment was not found.';
       default:
-        return gqlMessage || error.message || fallback;
+        return gqlMessage || fallback;
     }
   }
 
