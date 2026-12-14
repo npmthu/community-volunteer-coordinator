@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { Clock, CalendarDays, Users, AlertCircle, LoaderCircle } from 'lucide-react';
 
 import { Button } from '@/shared/components/Button';
-
 import { useGetDashboardOperationsQuery } from '@/generated/graphql';
 
 import { MetricCard } from '../components/MetricCard';
 import { DynamicTrendChart } from '../components/DynamicTrendChart';
 import { WeeklyActivityHeatmap } from './WeeklyActivityHeatmap';
+import { ActivityInsights } from './ActivityInsights';
 import { AttentionRequired } from './AttentionRequired';
 
 import type { DashboardDateRange } from '../utils/dashboardDates';
@@ -124,7 +124,15 @@ export function OperationsDashboard({ dateRange }: OperationsDashboardProps) {
         loading={loading}
       />
 
-      <WeeklyActivityHeatmap data={dashboard?.weeklyActivityHeatmap ?? []} loading={loading} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,13fr)]">
+        <WeeklyActivityHeatmap data={dashboard?.weeklyActivityHeatmap ?? []} loading={loading} />
+
+        <ActivityInsights
+          data={dashboard?.weeklyActivityHeatmap ?? []}
+          loading={loading}
+          unavailable={Boolean(error) && !dashboard}
+        />
+      </div>
 
       <AttentionRequired
         items={dashboard?.attentionRequired.items ?? []}
