@@ -17,10 +17,10 @@ export const router = createBrowserRouter([
       { path: '/', element: <LandingPage /> },
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
-      { path: '/coordinator/events', element: <EventsManagementPage /> },
       {
         element: <CoordinatorRoute />,
         children: [
+          { path: '/coordinator/events', element: <EventsManagementPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
         ],
