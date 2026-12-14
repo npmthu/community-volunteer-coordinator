@@ -1,0 +1,48 @@
+meta {
+  name: TC04 - Overview - Empty Date Range
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query {
+    dashboardOverview(
+      input: {
+        startDate: "2099-01-01"
+        endDate: "2099-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+        totalVolunteers
+        totalShifts
+        attendanceRate
+      }
+    }
+  }
+}
+
+tests {
+  test("Empty date range returns valid summary", function () {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.undefined;
+
+    const summary = body.data.dashboardOverview.summary;
+
+    expect(summary.totalEvents).to.equal(0);
+    expect(summary.totalShifts).to.equal(0);
+    expect(summary.attendanceRate).to.equal(null);
+    expect(summary.totalVolunteers).to.be.a("number").and.at.least(0);
+  });
+}

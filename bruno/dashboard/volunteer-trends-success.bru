@@ -1,0 +1,143 @@
+meta {
+  name: TC35 - Volunteer Dynamic Trends - Success
+  type: graphql
+  seq: 35
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query VolunteerDynamicTrends {
+    dashboardVolunteers(
+      input: {
+        startDate: "2026-12-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalVolunteers
+        assignedVolunteers
+        attendedVolunteers
+      }
+      trends {
+        newVolunteers {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+        assignedVolunteers {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+        attendedVolunteers {
+          granularity
+          points {
+            key
+            label
+            startDate
+            endDate
+            value
+          }
+        }
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Three trend series returned", function() {
+    const t = res.getBody().data.dashboardVolunteers.trends;
+
+    expect(t.newVolunteers).to.be.an("object");
+    expect(t.assignedVolunteers).to.be.an("object");
+    expect(t.attendedVolunteers).to.be.an("object");
+  });
+
+  test("Correct granularity and number of points", function() {
+    const t = res.getBody().data.dashboardVolunteers.trends;
+    const series = [
+      t.newVolunteers,
+      t.assignedVolunteers,
+      t.attendedVolunteers
+    ];
+
+    series.forEach(function(s) {
+      expect(s.granularity).to.equal("DAY");
+      expect(s.points.length).to.equal(31);
+    });
+  });
+
+  test("Valid trend values", function() {
+    const t = res.getBody().data.dashboardVolunteers.trends;
+    const series = [
+      t.newVolunteers,
+      t.assignedVolunteers,
+      t.attendedVolunteers
+    ];
+
+    series.forEach(function(s) {
+      s.points.forEach(function(p) {
+        expect(Number.isInteger(p.value)).to.equal(true);
+        expect(p.value).to.be.at.least(0);
+      });
+    });
+  });
+
+  test("Consistent date buckets", function() {
+    const t = res.getBody().data.dashboardVolunteers.trends;
+
+    const keys = t.newVolunteers.points.map(function(p) {
+      return p.key;
+    });
+
+    const assignedKeys = t.assignedVolunteers.points.map(function(p) {
+      return p.key;
+    });
+
+    const attendedKeys = t.attendedVolunteers.points.map(function(p) {
+      return p.key;
+    });
+
+    expect(assignedKeys).to.deep.equal(keys);
+    expect(attendedKeys).to.deep.equal(keys);
+    expect(keys[0]).to.equal("2026-12-01");
+    expect(keys[30]).to.equal("2026-12-31");
+  });
+
+  test("Attended does not exceed assigned", function() {
+    const t = res.getBody().data.dashboardVolunteers.trends;
+
+    t.attendedVolunteers.points.forEach(function(p, i) {
+      expect(p.value).to.be.at.most(
+        t.assignedVolunteers.points[i].value
+      );
+    });
+  });
+}

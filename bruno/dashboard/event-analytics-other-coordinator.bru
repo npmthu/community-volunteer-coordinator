@@ -1,0 +1,148 @@
+meta {
+  name: TC26 - Event Analytics - Coordinator Data Scope
+  type: graphql
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherCoordinatorToken}}
+}
+
+body:graphql {
+  query EventAnalyticsCoordinatorScope {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+      }
+
+      eventAnalytics {
+        statusDistribution {
+          status
+          count
+        }
+
+        categoryDistribution {
+          categoryId
+          categoryName
+          count
+        }
+      }
+    }
+  }
+}
+
+tests {
+  const body = res.getBody();
+  const overview = body.data?.dashboardOverview;
+  const analytics = overview?.eventAnalytics;
+
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response has no GraphQL errors", function () {
+    expect(body.errors).to.be.undefined;
+  });
+
+  test("Event analytics contains both distributions", function () {
+    expect(analytics).to.be.an("object");
+    expect(analytics.statusDistribution).to.be.an("array");
+    expect(analytics.categoryDistribution).to.be.an("array");
+  });
+
+  test("Status distribution contains all five statuses", function () {
+    const statuses = analytics.statusDistribution.map(
+      item => item.status
+    );
+
+    expect(statuses).to.deep.equal([
+      "DRAFT",
+      "UPCOMING",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ]);
+  });
+
+  test("Status counts are non-negative integers", function () {
+    analytics.statusDistribution.forEach(item => {
+      expect(Number.isInteger(item.count)).to.equal(true);
+      expect(item.count).to.be.at.least(0);
+    });
+  });
+
+  test("Status counts match total events", function () {
+    const total = analytics.statusDistribution.reduce(
+      (sum, item) => sum + item.count,
+      0
+    );
+
+    expect(total).to.equal(overview.summary.totalEvents);
+  });
+
+  test("Category records contain valid fields", function () {
+    analytics.categoryDistribution.forEach(item => {
+      expect(Number.isInteger(item.categoryId)).to.equal(true);
+      expect(item.categoryName).to.be.a("string");
+      expect(item.categoryName.trim().length).to.be.greaterThan(0);
+      expect(Number.isInteger(item.count)).to.equal(true);
+      expect(item.count).to.be.greaterThan(0);
+    });
+  });
+
+  test("Category IDs are unique", function () {
+    const ids = analytics.categoryDistribution.map(
+      item => item.categoryId
+    );
+
+    expect(new Set(ids).size).to.equal(ids.length);
+  });
+
+  test("Categories are sorted by count descending", function () {
+    const categories = analytics.categoryDistribution;
+
+    for (let i = 1; i < categories.length; i++) {
+      expect(categories[i - 1].count)
+        .to.be.at.least(categories[i].count);
+    }
+  });
+
+  test("Category counts match total events", function () {
+    const total = analytics.categoryDistribution.reduce(
+      (sum, item) => sum + item.count,
+      0
+    );
+
+    expect(total).to.equal(overview.summary.totalEvents);
+  });
+
+  test("Categories with equal counts are sorted consistently", function () {
+    const categories = analytics.categoryDistribution;
+
+    for (let i = 1; i < categories.length; i++) {
+      const previous = categories[i - 1];
+      const current = categories[i];
+
+      if (previous.count === current.count) {
+        const comparison =
+          previous.categoryName.localeCompare(
+            current.categoryName,
+            "en"
+          ) || previous.categoryId - current.categoryId;
+
+        expect(comparison).to.be.at.most(0);
+      }
+    }
+  });
+}

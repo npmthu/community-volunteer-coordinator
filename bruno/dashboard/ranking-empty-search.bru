@@ -1,0 +1,71 @@
+meta {
+  name: TC42 - Ranking - Empty Search
+  type: graphql
+  seq: 42
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query {
+    original: volunteerRanking(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      topThree {
+        rank
+        volunteerId
+      }
+    }
+
+    filtered: volunteerRanking(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+        search: "__NO_MATCH_TC42__"
+      }
+    ) {
+      topThree {
+        rank
+        volunteerId
+      }
+      items {
+        rank
+        volunteerId
+      }
+      totalCount
+      totalPages
+    }
+  }
+}
+
+tests {
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Search returns empty results", function() {
+    const data = res.getBody().data.filtered;
+
+    expect(data.items).to.deep.equal([]);
+    expect(data.totalCount).to.equal(0);
+    expect(data.totalPages).to.equal(0);
+  });
+
+  test("Top three is independent of search", function() {
+    const data = res.getBody().data;
+
+    expect(data.filtered.topThree)
+      .to.deep.equal(data.original.topThree);
+  });
+}

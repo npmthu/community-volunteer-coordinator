@@ -1,0 +1,43 @@
+meta {
+  name: TC07 - Overview - Coordinator Data Scope
+  type: graphql
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherCoordinatorToken}}
+}
+
+body:graphql {
+  query {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+        totalVolunteers
+        totalShifts
+        attendanceRate
+      }
+    }
+  }
+}
+
+tests {
+  test("Other coordinator can access dashboard", function () {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.undefined;
+    expect(body.data.dashboardOverview.summary)
+      .to.be.an("object");
+  });
+}
