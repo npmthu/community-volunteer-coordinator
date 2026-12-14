@@ -34,7 +34,7 @@ export function AttendanceTable({ records, onDelete }: AttendanceTableProps) {
   }, [records, currentPage]);
 
   const pageNumbers = useMemo(() => {
-    const maxButtons = Math.max(5, totalPages);
+    const maxButtons = Math.min(5, totalPages);
     return Array.from({ length: maxButtons }, (_, i) => i + 1);
   }, [totalPages]);
 

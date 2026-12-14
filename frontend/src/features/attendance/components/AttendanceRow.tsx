@@ -49,7 +49,14 @@ export function AttendanceRow({ index, record, onDelete }: AttendanceRowProps) {
       <TableCell className="py-3.5 pr-5 text-right">
         <button
           type="button"
-          onClick={() => onDelete(record.id)}
+          onClick={() => {
+            const confirmed = window.confirm(
+              `Bạn có chắc chắn muốn xóa bản ghi attendance của ${record.volunteerName}?`,
+            );
+            if (confirmed) {
+              onDelete(record.id);
+            }
+          }}
           aria-label={`Delete ${record.volunteerName}`}
           title="Xóa bản ghi"
           className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#c92a2a] text-white transition hover:bg-[#a61e1e]"

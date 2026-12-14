@@ -1,4 +1,4 @@
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/assets/attendanceBanner';
+import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { Link } from 'react-router-dom';
 import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
