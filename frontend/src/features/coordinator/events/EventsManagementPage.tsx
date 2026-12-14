@@ -82,8 +82,11 @@ export function EventsManagementPage() {
   });
 
   // Chuẩn bị dữ liệu để sử dụng trong giao diện
-  const events = eventsData?.events ?? [];
-  const categories = categoriesData?.eventCategories ?? [];
+  const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
+  const categories = useMemo(
+    () => categoriesData?.eventCategories ?? [],
+    [categoriesData?.eventCategories],
+  );
 
   // Mutation xóa Event
   const [deleteEventMutation, { loading: isDeleting }] = useDeleteEventMutation();
