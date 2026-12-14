@@ -32,21 +32,10 @@ export function AttendancePage() {
     setFilterShift,
 
     deleteAttendance,
-    markOneVolunteerCheckedInByShift,
   } = useAttendance();
 
-  const {
-    isModalOpen,
-    buttonState,
-    session,
-    openModal,
-    closeModal,
-    openCheckInSession,
-    simulateVolunteerCheckIn,
-    simulateExpireQR,
-  } = useQRCheckIn({
+  const { isModalOpen, buttonState, session, openModal, closeModal } = useQRCheckIn({
     selectedShift,
-    onVolunteerCheckedIn: markOneVolunteerCheckedInByShift,
   });
 
   return (
@@ -182,14 +171,7 @@ export function AttendancePage() {
         />
 
         {/* Modal QR Check-in */}
-        <QRCheckInModal
-          isOpen={isModalOpen}
-          session={session}
-          onClose={closeModal}
-          onOpenCheckIn={openCheckInSession}
-          onSimulateCheckIn={simulateVolunteerCheckIn}
-          onSimulateExpire={simulateExpireQR}
-        />
+        <QRCheckInModal isOpen={isModalOpen} session={session} onClose={closeModal} />
       </div>
     </div>
   );

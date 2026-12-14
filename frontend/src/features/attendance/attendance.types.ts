@@ -13,8 +13,6 @@ export interface ShiftOptionItem {
   startTime: string; // HH:mm
   endTime: string; // HH:mm
   allowedFromLabel: string;
-  initialStatus: QRCheckInStatus;
-  initialRemainingSeconds: number;
   totalAssigned: number;
   totalCheckedIn: number;
 }
@@ -29,6 +27,7 @@ export interface QRCheckInSession {
   allowedFromLabel: string;
   status: QRCheckInStatus;
   qrToken: string | null;
+  checkInUrl: string | null;
   expiresAt: string | null;
   remainingSeconds: number;
   totalAssigned: number;

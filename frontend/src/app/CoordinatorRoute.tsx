@@ -16,7 +16,7 @@ export function CoordinatorRoute() {
 
   const role = auth.user?.role ?? auth.role;
 
-  if (role && role !== 'COORDINATOR') {
+  if (role !== 'COORDINATOR') {
     return <Navigate to="/events" replace />;
   }
 
