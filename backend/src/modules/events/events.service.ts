@@ -1,9 +1,33 @@
 import type { EventStatus, PrismaClient } from '@prisma/client';
-import { badUserInput, notFound } from '../../lib/errors.js';
+import type { EventStatus as GraphQLEventStatus } from '../../generated/resolver-types.js';
+import { badUserInput, forbidden, notFound } from '../../lib/errors.js';
+import { parseInput } from '../../lib/validation.js';
 import { createEventsRepository, type EventFilterInput } from './events.repository.js';
+import { eventSearchSchema } from './events.validation.js';
+
+export interface EventActor {
+  userId: number;
+  role: string;
+}
+
+export interface EventSearchInput {
+  filter?: {
+    search?: string | null;
+    status?: 'DRAFT' | 'UPCOMING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | null;
+    categoryId?: number | null;
+    location?: string | null;
+    startDateFrom?: string | null;
+    startDateTo?: string | null;
+  } | null;
+  page?: { page?: number | null; limit?: number | null } | null;
+  sort?: {
+    field?: 'TITLE' | 'START_DATE' | 'CREATED_AT' | null;
+    direction?: 'ASC' | 'DESC' | null;
+  } | null;
+}
 
 export interface CreateEventServiceInput {
-  coordinatorId: number;
+  coordinatorId?: number | null;
   categoryId: number;
   title: string;
   description?: string | null;
@@ -46,14 +70,24 @@ function ensureDateRange(startDate: Date, endDate: Date) {
 
 function serializeEvent<
   T extends {
+    status: EventStatus;
     startDate: Date;
     endDate: Date;
     createdAt: Date;
     updatedAt: Date;
   },
->(event: T) {
+>(
+  event: T,
+): Omit<T, 'status' | 'startDate' | 'endDate' | 'createdAt' | 'updatedAt'> & {
+  status: GraphQLEventStatus;
+  startDate: string;
+  endDate: string;
+  createdAt: string;
+  updatedAt: string;
+} {
   return {
     ...event,
+    status: event.status as unknown as GraphQLEventStatus,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate.toISOString(),
     createdAt: event.createdAt.toISOString(),
@@ -81,22 +115,72 @@ export function createEventsService(prisma: PrismaClient) {
     }
   }
 
+  function ensureOwner(existingCoordinatorId: number, actor: EventActor, action: string) {
+    if (existingCoordinatorId !== actor.userId) {
+      throw forbidden(`You can only ${action} your own events.`);
+    }
+  }
+
+  function canViewDraft(eventCoordinatorId: number, currentUser?: EventActor | null) {
+    return Boolean(
+      currentUser &&
+      currentUser.role === 'COORDINATOR' &&
+      eventCoordinatorId === currentUser.userId,
+    );
+  }
+
   return {
-    async list(filter?: EventFilterInput) {
+    async list(filter?: EventFilterInput, currentUser?: EventActor | null) {
       const items = await repository.list(filter);
-      return items.map(serializeEvent);
+      const visibleItems = items.filter((item) => {
+        if (item.status !== 'DRAFT') return true;
+        return canViewDraft(item.coordinatorId, currentUser);
+      });
+      return visibleItems.map(serializeEvent);
     },
 
-    async getById(id: number) {
+    async search(input: EventSearchInput = {}, actor: EventActor) {
+      const filters = parseInput(
+        eventSearchSchema,
+        {
+          search: input.filter?.search ?? undefined,
+          status: input.filter?.status ?? undefined,
+          categoryId: input.filter?.categoryId ?? undefined,
+          location: input.filter?.location ?? undefined,
+          startDateFrom: input.filter?.startDateFrom ?? undefined,
+          startDateTo: input.filter?.startDateTo ?? undefined,
+          page: input.page?.page ?? undefined,
+          limit: input.page?.limit ?? undefined,
+          sortField: input.sort?.field ?? undefined,
+          sortDirection: input.sort?.direction ?? undefined,
+        },
+        'Invalid event search input.',
+      );
+
+      const result = await repository.search(filters, actor.userId);
+      return {
+        items: result.items.map(serializeEvent),
+        totalCount: result.totalCount,
+        page: filters.page,
+        limit: filters.limit,
+        hasMore: filters.page * filters.limit < result.totalCount,
+      };
+    },
+
+    async getById(id: number, currentUser?: EventActor | null) {
       const item = await repository.findById(id);
-      return item ? serializeEvent(item) : null;
+      if (!item) return null;
+      if (item.status === 'DRAFT' && !canViewDraft(item.coordinatorId, currentUser)) {
+        return null;
+      }
+      return serializeEvent(item);
     },
 
     listCategories() {
       return repository.listCategories();
     },
 
-    async create(input: CreateEventServiceInput) {
+    async create(input: CreateEventServiceInput, actor: EventActor) {
       const title = input.title.trim();
       const location = input.location.trim();
       const address = input.address.trim();
@@ -109,13 +193,12 @@ export function createEventsService(prisma: PrismaClient) {
       const endDate = parseDateValue(input.endDate, 'endDate');
       ensureDateRange(startDate, endDate);
 
-      await Promise.all([
-        validateCoordinator(input.coordinatorId),
-        validateCategory(input.categoryId),
-      ]);
+      const ownerId = actor.userId;
+
+      await Promise.all([validateCoordinator(ownerId), validateCategory(input.categoryId)]);
 
       const created = await repository.create({
-        coordinatorId: input.coordinatorId,
+        coordinatorId: ownerId,
         categoryId: input.categoryId,
         title,
         description: input.description ?? null,
@@ -129,15 +212,13 @@ export function createEventsService(prisma: PrismaClient) {
       return serializeEvent(created);
     },
 
-    async update(id: number, input: UpdateEventServiceInput) {
+    async update(id: number, input: UpdateEventServiceInput, actor: EventActor) {
       const existing = await repository.findById(id);
       if (!existing) {
         throw notFound(`Event with id ${id} was not found.`);
       }
 
-      if (input.coordinatorId !== undefined && input.coordinatorId !== null) {
-        await validateCoordinator(input.coordinatorId);
-      }
+      ensureOwner(existing.coordinatorId, actor, 'update');
 
       if (input.categoryId !== undefined && input.categoryId !== null) {
         await validateCategory(input.categoryId);
@@ -174,9 +255,6 @@ export function createEventsService(prisma: PrismaClient) {
       ensureDateRange(nextStartDate, nextEndDate);
 
       const updated = await repository.update(id, {
-        ...(input.coordinatorId !== undefined && input.coordinatorId !== null
-          ? { coordinatorId: input.coordinatorId }
-          : {}),
         ...(input.categoryId !== undefined && input.categoryId !== null
           ? { categoryId: input.categoryId }
           : {}),
@@ -194,11 +272,14 @@ export function createEventsService(prisma: PrismaClient) {
       return serializeEvent(updated);
     },
 
-    async delete(id: number) {
+    async delete(id: number, actor: EventActor) {
       const existing = await repository.findById(id);
       if (!existing) {
         throw notFound(`Event with id ${id} was not found.`);
       }
+
+      ensureOwner(existing.coordinatorId, actor, 'delete');
+
       await repository.delete(id);
       return true;
     },

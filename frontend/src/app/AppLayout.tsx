@@ -1,10 +1,15 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from '@/shared/components/Header';
 
 export function AppLayout() {
+  const { pathname } = useLocation();
+
+  const isAttendancePage =
+    pathname === '/attendance' || /^\/coordinator\/events\/[^/]+\/roster$/.test(pathname);
+
   return (
     <div className="min-h-screen bg-[#f4f6fb] text-slate-950">
-      <Header />
+      {!isAttendancePage && <Header />}
       <main>
         <Outlet />
       </main>

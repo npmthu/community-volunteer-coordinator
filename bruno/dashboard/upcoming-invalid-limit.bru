@@ -1,0 +1,58 @@
+meta {
+  name: TC29 - Upcoming Events - Invalid Limit
+  type: graphql
+  seq: 29
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query UpcomingTC29 {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+
+      upcomingEvents(limit: 21) {
+      eventId
+      title
+      categoryName
+      location
+      address
+      startDate
+      endDate
+      status
+      totalShifts
+      totalQuota
+      assignedCount
+      staffingRate
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Expected GraphQL error", function() {
+    const body = res.getBody();
+    expect(body.errors).to.be.an("array").that.is.not.empty;
+    expect(body.errors[0].extensions.code).to.equal("BAD_USER_INPUT");
+  });
+
+  test("No dashboard data returned", function() {
+    expect(res.getBody().data).to.equal(null);
+  });
+}

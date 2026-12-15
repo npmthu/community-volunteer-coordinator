@@ -1,0 +1,58 @@
+meta {
+  name: TC13 - Trends - Invalid Date
+  type: graphql
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query DashboardTrendErrorTest {
+    dashboardOverview(
+      input: {
+        startDate: "2026-02-30"
+        endDate: "2026-03-07"
+      }
+    ) {
+      trends {
+        events {
+          granularity
+          points {
+            key
+            value
+          }
+        }
+      }
+    }
+  }
+}
+
+tests {
+  const body = res.getBody();
+
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("GraphQL returns errors", function () {
+    expect(body.errors).to.be.an("array");
+    expect(body.errors.length).to.be.greaterThan(0);
+  });
+
+  test("GraphQL error code is correct", function () {
+    expect(body.errors[0].extensions.code)
+      .to.equal("BAD_USER_INPUT");
+  });
+
+  test("Dashboard data is not returned", function () {
+    expect(body.data).to.equal(null);
+  });
+}

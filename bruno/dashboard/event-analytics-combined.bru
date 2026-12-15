@@ -1,0 +1,198 @@
+meta {
+  name: TC27 - Event Analytics - Combined Dashboard Query
+  type: graphql
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query DashboardCombined {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+        totalVolunteers
+        totalShifts
+        attendanceRate
+      }
+
+      trends {
+        events {
+          ...TrendFields
+        }
+        volunteers {
+          ...TrendFields
+        }
+        shifts {
+          ...TrendFields
+        }
+        attendanceRate {
+          ...TrendFields
+        }
+      }
+
+      eventAnalytics {
+        statusDistribution {
+          status
+          count
+        }
+        categoryDistribution {
+          categoryId
+          categoryName
+          count
+        }
+      }
+    }
+  }
+
+  fragment TrendFields on DashboardTrendSeries {
+    granularity
+    points {
+      key
+      label
+      startDate
+      endDate
+      value
+    }
+  }
+}
+
+tests {
+  const body = res.getBody();
+  const overview = body.data?.dashboardOverview;
+  const summary = overview?.summary;
+  const trends = overview?.trends;
+  const analytics = overview?.eventAnalytics;
+
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response has no GraphQL errors", function () {
+    expect(body.errors).to.be.undefined;
+  });
+
+  test("All three dashboard sections are returned", function () {
+    expect(summary).to.be.an("object");
+    expect(trends).to.be.an("object");
+    expect(analytics).to.be.an("object");
+  });
+
+  test("Summary contains valid count values", function () {
+    [
+      summary.totalEvents,
+      summary.totalVolunteers,
+      summary.totalShifts
+    ].forEach(value => {
+      expect(Number.isInteger(value)).to.equal(true);
+      expect(value).to.be.at.least(0);
+    });
+  });
+
+  test("Summary attendance rate is valid", function () {
+    const rate = summary.attendanceRate;
+
+    if (rate !== null) {
+      expect(rate).to.be.a("number");
+      expect(rate).to.be.within(0, 100);
+    }
+  });
+
+  test("All four trend series are returned", function () {
+    expect(Object.keys(trends).sort()).to.deep.equal([
+      "attendanceRate",
+      "events",
+      "shifts",
+      "volunteers"
+    ]);
+  });
+
+  test("All trend series have monthly granularity", function () {
+    Object.values(trends).forEach(series => {
+      expect(series.granularity).to.equal("MONTH");
+      expect(series.points.length).to.equal(12);
+    });
+  });
+
+  test("Event trend matches total events", function () {
+    const total = trends.events.points.reduce(
+      (sum, point) => sum + point.value,
+      0
+    );
+
+    expect(total).to.equal(summary.totalEvents);
+  });
+
+  test("Shift trend matches total shifts", function () {
+    const total = trends.shifts.points.reduce(
+      (sum, point) => sum + point.value,
+      0
+    );
+
+    expect(total).to.equal(summary.totalShifts);
+  });
+
+  test("Status distribution contains all five statuses", function () {
+    expect(
+      analytics.statusDistribution.map(item => item.status)
+    ).to.deep.equal([
+      "DRAFT",
+      "UPCOMING",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ]);
+  });
+
+  test("Status distribution matches total events", function () {
+    const total = analytics.statusDistribution.reduce(
+      (sum, item) => sum + item.count,
+      0
+    );
+
+    expect(total).to.equal(summary.totalEvents);
+  });
+
+  test("Category distribution matches total events", function () {
+    const total = analytics.categoryDistribution.reduce(
+      (sum, item) => sum + item.count,
+      0
+    );
+
+    expect(total).to.equal(summary.totalEvents);
+  });
+
+  test("All event analytics and trend totals are consistent", function () {
+    const eventTotal = trends.events.points.reduce(
+      (sum, point) => sum + point.value,
+      0
+    );
+
+    const statusTotal = analytics.statusDistribution.reduce(
+      (sum, item) => sum + item.count,
+      0
+    );
+
+    const categoryTotal = analytics.categoryDistribution.reduce(
+      (sum, item) => sum + item.count,
+      0
+    );
+
+    expect(eventTotal).to.equal(statusTotal);
+    expect(statusTotal).to.equal(categoryTotal);
+    expect(categoryTotal).to.equal(summary.totalEvents);
+  });
+}

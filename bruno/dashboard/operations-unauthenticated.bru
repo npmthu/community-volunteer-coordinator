@@ -1,0 +1,46 @@
+meta {
+  name: TC48 - Operations - Unauthenticated
+  type: graphql
+  seq: 48
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query OperationsAuthorization {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalShifts
+        upcomingShifts
+        understaffedShifts
+      }
+      attentionRequired {
+        totalCount
+        items {
+          shiftId
+          eventId
+          eventTitle
+        }
+      }
+    }
+  }
+}
+
+tests {
+  test("Rejects unauthenticated user", function() {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+    expect(body.errors[0].extensions.code)
+      .to.equal("UNAUTHENTICATED");
+  });
+}

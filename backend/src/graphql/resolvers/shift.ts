@@ -28,6 +28,7 @@ function mapShift(shift: DbShift): Shift {
     requiredSkills: [],
     signedUpCount: 0,
     slotsLeft: Math.max(shift.quota, 0),
+    viewerSignedUp: false,
   };
 }
 
@@ -89,6 +90,7 @@ export const shiftResolvers: Resolvers = {
       const signedUpCount = await context.signedUpCountLoader.load(parent.id);
       return Math.max(parent.quota - signedUpCount, 0);
     },
+    viewerSignedUp: (parent, _args, context) => context.viewerSignedUpLoader.load(parent.id),
     requiredSkills: (parent, _args, context) => context.requiredSkillsLoader.load(parent.id),
   },
 };
