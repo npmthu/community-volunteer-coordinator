@@ -6,6 +6,7 @@ const envSchema = z.object({
   BACKEND_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
   CANCEL_DEADLINE_HOURS: z.coerce.number().finite().min(0).default(24),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
 });
 
 const result = envSchema.safeParse(process.env);

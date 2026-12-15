@@ -5,6 +5,7 @@ enum UserRole {
 
 type AuthPayload {
   token: String!
+  user: User!
 }
 
 type User {
@@ -20,6 +21,7 @@ extend type Query {
 
 type Mutation {
   login(email: String!, password: String!): AuthPayload!
+  loginWithGoogle(idToken: String!, role: UserRole): AuthPayload!
   register(email: String!, password: String!, fullName: String!): User!
   logout: Boolean!
 }

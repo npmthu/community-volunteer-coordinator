@@ -1,11 +1,173 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@apollo/client';
 import { Camera, Eye, EyeOff } from 'lucide-react';
+import { useDispatch } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import logo from '../assets/logo.svg';
 import loginShape from '../assets/login-shape.svg';
+import { setCredentials, type UserRole } from '../app/store';
+import { LOGIN_WITH_GOOGLE_MUTATION } from '../features/auth/graphql/auth.operations';
+import { GoogleIcon } from '../shared/components/GoogleIcon';
+
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleAccountsId {
+  initialize: (config: {
+    client_id: string;
+    callback: (response: GoogleCredentialResponse) => void;
+  }) => void;
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      type?: 'standard' | 'icon';
+      theme?: 'outline' | 'filled_blue' | 'filled_black';
+      size?: 'large' | 'medium' | 'small';
+      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+    },
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: GoogleAccountsId;
+      };
+    };
+  }
+}
+
+interface LoginWithGoogleResult {
+  loginWithGoogle: {
+    token: string;
+    user: {
+      id: number;
+      email: string;
+      fullName: string;
+      role: UserRole;
+    };
+  };
+}
+
+interface LocationState {
+  from?: {
+    pathname?: string;
+  };
+}
+
+const GOOGLE_GSI_SCRIPT_ID = 'google-gsi-client-script';
+const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
 export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const googleButtonContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+
+  const [loginWithGoogle, { loading: googleSubmitting }] = useMutation<LoginWithGoogleResult>(
+    LOGIN_WITH_GOOGLE_MUTATION,
+  );
+
+  const handleGoogleCredentialRef = useRef<(credential: string) => Promise<void>>(async () => {});
+
+  handleGoogleCredentialRef.current = async (credential: string) => {
+    setAuthError(null);
+    try {
+      const { data } = await loginWithGoogle({
+        variables: { idToken: credential },
+      });
+
+      const payload = data?.loginWithGoogle;
+      if (!payload?.token || !payload.user) {
+        setAuthError('Google sign-in failed. Missing session data.');
+        return;
+      }
+
+      dispatch(
+        setCredentials({
+          token: payload.token,
+          user: payload.user,
+        }),
+      );
+
+      const state = location.state as LocationState | null;
+      const fromPath = state?.from?.pathname;
+      const defaultPath = payload.user.role === 'COORDINATOR' ? '/coordinator/events' : '/events';
+
+      navigate(fromPath || defaultPath, { replace: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to sign in with Google.';
+      setAuthError(message);
+    }
+  };
+
+  useEffect(() => {
+    if (!googleClientId) {
+      setAuthError('Google Sign-In is not configured (missing VITE_GOOGLE_CLIENT_ID).');
+      return;
+    }
+
+    const initGoogleClient = () => {
+      const idApi = window.google?.accounts?.id;
+      const container = googleButtonContainerRef.current;
+      if (!idApi || !container) return;
+
+      idApi.initialize({
+        client_id: googleClientId,
+        callback: (response) => {
+          if (!response.credential) {
+            setAuthError('Google did not return a valid credential.');
+            return;
+          }
+          void handleGoogleCredentialRef.current(response.credential);
+        },
+      });
+
+      container.innerHTML = '';
+      idApi.renderButton(container, {
+        type: 'icon',
+        theme: 'outline',
+        size: 'large',
+        shape: 'circle',
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      initGoogleClient();
+      return;
+    }
+
+    const existingScript = document.getElementById(
+      GOOGLE_GSI_SCRIPT_ID,
+    ) as HTMLScriptElement | null;
+
+    if (existingScript) {
+      existingScript.addEventListener('load', initGoogleClient, { once: true });
+      return () => {
+        existingScript.removeEventListener('load', initGoogleClient);
+      };
+    }
+
+    const script = document.createElement('script');
+    script.id = GOOGLE_GSI_SCRIPT_ID;
+    script.src = GOOGLE_GSI_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.onload = initGoogleClient;
+    script.onerror = () => {
+      setAuthError('Failed to load Google Sign-In script.');
+    };
+
+    document.body.appendChild(script);
+    return undefined;
+  }, [googleClientId]);
 
   return (
     <main className="min-h-[100dvh] w-screen bg-[#E2E8E4] lg:grid lg:h-dvh lg:grid-cols-2">
@@ -110,17 +272,28 @@ export function LoginPage() {
                 Sign in
               </button>
             </div>
+
+            {authError && (
+              <p role="alert" className="mt-3 text-center text-sm font-medium text-red-700">
+                {authError}
+              </p>
+            )}
           </form>
 
           {/* Social icons */}
           <div className="mt-4 flex justify-center gap-4 sm:mt-5 lg:mt-[clamp(.5rem,1.8vh,1.25rem)]">
-            <button
-              type="button"
-              aria-label="Google"
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#B5B5B5] bg-white text-xl font-semibold text-black lg:h-[clamp(2.5rem,6.2vh,3rem)] lg:w-[clamp(2.5rem,6.2vh,3rem)]"
-            >
-              G+
-            </button>
+            <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-[#B5B5B5] bg-white text-black transition hover:bg-[#F7F8F6] lg:h-[clamp(2.5rem,6.2vh,3rem)] lg:w-[clamp(2.5rem,6.2vh,3rem)]">
+              <GoogleIcon className="pointer-events-none h-5 w-5" />
+              <div
+                ref={googleButtonContainerRef}
+                aria-label="Google"
+                className={
+                  googleSubmitting
+                    ? 'pointer-events-none absolute inset-0 overflow-hidden rounded-full opacity-0'
+                    : 'absolute inset-0 overflow-hidden rounded-full opacity-0'
+                }
+              />
+            </div>
 
             <button
               type="button"
@@ -170,7 +343,7 @@ export function LoginPage() {
           />
 
           <defs>
-            <path id="coordiNetCurve" d="M 55 445 C 90 265 210 65 500 95" />
+            <path id="coordiNetCurve" d="M 55 445 C 90 265 21065 500 95" />
           </defs>
 
           <g transform="translate(50 44) scale(1.25)">
