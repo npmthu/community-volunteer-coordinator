@@ -13,6 +13,10 @@ import { EventsManagementPage } from '../features/coordinator/events/EventsManag
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 
 export const router = createBrowserRouter([
+  // Login page: không sử dụng AppLayout
+  { path: '/login', element: <LoginPage /> },
+
+  // Các trang còn lại vẫn sử dụng AppLayout
   {
     element: <AppLayout />,
     children: [
@@ -29,7 +33,6 @@ export const router = createBrowserRouter([
           { path: '/attendance', element: <AttendancePage /> },
         ],
       },
-      { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
