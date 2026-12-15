@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useGetShiftsQuery, useDeleteShiftMutation } from '../generated/graphql';
-
 import { Button } from '@/shared/components/Button';
-import { Input } from '@/shared/components/Input';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
-
-import { ShiftFormDialog, type Shift } from '../features/shifts/components/ShiftFormDialog';
+import { Input } from '@/shared/components/Input';
+import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { type Shift, ShiftFormDialog } from '../features/shifts/components/ShiftFormDialog';
 import { ShiftTable } from '../features/shifts/components/ShiftTable';
 import { getErrorMessage } from '../features/shifts/utils/shiftErrors';
+import { useDeleteShiftMutation, useGetShiftsQuery } from '../generated/graphql';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -17,6 +17,8 @@ export function EventDetailPage() {
 
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+
+  const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 250);
 
   // null = đóng; { shift: null } = tạo mới; { shift } = sửa
   const [formDialog, setFormDialog] = useState<{
@@ -37,14 +39,19 @@ export function EventDetailPage() {
   const shifts = useMemo(() => data?.shifts ?? [], [data]);
 
   const filteredShifts = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-
     return shifts.filter(
       (shift) =>
-        shift.shiftName.toLowerCase().includes(keyword) &&
+        (!debouncedSearch || shift.shiftName.toLowerCase().includes(debouncedSearch)) &&
         (!dateFilter || shift.shiftDate === dateFilter),
     );
-  }, [shifts, search, dateFilter]);
+  }, [shifts, debouncedSearch, dateFilter]);
+
+  const hasActiveFilter = search.trim().length > 0 || Boolean(dateFilter);
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setDateFilter('');
+  };
 
   async function reload() {
     try {
@@ -127,24 +134,23 @@ export function EventDetailPage() {
             </Button>
           </div>
 
-          {/* Search and date filter */}
-          <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_220px]">
-            <Input
-              type="search"
-              aria-label="Search shifts"
-              placeholder="Search a shift..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-11 rounded-full border-0 bg-white px-5"
-            />
-
-            <Input
-              type="date"
-              aria-label="Filter by date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="h-11 border-0 bg-white"
-            />
+          {/* Search and date filter (dùng chung SearchFilterBar + date input) */}
+          <div className="mb-5">
+            <SearchFilterBar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search a shift..."
+              showReset={hasActiveFilter}
+              onReset={handleResetFilters}
+            >
+              <Input
+                type="date"
+                aria-label="Filter by date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="h-10 w-44 rounded-lg border-slate-200 bg-white text-slate-700"
+              />
+            </SearchFilterBar>
           </div>
 
           {/* Query error */}
