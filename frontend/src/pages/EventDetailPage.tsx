@@ -8,7 +8,7 @@ import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { type Shift, ShiftFormDialog } from '../features/shifts/components/ShiftFormDialog';
 import { ShiftTable } from '../features/shifts/components/ShiftTable';
 import { getErrorMessage } from '../features/shifts/utils/shiftErrors';
-import { useDeleteShiftMutation, useGetShiftsQuery } from '../generated/graphql';
+import { useDeleteShiftMutation, useGetEventQuery, useGetShiftsQuery } from '../generated/graphql';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -19,6 +19,21 @@ export function EventDetailPage() {
   const [dateFilter, setDateFilter] = useState('');
 
   const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 250);
+  const {
+    data: eventData,
+    loading: eventLoading,
+    error: eventError,
+    refetch: refetchEvent,
+  } = useGetEventQuery({
+    variables: { id: eventId },
+    skip: !isValidId,
+    fetchPolicy: 'cache-and-network',
+  });
+
+  const event = eventData?.event;
+
+  const eventStartDate = event?.startDate.slice(0, 10) ?? '';
+  const eventEndDate = event?.endDate.slice(0, 10) ?? '';
 
   // null = đóng; { shift: null } = tạo mới; { shift } = sửa
   const [formDialog, setFormDialog] = useState<{
@@ -91,7 +106,7 @@ export function EventDetailPage() {
       <section className="mx-auto max-w-6xl px-6 py-20">
         <p className="text-red-600">Invalid event ID.</p>
 
-        <Link to="/events" className="mt-4 inline-block text-emerald-800 underline">
+        <Link to="/coordinator/events" className="mt-4 inline-block text-emerald-800 underline">
           Back to Events
         </Link>
       </section>
@@ -120,13 +135,14 @@ export function EventDetailPage() {
           {/* Back button and Create Shift */}
           <div className="flex flex-wrap items-center justify-between gap-4 py-5">
             <Link
-              to="/events"
+              to="/coordinator/events"
               className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
             >
               ← Back to Events
             </Link>
 
             <Button
+              disabled={!event || eventLoading || Boolean(eventError)}
               onClick={() => setFormDialog({ shift: null })}
               className="rounded-full bg-[#365b35] px-6 text-white hover:bg-[#29472a]"
             >
@@ -136,6 +152,65 @@ export function EventDetailPage() {
 
           {/* Search and date filter (dùng chung SearchFilterBar + date input) */}
           <div className="mb-5">
+            {/* Parent Event information */}
+            <div className="mb-6 rounded-2xl bg-white p-5 shadow-sm">
+              {eventLoading && !event ? (
+                <p className="text-sm text-slate-500">Loading event information...</p>
+              ) : eventError ? (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-red-600">
+                    Failed to load event information: {getErrorMessage(eventError)}
+                  </p>
+
+                  <Button variant="outline" size="sm" onClick={() => void refetchEvent()}>
+                    Retry
+                  </Button>
+                </div>
+              ) : event ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Event information
+                    </p>
+
+                    <span className="rounded-full bg-[#e5eae6] px-3 py-1 text-xs font-semibold text-[#365b35]">
+                      {event.status.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <h2 className="mt-3 text-xl font-bold text-[#365b35]">{event.title}</h2>
+
+                  <div className="mt-3 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+                    <p>
+                      <span className="font-semibold text-slate-800">Location: </span>
+                      {event.location}
+                    </p>
+
+                    <p>
+                      <span className="font-semibold text-slate-800">Address: </span>
+                      {event.address}
+                    </p>
+
+                    <p>
+                      <span className="font-semibold text-slate-800">Start date: </span>
+                      {eventStartDate}
+                    </p>
+
+                    <p>
+                      <span className="font-semibold text-slate-800">End date: </span>
+                      {eventEndDate}
+                    </p>
+
+                    <p>
+                      <span className="font-semibold text-slate-800">Category: </span>
+                      {event.category?.categoryName ?? 'Uncategorized'}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-slate-500">Event information is unavailable.</p>
+              )}
+            </div>
             <SearchFilterBar
               searchValue={search}
               onSearchChange={setSearch}
@@ -186,13 +261,10 @@ export function EventDetailPage() {
             totalCount={shifts.length}
             loading={loading}
             hasError={Boolean(error)}
+            paginationResetKey={`${search.trim().toLowerCase()}|${dateFilter}`}
             onEdit={(shift) => setFormDialog({ shift })}
             onDelete={(shift) => setDeletingShiftId(shift.id)}
           />
-
-          <p className="mt-4 text-sm text-slate-600">
-            Showing {filteredShifts.length} of {shifts.length} shifts
-          </p>
         </div>
       </section>
 
@@ -200,6 +272,9 @@ export function EventDetailPage() {
       {formDialog && (
         <ShiftFormDialog
           eventId={eventId}
+          eventTitle={event?.title ?? ''}
+          eventStartDate={eventStartDate}
+          eventEndDate={eventEndDate}
           shift={formDialog.shift}
           onClose={() => setFormDialog(null)}
           onSaved={handleSaved}
