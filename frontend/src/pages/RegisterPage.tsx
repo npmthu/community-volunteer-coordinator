@@ -102,16 +102,24 @@ export function RegisterPage() {
           className="mb-4 h-14 w-full rounded-full border px-5 outline-none focus:border-[#4F6D3A] disabled:opacity-60"
         />
 
-        <select
-          required
-          disabled={loading}
-          value={role}
-          onChange={(event) => setRole(event.target.value as RegisterRole)}
-          className="mb-4 h-14 w-full rounded-full border bg-white px-5 outline-none focus:border-[#4F6D3A] disabled:opacity-60"
-        >
-          <option value="VOLUNTEER">Volunteer</option>
-          <option value="COORDINATOR">Coordinator</option>
-        </select>
+        <div className="mb-4">
+          <label htmlFor="role" className="mb-2 block pl-2 text-sm font-semibold text-slate-700">
+            Choose your role
+          </label>
+
+          <select
+            id="role"
+            name="role"
+            required
+            disabled={loading}
+            value={role}
+            onChange={(event) => setRole(event.target.value as RegisterRole)}
+            className="h-14 w-full rounded-full border bg-white px-5 text-slate-700 outline-none focus:border-[#4F6D3A] disabled:opacity-60"
+          >
+            <option value="VOLUNTEER">Volunteer</option>
+            <option value="COORDINATOR">Coordinator</option>
+          </select>
+        </div>
 
         <div className="mb-4 flex h-14 items-center rounded-full border px-5 focus-within:border-[#4F6D3A]">
           <input
@@ -171,12 +179,12 @@ export function RegisterPage() {
           {loading ? 'Creating account...' : 'Sign up'}
         </button>
 
-        <Link
-          to="/login"
-          className="mt-5 block text-center text-sm font-semibold text-[#4F6D3A] hover:underline"
-        >
-          Already have an account? Sign in
-        </Link>
+        <p className="mt-5 text-center text-sm text-slate-600">
+          Already have an account?{' '}
+          <Link to="/login" className="font-semibold text-[#4F6D3A] hover:underline">
+            Sign in
+          </Link>
+        </p>
       </form>
     </main>
   );

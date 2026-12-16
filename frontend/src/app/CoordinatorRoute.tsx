@@ -6,7 +6,7 @@ export function CoordinatorRoute() {
   const { token, user, status } = useSelector(selectAuth);
   const location = useLocation();
 
-  if (token && status === 'hydrating') {
+  if (status === 'hydrating') {
     return (
       <section className="mx-auto max-w-6xl px-6 py-16">
         <p className="text-sm text-slate-500" role="status" aria-live="polite">
@@ -20,7 +20,9 @@ export function CoordinatorRoute() {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (user.role !== 'COORDINATOR') {
+  const role = user.role?.trim().toUpperCase();
+
+  if (role !== 'COORDINATOR') {
     return <Navigate to="/events" replace />;
   }
 

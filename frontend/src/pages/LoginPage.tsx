@@ -25,8 +25,16 @@ function getErrorMessage(error: unknown): string {
 }
 
 function getPostLoginPath(role: string, fromPath: string | null): string {
-  if (fromPath) return fromPath;
-  return role === 'COORDINATOR' ? '/coordinator/events' : '/events';
+  const normalizedRole = role.trim().toUpperCase();
+
+  const isCoordinatorPath = fromPath?.startsWith('/coordinator/');
+  const isCoordinator = normalizedRole === 'COORDINATOR';
+
+  if (fromPath && isCoordinatorPath === isCoordinator) {
+    return fromPath;
+  }
+
+  return isCoordinator ? '/coordinator/events' : '/volunteer';
 }
 
 export function LoginPage() {
@@ -183,7 +191,10 @@ export function LoginPage() {
                 Remember me
               </label>
 
-              <Link to="/forgot-password" className="font-semibold text-blue-600 hover:underline">
+              <Link
+                to="/forgot-password"
+                className="font-semibold text-[#3D552C] hover:text-[#2F4224] hover:underline"
+              >
                 Forgot Password?
               </Link>
             </div>
@@ -191,7 +202,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="h-14 w-full rounded-xl bg-blue-600 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className="h-14 w-full rounded-xl bg-[#3D552C] font-semibold text-white transition hover:bg-[#2F4224] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? 'Logging in...' : 'Log In'}
             </button>
@@ -199,7 +210,10 @@ export function LoginPage() {
 
           <p className="mt-6 text-center text-sm text-slate-600">
             Don&apos;t have an account?{' '}
-            <Link to="/register" className="font-semibold text-blue-600 hover:underline">
+            <Link
+              to="/register"
+              className="font-semibold text-[#3D552C] hover:text-[#2F4224] hover:underline"
+            >
               Sign Up
             </Link>
           </p>

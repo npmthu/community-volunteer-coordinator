@@ -14,6 +14,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
+// import { VolunteerLandingPage } from '../pages/VolunteerLandingPage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
@@ -31,10 +32,16 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
+
+      // Trang đầu tiên sau khi Volunteer đăng nhập
+      // { path: '/volunteer', element: <VolunteerLandingPage /> },
+
+      // Trang Volunteer xem danh sách sự kiện
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
 
+      // Chỉ các trang Coordinator mới nằm trong CoordinatorRoute
       {
         element: <CoordinatorRoute />,
         children: [
