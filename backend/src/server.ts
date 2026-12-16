@@ -41,7 +41,26 @@ const app = express();
 
 await apollo.start();
 
-app.use(cors({ origin: env.FRONTEND_ORIGIN }));
+const allowedOrigins = new Set([
+  env.FRONTEND_ORIGIN,
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow non-browser clients (no Origin header) and configured local dev origins.
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin not allowed by CORS: ${origin}`));
+    },
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
+);
 app.use(express.json());
 
 app.get('/health', (_request, response) => response.json({ status: 'ok' }));
