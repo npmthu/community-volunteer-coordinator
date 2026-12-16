@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useDeleteScheduleMutation, useGetSchedulesQuery } from '@/generated/graphql';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import {
+  useDeleteScheduleMutation,
+  useGetScheduleFormOptionsQuery,
+  useGetSchedulesQuery,
+} from '@/generated/graphql';
 import { Button } from '@/shared/components/Button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
@@ -20,22 +24,13 @@ import {
 } from '../features/schedules/components/ScheduleFormDialog';
 import {
   ScheduleTable,
-  type VolunteerScheduleRow,
+  type ScheduleListItem,
 } from '../features/schedules/components/ScheduleTable';
 import { getScheduleErrorMessage } from '../features/schedules/utils/scheduleErrors';
 
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
+type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
 
-function toIsoDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+const PAGE_SIZE = 10;
 
 function normalizeDateKey(raw?: string | null): string {
   if (!raw) return '';
@@ -43,7 +38,23 @@ function normalizeDateKey(raw?: string | null): string {
     return raw.slice(0, 10);
   }
   const parsed = new Date(raw);
-  return Number.isNaN(parsed.getTime()) ? '' : toIsoDateKey(parsed);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatDisplayDate(raw?: string | null): string {
+  const key = normalizeDateKey(raw);
+  if (!key) return '';
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 function parseMinutes(raw?: string | null): number | null {
@@ -57,13 +68,6 @@ function parseMinutes(raw?: string | null): number | null {
   return parsed.getHours() * 60 + parsed.getMinutes() + parsed.getSeconds() / 60;
 }
 
-function calcShiftHours(startTime?: string | null, endTime?: string | null): number {
-  const startMin = parseMinutes(startTime);
-  const endMin = parseMinutes(endTime);
-  if (startMin === null || endMin === null || endMin <= startMin) return 0;
-  return Number(((endMin - startMin) / 60).toFixed(1));
-}
-
 function formatTimeRange(startTime?: string | null, endTime?: string | null): string {
   if (!startTime || !endTime) return '';
   const startLabel = /^\d{1,2}:\d{2}/.test(startTime)
@@ -72,15 +76,7 @@ function formatTimeRange(startTime?: string | null, endTime?: string | null): st
   const endLabel = /^\d{1,2}:\d{2}/.test(endTime)
     ? endTime.slice(0, 5)
     : new Date(endTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return `${startLabel}–${endLabel}`;
-}
-
-function formatShortDate(date: Date): string {
-  return date.toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-  });
+  return `${startLabel} – ${endLabel}`;
 }
 
 interface DeleteScheduleTarget {
@@ -91,25 +87,26 @@ interface DeleteScheduleTarget {
 }
 
 export function SchedulesPage() {
-  const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
-  const [searchVolunteer, setSearchVolunteer] = useState('');
+  const [activeTab, setActiveTab] = useState<ScheduleTab>('ALL');
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedEventId, setSelectedEventId] = useState<string>('ALL');
-  const [onlyAssigned, setOnlyAssigned] = useState(false);
-  const [onlyConflicts, setOnlyConflicts] = useState(false);
+  const [filterDate, setFilterDate] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [formDialog, setFormDialog] = useState<ScheduleDialogState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteScheduleTarget | null>(null);
   const [pageError, setPageError] = useState('');
   const [toastMessage, setToastMessage] = useState('');
 
-  // Query toàn bộ schedules một lần; filter on/off ở client để không làm lệch tỷ lệ assigned/total và không làm mất dấu conflict
   const { data, loading, error, refetch } = useGetSchedulesQuery({
     fetchPolicy: 'cache-and-network',
   });
 
-  const [deleteSchedule, { loading: deleting }] = useDeleteScheduleMutation();
+  const { data: optionsData } = useGetScheduleFormOptionsQuery({
+    fetchPolicy: 'cache-and-network',
+  });
 
-  const todayKey = useMemo(() => toIsoDateKey(new Date()), []);
+  const [deleteSchedule, { loading: deleting }] = useDeleteScheduleMutation();
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -117,19 +114,22 @@ export function SchedulesPage() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const weekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, idx) => addDays(anchorDate, idx)),
-    [anchorDate],
-  );
-
-  const weekDayKeySet = useMemo(
-    () => new Set(weekDays.map((day) => toIsoDateKey(day))),
-    [weekDays],
-  );
-
   const schedules = useMemo(() => data?.schedules ?? [], [data]);
 
-  const eventOptions = useMemo(() => {
+  const eventTitleMap = useMemo(() => {
+    const map = new Map<number, string>();
+    if (optionsData?.events) {
+      for (const ev of optionsData.events) {
+        map.set(ev.id, ev.title);
+      }
+    }
+    return map;
+  }, [optionsData]);
+
+  const eventOptions = useMemo<Array<[number, string]>>(() => {
+    if (optionsData?.events) {
+      return optionsData.events.map((ev) => [ev.id, ev.title]);
+    }
     const map = new Map<number, string>();
     for (const item of schedules) {
       const eventId = item.shift?.eventId;
@@ -138,9 +138,16 @@ export function SchedulesPage() {
       }
     }
     return Array.from(map.entries());
-  }, [schedules]);
+  }, [optionsData, schedules]);
 
   const volunteerOptions = useMemo<VolunteerOption[]>(() => {
+    if (optionsData?.volunteers?.items) {
+      return optionsData.volunteers.items.map((v) => ({
+        id: v.id,
+        fullName: v.fullName,
+        email: v.email,
+      }));
+    }
     const map = new Map<number, VolunteerOption>();
     for (const s of schedules) {
       if (!map.has(s.volunteerId)) {
@@ -152,7 +159,7 @@ export function SchedulesPage() {
       }
     }
     return Array.from(map.values());
-  }, [schedules]);
+  }, [optionsData, schedules]);
 
   const existingScheduleSlots = useMemo<ExistingScheduleSlot[]>(
     () =>
@@ -167,7 +174,7 @@ export function SchedulesPage() {
     [schedules],
   );
 
-  // Phát hiện trùng giờ thực tế (startA < endB && startB < endA) trên toàn bộ schedules của từng volunteer
+  // Phát hiện trùng giờ (startA < endB && startB < endA)
   const conflictMap = useMemo(() => {
     const result = new Map<string, string[]>();
 
@@ -189,94 +196,106 @@ export function SchedulesPage() {
         const endB = parseMinutes(b.shift?.endTime);
         if (startB === null || endB === null) continue;
 
-        const isOverlapping = startA < endB && startB < endA;
-        if (!isOverlapping) continue;
+        if (startA < endB && startB < endA) {
+          const keyA = `${a.volunteerId}__${a.shiftId}`;
+          const keyB = `${b.volunteerId}__${b.shiftId}`;
+          const nameA = a.shift?.shiftName ?? `Shift #${a.shiftId}`;
+          const nameB = b.shift?.shiftName ?? `Shift #${b.shiftId}`;
 
-        const keyA = `${a.volunteerId}__${a.shiftId}`;
-        const keyB = `${b.volunteerId}__${b.shiftId}`;
-        const nameA = a.shift?.shiftName ?? `Shift #${a.shiftId}`;
-        const nameB = b.shift?.shiftName ?? `Shift #${b.shiftId}`;
-
-        result.set(keyA, [...(result.get(keyA) ?? []), nameB]);
-        result.set(keyB, [...(result.get(keyB) ?? []), nameA]);
+          result.set(keyA, [...(result.get(keyA) ?? []), nameB]);
+          result.set(keyB, [...(result.get(keyB) ?? []), nameA]);
+        }
       }
     }
 
     return result;
   }, [schedules]);
 
-  const rows = useMemo<VolunteerScheduleRow[]>(() => {
-    const byVolunteer = new Map<number, VolunteerScheduleRow>();
-    const keyword = searchVolunteer.trim().toLowerCase();
+  // Danh sách đã lọc theo search, event, date (trước khi chia tab để đếm chuẩn từng tab)
+  const baseFilteredItems = useMemo<ScheduleListItem[]>(() => {
+    const keyword = searchKeyword.trim().toLowerCase();
 
-    for (const s of schedules) {
-      const vName = s.volunteer?.fullName ?? `Volunteer #${s.volunteerId}`;
-      const vEmail = s.volunteer?.email ?? '';
-      const matchesSearch =
-        !keyword || vName.toLowerCase().includes(keyword) || vEmail.toLowerCase().includes(keyword);
+    return schedules
+      .filter((s) => {
+        const vName = (s.volunteer?.fullName ?? '').toLowerCase();
+        const vEmail = (s.volunteer?.email ?? '').toLowerCase();
+        const shiftName = (s.shift?.shiftName ?? '').toLowerCase();
+        const eventId = s.shift?.eventId ?? 0;
+        const eventTitle = (eventTitleMap.get(eventId) ?? '').toLowerCase();
 
-      if (!matchesSearch) continue;
+        const matchesKeyword =
+          !keyword ||
+          vName.includes(keyword) ||
+          vEmail.includes(keyword) ||
+          shiftName.includes(keyword) ||
+          eventTitle.includes(keyword);
+        if (!matchesKeyword) return false;
 
-      const eventId = s.shift?.eventId ?? 0;
-      const matchesEvent = selectedEventId === 'ALL' || String(eventId) === selectedEventId;
-      if (!matchesEvent) continue;
+        if (selectedEventId !== 'ALL' && String(eventId) !== selectedEventId) {
+          return false;
+        }
 
-      if (onlyAssigned && !s.isAssigned) continue;
+        if (filterDate) {
+          const dateKey = normalizeDateKey(s.shift?.shiftDate);
+          if (dateKey !== filterDate) return false;
+        }
 
-      const conflictWith = conflictMap.get(`${s.volunteerId}__${s.shiftId}`);
-      const isConflict = Boolean(conflictWith && conflictWith.length > 0);
-      if (onlyConflicts && !isConflict) continue;
+        return true;
+      })
+      .map((s) => {
+        const eventId = s.shift?.eventId ?? 0;
+        const conflictWith = conflictMap.get(`${s.volunteerId}__${s.shiftId}`);
 
-      if (!byVolunteer.has(s.volunteerId)) {
-        byVolunteer.set(s.volunteerId, {
+        return {
           volunteerId: s.volunteerId,
-          fullName: vName,
-          email: vEmail,
-          totalHours: 0,
-          byDay: new Map(),
-        });
-      }
-
-      const row = byVolunteer.get(s.volunteerId)!;
-      const dateKey = normalizeDateKey(s.shift?.shiftDate);
-
-      if (dateKey && weekDayKeySet.has(dateKey)) {
-        const shiftHours = calcShiftHours(s.shift?.startTime, s.shift?.endTime);
-        row.totalHours = Number((row.totalHours + shiftHours).toFixed(1));
-      }
-
-      if (dateKey) {
-        const listForDay = row.byDay.get(dateKey) ?? [];
-        listForDay.push({
+          volunteerName: s.volunteer?.fullName ?? `Volunteer #${s.volunteerId}`,
+          volunteerEmail: s.volunteer?.email ?? '',
           shiftId: s.shiftId,
           eventId,
+          eventTitle: eventTitleMap.get(eventId) ?? `Event #${eventId}`,
           shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
+          shiftDateLabel: formatDisplayDate(s.shift?.shiftDate),
           timeRange: formatTimeRange(s.shift?.startTime, s.shift?.endTime),
           isAssigned: s.isAssigned,
           notes: s.notes,
-          isConflict,
+          isConflict: Boolean(conflictWith && conflictWith.length > 0),
           conflictWith,
-        });
-        row.byDay.set(dateKey, listForDay);
-      }
+        };
+      });
+  }, [schedules, searchKeyword, selectedEventId, filterDate, eventTitleMap, conflictMap]);
+
+  const tabCounts = useMemo(
+    () => ({
+      ALL: baseFilteredItems.length,
+      ASSIGNED: baseFilteredItems.filter((i) => i.isAssigned).length,
+      PENDING: baseFilteredItems.filter((i) => !i.isAssigned).length,
+      CONFLICTS: baseFilteredItems.filter((i) => i.isConflict).length,
+    }),
+    [baseFilteredItems],
+  );
+
+  const visibleItems = useMemo(() => {
+    switch (activeTab) {
+      case 'ASSIGNED':
+        return baseFilteredItems.filter((i) => i.isAssigned);
+      case 'PENDING':
+        return baseFilteredItems.filter((i) => !i.isAssigned);
+      case 'CONFLICTS':
+        return baseFilteredItems.filter((i) => i.isConflict);
+      default:
+        return baseFilteredItems;
     }
+  }, [baseFilteredItems, activeTab]);
 
-    return Array.from(byVolunteer.values());
-  }, [
-    schedules,
-    searchVolunteer,
-    selectedEventId,
-    onlyAssigned,
-    onlyConflicts,
-    conflictMap,
-    weekDayKeySet,
-  ]);
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
 
-  const totalAssignments = schedules.length;
-  const assignedCount = schedules.filter((s) => s.isAssigned).length;
-  const conflictCount = conflictMap.size;
-  const hasActiveFilters =
-    selectedEventId !== 'ALL' || searchVolunteer.trim().length > 0 || onlyAssigned || onlyConflicts;
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return visibleItems.slice(start, start + PAGE_SIZE);
+  }, [visibleItems, safePage]);
+
+  const hasActiveFilters = selectedEventId !== 'ALL' || filterDate.length > 0;
 
   async function reload() {
     try {
@@ -295,7 +314,6 @@ export function SchedulesPage() {
 
   async function handleDelete() {
     if (!deleteTarget) return;
-
     setPageError('');
 
     try {
@@ -319,73 +337,84 @@ export function SchedulesPage() {
 
   function clearFilters() {
     setSelectedEventId('ALL');
-    setSearchVolunteer('');
-    setOnlyAssigned(false);
-    setOnlyConflicts(false);
+    setFilterDate('');
+    setCurrentPage(1);
   }
+
+  const tabs: Array<{ key: ScheduleTab; label: string; count: number }> = [
+    { key: 'ALL', label: 'ALL', count: tabCounts.ALL },
+    { key: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
+    { key: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
+    { key: 'CONFLICTS', label: 'CONFLICTS', count: tabCounts.CONFLICTS },
+  ];
+
+  const startIndex = visibleItems.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endIndex = Math.min(safePage * PAGE_SIZE, visibleItems.length);
 
   return (
     <>
       <section className="min-h-screen bg-[#e5eae6] pb-12">
         {/* Page banner */}
-        <div className="relative flex min-h-52 items-center justify-center overflow-hidden bg-[#263d30] px-6 text-center">
-          <div className="absolute inset-0 bg-gradient-to-r from-black/65 to-black/35" />
-
+        <div className="relative flex min-h-52 items-center justify-center overflow-hidden bg-gradient-to-r from-[#17231b] via-[#314437] to-[#1c2920] px-6 text-center">
           <div className="relative z-10 text-white">
-            <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-100">
-              Coordinator workspace
-            </p>
-
-            <h1 className="mt-3 text-4xl font-bold tracking-wide">SCHEDULES</h1>
-
-            <p className="mt-3 text-base text-white/85">
-              Organize event shifts, assign volunteers, and monitor time slots
+            <h1 className="text-4xl font-bold tracking-wide">SCHEDULES</h1>
+            <p className="mt-2 text-sm text-white/85">
+              Assign volunteers and manage event shift schedules
             </p>
           </div>
         </div>
 
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          {/* Back button, week range navigator and Assign CTA */}
-          <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          {/* Top navigation */}
+          <div className="pt-6 pb-2">
             <Link
               to="/coordinator/events"
-              className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
+              className="inline-flex items-center text-sm font-semibold text-slate-800 hover:text-emerald-800"
             >
               ← Back to Events
             </Link>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => setAnchorDate((d) => addDays(d, -7))}
-                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-slate-100"
-                  aria-label="Previous week"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="font-medium text-slate-800">
-                  From {formatShortDate(weekDays[0])} to {formatShortDate(weekDays[6])}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAnchorDate((d) => addDays(d, 7))}
-                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-slate-100"
-                  aria-label="Next week"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+          {/* Status Tabs + Primary CTA (+ Assign) cùng một hàng ngang */}
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-slate-300/80">
+            <div className="flex flex-wrap items-center gap-7">
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.key);
+                      setCurrentPage(1);
+                    }}
+                    className={`relative cursor-pointer pb-3 text-xs font-bold tracking-wider transition ${
+                      isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      {tab.label}
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] ${
+                          tab.key === 'CONFLICTS' && tab.count > 0
+                            ? 'bg-orange-100 text-orange-800'
+                            : isActive
+                              ? 'bg-[#3d523e] text-white'
+                              : 'bg-white/80 text-slate-600'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </span>
+                    {isActive && (
+                      <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-slate-900" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAnchorDate(new Date())}
-                className="rounded-full border-0 bg-white px-5 text-slate-800 hover:bg-slate-50"
-              >
-                Today
-              </Button>
-
+            <div className="pb-2">
               <Button
                 type="button"
                 onClick={() =>
@@ -394,25 +423,37 @@ export function SchedulesPage() {
                     defaultEventId: selectedEventId,
                   })
                 }
-                className="rounded-full bg-[#365b35] px-6 text-white hover:bg-[#29472a]"
+                className="rounded-full bg-[#3d523e] px-6 text-white hover:bg-[#2f4030]"
               >
                 + Assign
               </Button>
             </div>
           </div>
 
-          {/* Search and event filter */}
-          <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_240px]">
-            <Input
-              type="search"
-              aria-label="Search volunteers"
-              placeholder="Search a volunteer..."
-              value={searchVolunteer}
-              onChange={(e) => setSearchVolunteer(e.target.value)}
-              className="h-11 rounded-full border-0 bg-white px-5"
-            />
+          {/* Filter bar — Search + Event + Date */}
+          <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_240px_190px]">
+            <div className="relative">
+              <Input
+                type="search"
+                aria-label="Search schedules"
+                placeholder="Search volunteer, shift, or event..."
+                value={searchKeyword}
+                onChange={(e) => {
+                  setSearchKeyword(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-11 rounded-full border-0 bg-white pr-10 pl-5"
+              />
+              <Search className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            </div>
 
-            <Select value={selectedEventId} onValueChange={setSelectedEventId}>
+            <Select
+              value={selectedEventId}
+              onValueChange={(val) => {
+                setSelectedEventId(val);
+                setCurrentPage(1);
+              }}
+            >
               <SelectTrigger
                 aria-label="Filter by event"
                 className="h-11 rounded-full border-0 bg-white px-4"
@@ -421,64 +462,41 @@ export function SchedulesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All events</SelectItem>
-                {eventOptions.map(([id, label]) => (
+                {eventOptions.map(([id, title]) => (
                   <SelectItem key={id} value={String(id)}>
-                    {label}
+                    {title}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+
+            <Input
+              type="date"
+              aria-label="Filter by date"
+              value={filterDate}
+              onChange={(e) => {
+                setFilterDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-11 rounded-full border-0 bg-white px-4 text-slate-700"
+            />
           </div>
 
-          {/* Quick filter bar */}
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex cursor-pointer select-none items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={onlyConflicts}
-                  onChange={(e) => setOnlyConflicts(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <span className="relative h-6 w-11 rounded-full bg-slate-300 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#e86a24] peer-checked:after:translate-x-5" />
-                <span className="text-sm font-medium text-slate-800">
-                  Conflicts{conflictCount > 0 ? ` (${conflictCount})` : ''}
-                </span>
-              </label>
-
-              <label className="inline-flex cursor-pointer select-none items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={onlyAssigned}
-                  onChange={(e) => setOnlyAssigned(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <span className="relative h-6 w-11 rounded-full bg-slate-300 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#365b35] peer-checked:after:translate-x-5" />
-                <span className="text-sm font-medium text-slate-800">Assigned only</span>
-              </label>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="cursor-pointer text-sm font-medium text-slate-700 underline underline-offset-4 hover:text-emerald-800"
-                >
-                  Clear filters
-                </button>
-              )}
+          {hasActiveFilters && (
+            <div className="mb-4 flex justify-end">
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="cursor-pointer text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-emerald-800"
+              >
+                Clear filters
+              </button>
             </div>
-
-            <span
-              title="Assigned schedules / Total schedules"
-              className="rounded-full bg-white px-3.5 py-1 text-xs font-medium text-slate-700 shadow-2xs"
-            >
-              Assigned: {assignedCount}/{totalAssignments}
-            </span>
-          </div>
+          )}
 
           {/* Toast feedback */}
           {toastMessage && (
-            <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
               {toastMessage}
             </div>
           )}
@@ -487,10 +505,16 @@ export function SchedulesPage() {
           {error && (
             <div
               role="alert"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
             >
               Failed to load schedules: {getScheduleErrorMessage(error)}
-              <Button variant="outline" size="sm" className="ml-3" onClick={() => void reload()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ml-3 rounded-full border-red-300 bg-white text-red-700 hover:bg-red-50"
+                onClick={() => void reload()}
+              >
                 Retry
               </Button>
             </div>
@@ -500,59 +524,58 @@ export function SchedulesPage() {
           {pageError && (
             <div
               role="alert"
-              className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
             >
               <span>{pageError}</span>
-
               <button type="button" onClick={() => setPageError('')} className="font-semibold">
                 Dismiss
               </button>
             </div>
           )}
 
-          {/* Schedules matrix table */}
+          {/* Horizontal row list */}
           <ScheduleTable
-            rows={rows}
-            weekDays={weekDays}
-            todayKey={todayKey}
-            selectedEventId={selectedEventId}
+            items={paginatedItems}
             loading={loading}
             hasError={Boolean(error)}
             deleting={deleting}
-            toDateKey={toIsoDateKey}
-            formatDayLabel={formatShortDate}
-            onQuickAssign={(volunteerId, dateKey) =>
-              setFormDialog({
-                mode: 'create',
-                prefillVolunteerId: volunteerId,
-                prefillDateKey: dateKey,
-                defaultEventId: selectedEventId,
-              })
-            }
             onEdit={(schedule) => setFormDialog({ mode: 'edit', schedule })}
             onDelete={(target) => setDeleteTarget(target)}
           />
 
-          {/* Legend & footer summary */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
-            <div className="flex flex-wrap items-center gap-5 text-xs">
-              <span className="inline-flex items-center gap-2">
-                <span className="inline-block h-3 w-3 rounded-xs bg-[#365b35]" />
-                Selected event
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="inline-block h-3 w-3 rounded-xs bg-[#d6dcd7]" />
-                Other / All events
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="inline-block h-3 w-3 rounded-xs bg-[#e86a24]" />
-                Time conflict
-              </span>
-            </div>
-
+          {/* Footer pagination — đồng bộ với trang Events */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
             <p>
-              Showing {rows.length} volunteers ({totalAssignments} assignments)
+              Showing <span className="font-semibold text-slate-800">{startIndex}</span> to{' '}
+              <span className="font-semibold text-slate-800">{endIndex}</span> of{' '}
+              <span className="font-semibold text-slate-800">{visibleItems.length}</span> schedules
             </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                aria-label="Previous page"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#3d523e] text-xs font-semibold text-white">
+                {safePage}
+              </span>
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                aria-label="Next page"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </section>

@@ -52,6 +52,20 @@ query GetMySchedules {
   }
 }
 
+query GetScheduleFormOptions {
+  events {
+    id
+    title
+  }
+  volunteers(page: { page: 1, limit: 100 }) {
+    items {
+      id
+      fullName
+      email
+    }
+  }
+}
+
 mutation CreateSchedule($input: CreateScheduleInput!) {
   createSchedule(input: $input) {
     volunteerId

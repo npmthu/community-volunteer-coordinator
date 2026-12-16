@@ -43,8 +43,6 @@ export interface ExistingScheduleSlot {
 export type ScheduleDialogState =
   | {
       mode: 'create';
-      prefillVolunteerId?: number;
-      prefillDateKey?: string;
       defaultEventId?: string;
     }
   | {
@@ -94,21 +92,14 @@ export function ScheduleFormDialog({
     }
     return eventOptions.length > 0 ? String(eventOptions[0][0]) : '';
   });
-  const [volunteerIdInput, setVolunteerIdInput] = useState(() =>
-    dialogState.mode === 'create' && dialogState.prefillVolunteerId
-      ? String(dialogState.prefillVolunteerId)
-      : '',
-  );
+  const [volunteerIdInput, setVolunteerIdInput] = useState('');
   const [shiftIdInput, setShiftIdInput] = useState('');
   const [isAssigned, setIsAssigned] = useState(() =>
     dialogState.mode === 'edit' ? dialogState.schedule.isAssigned : true,
   );
-  const [notes, setNotes] = useState(() => {
-    if (dialogState.mode === 'edit') {
-      return dialogState.schedule.notes ?? '';
-    }
-    return '';
-  });
+  const [notes, setNotes] = useState(() =>
+    dialogState.mode === 'edit' ? (dialogState.schedule.notes ?? '') : '',
+  );
   const [formError, setFormError] = useState<string | null>(null);
 
   const parsedEventId = Number(eventIdInput);
@@ -125,21 +116,13 @@ export function ScheduleFormDialog({
 
   const isSubmitting = creating || updating;
 
-  const availableShifts = useMemo(() => {
-    const all = shiftsData?.shifts ?? [];
-    if (dialogState.mode === 'create' && dialogState.prefillDateKey) {
-      const sameDay = all.filter((s) => s.shiftDate.slice(0, 10) === dialogState.prefillDateKey);
-      return sameDay.length > 0 ? sameDay : all;
-    }
-    return all;
-  }, [shiftsData, dialogState]);
+  const availableShifts = useMemo(() => shiftsData?.shifts ?? [], [shiftsData]);
 
   const selectedShift = useMemo(
     () => availableShifts.find((s) => String(s.id) === shiftIdInput),
     [availableShifts, shiftIdInput],
   );
 
-  // Cảnh báo nghiệp vụ trước khi submit: trùng ca, trùng giờ, hoặc đầy quota
   const scheduleWarning = useMemo(() => {
     if (isEdit || !selectedShift) return null;
     const vId = Number(volunteerIdInput);
@@ -149,7 +132,7 @@ export function ScheduleFormDialog({
       (item) => item.volunteerId === vId && item.shiftId === selectedShift.id,
     );
     if (alreadyInShift) {
-      return 'This volunteer is already assigned to this exact shift.';
+      return 'This volunteer is already assigned to this shift.';
     }
 
     if (selectedShift.slotsLeft <= 0) {
@@ -215,11 +198,15 @@ export function ScheduleFormDialog({
     const parsedShiftId = Number(shiftIdInput);
 
     if (!Number.isInteger(parsedVolunteerId) || parsedVolunteerId <= 0) {
-      setFormError('Please select or enter a valid Volunteer ID.');
+      setFormError('Please select a volunteer.');
+      return;
+    }
+    if (!hasValidEvent) {
+      setFormError('Please select an event.');
       return;
     }
     if (!Number.isInteger(parsedShiftId) || parsedShiftId <= 0) {
-      setFormError('Please select or enter a valid Shift ID.');
+      setFormError('Please select a shift.');
       return;
     }
 
@@ -229,7 +216,7 @@ export function ScheduleFormDialog({
           input: {
             volunteerId: parsedVolunteerId,
             shiftId: parsedShiftId,
-            isAssigned,
+            isAssigned: true,
             notes: notes.trim() ? notes.trim() : null,
           },
         },
@@ -260,11 +247,11 @@ export function ScheduleFormDialog({
             <p className="mt-0.5 text-xs text-slate-500">
               {dialogState.schedule.volunteerName} — {dialogState.schedule.shiftName}
             </p>
-          ) : dialogState.prefillDateKey ? (
-            <p className="mt-0.5 text-xs text-emerald-700">
-              Target date: {dialogState.prefillDateKey}
+          ) : (
+            <p className="mt-0.5 text-xs text-slate-500">
+              Choose a volunteer, event, and available shift
             </p>
-          ) : null}
+          )}
         </div>
 
         {formError && (
@@ -285,84 +272,47 @@ export function ScheduleFormDialog({
         {!isEdit && (
           <>
             <div className="space-y-1.5">
-              <Label htmlFor="volunteer-id">Volunteer</Label>
-              {volunteerOptions.length > 0 && (
-                <Select
-                  value={
-                    volunteerOptions.some((v) => String(v.id) === volunteerIdInput)
-                      ? volunteerIdInput
-                      : ''
-                  }
-                  onValueChange={(val) => setVolunteerIdInput(val)}
-                >
-                  <SelectTrigger className="h-11 rounded-xl">
-                    <SelectValue placeholder="Quick pick from scheduled volunteers..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {volunteerOptions.map((v) => (
-                      <SelectItem key={v.id} value={String(v.id)}>
-                        {v.fullName} (#{v.id})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <Input
-                id="volunteer-id"
-                type="number"
-                min={1}
-                required
-                value={volunteerIdInput}
-                onChange={(e) => setVolunteerIdInput(e.target.value)}
-                placeholder="Or enter Volunteer ID (e.g. 2)"
-                className="h-11 rounded-xl"
-              />
+              <Label>Volunteer</Label>
+              <Select value={volunteerIdInput} onValueChange={setVolunteerIdInput}>
+                <SelectTrigger className="h-11 rounded-xl">
+                  <SelectValue placeholder="Select a volunteer..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {volunteerOptions.map((v) => (
+                    <SelectItem key={v.id} value={String(v.id)}>
+                      {v.fullName} {v.email ? `(${v.email})` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="event-id">Event ID (to load shifts)</Label>
-              {eventOptions.length > 0 && (
-                <Select
-                  value={
-                    eventOptions.some(([id]) => String(id) === eventIdInput) ? eventIdInput : ''
-                  }
-                  onValueChange={(val) => {
-                    setEventIdInput(val);
-                    setShiftIdInput('');
-                  }}
-                >
-                  <SelectTrigger className="h-11 rounded-xl">
-                    <SelectValue placeholder="Quick pick from active events..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {eventOptions.map(([id, label]) => (
-                      <SelectItem key={id} value={String(id)}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <Input
-                id="event-id"
-                type="number"
-                min={1}
+              <Label>Event</Label>
+              <Select
                 value={eventIdInput}
-                onChange={(e) => {
-                  setEventIdInput(e.target.value);
+                onValueChange={(val) => {
+                  setEventIdInput(val);
                   setShiftIdInput('');
                 }}
-                placeholder="Enter Event ID (e.g. 1)"
-                className="h-11 rounded-xl"
-              />
+              >
+                <SelectTrigger className="h-11 rounded-xl">
+                  <SelectValue placeholder="Select an event..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {eventOptions.map(([id, title]) => (
+                    <SelectItem key={id} value={String(id)}>
+                      {title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="shift-id">Shift</Label>
+              <Label>Shift</Label>
               <Select
-                value={
-                  availableShifts.some((s) => String(s.id) === shiftIdInput) ? shiftIdInput : ''
-                }
+                value={shiftIdInput}
                 onValueChange={setShiftIdInput}
                 disabled={!hasValidEvent || shiftsLoading || availableShifts.length === 0}
               >
@@ -370,39 +320,28 @@ export function ScheduleFormDialog({
                   <SelectValue
                     placeholder={
                       !hasValidEvent
-                        ? 'Enter Event ID first'
+                        ? 'Select an event first'
                         : shiftsLoading
                           ? 'Loading shifts...'
                           : availableShifts.length === 0
-                            ? 'No shifts found for this event'
-                            : 'Select a shift'
+                            ? 'No shifts available for this event'
+                            : 'Select a shift...'
                     }
                   />
                 </SelectTrigger>
                 <SelectContent>
                   {availableShifts.map((shift) => {
                     const isFull = shift.slotsLeft <= 0;
-
                     return (
                       <SelectItem key={shift.id} value={String(shift.id)} disabled={isFull}>
-                        {shift.shiftName} ({shift.shiftDate.slice(0, 10)} ·{' '}
-                        {formatTimeRange(shift.startTime, shift.endTime)}) [{shift.signedUpCount}/
-                        {shift.quota}]
+                        {shift.shiftName} · {shift.shiftDate.slice(0, 10)} (
+                        {formatTimeRange(shift.startTime, shift.endTime)}) · {shift.slotsLeft}/
+                        {shift.quota} left
                       </SelectItem>
                     );
                   })}
                 </SelectContent>
               </Select>
-              <Input
-                id="shift-id"
-                type="number"
-                min={1}
-                required
-                value={shiftIdInput}
-                onChange={(e) => setShiftIdInput(e.target.value)}
-                placeholder="Or enter Shift ID directly (e.g. 1)"
-                className="h-11 rounded-xl"
-              />
             </div>
           </>
         )}
@@ -418,14 +357,16 @@ export function ScheduleFormDialog({
           />
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-800">
-          <input
-            type="checkbox"
-            checked={isAssigned}
-            onChange={(e) => setIsAssigned(e.target.checked)}
-          />
-          {isEdit ? 'Assigned' : 'Mark as Assigned immediately'}
-        </label>
+        {isEdit && (
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-800">
+            <input
+              type="checkbox"
+              checked={isAssigned}
+              onChange={(e) => setIsAssigned(e.target.checked)}
+            />
+            Assigned
+          </label>
+        )}
 
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
           <Button

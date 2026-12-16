@@ -1,11 +1,15 @@
-import { CalendarDays } from 'lucide-react';
-import { cn } from '@/shared/utils/cn';
+import { AlertTriangle, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import type { EditableSchedule } from './ScheduleFormDialog';
 
-export interface ScheduleSlotItem {
+export interface ScheduleListItem {
+  volunteerId: number;
+  volunteerName: string;
+  volunteerEmail: string;
   shiftId: number;
   eventId: number;
+  eventTitle: string;
   shiftName: string;
+  shiftDateLabel: string;
   timeRange: string;
   isAssigned: boolean;
   notes?: string | null;
@@ -13,25 +17,11 @@ export interface ScheduleSlotItem {
   conflictWith?: string[];
 }
 
-export interface VolunteerScheduleRow {
-  volunteerId: number;
-  fullName: string;
-  email: string;
-  totalHours: number;
-  byDay: Map<string, ScheduleSlotItem[]>;
-}
-
 interface ScheduleTableProps {
-  rows: VolunteerScheduleRow[];
-  weekDays: Date[];
-  todayKey: string;
-  selectedEventId: string;
+  items: ScheduleListItem[];
   loading: boolean;
   hasError: boolean;
   deleting: boolean;
-  toDateKey: (date: Date) => string;
-  formatDayLabel: (date: Date) => string;
-  onQuickAssign: (volunteerId: number, dateKey: string) => void;
   onEdit: (schedule: EditableSchedule) => void;
   onDelete: (target: {
     volunteerId: number;
@@ -42,178 +32,165 @@ interface ScheduleTableProps {
 }
 
 export function ScheduleTable({
-  rows,
-  weekDays,
-  todayKey,
-  selectedEventId,
+  items,
   loading,
   hasError,
   deleting,
-  toDateKey,
-  formatDayLabel,
-  onQuickAssign,
   onEdit,
   onDelete,
 }: ScheduleTableProps) {
-  if (loading && rows.length === 0) {
+  if (loading && items.length === 0) {
     return (
-      <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
-        <p className="text-sm text-slate-500">Loading schedules...</p>
+      <div className="space-y-3">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-20 animate-pulse rounded-3xl bg-white/80 px-6 py-4 shadow-2xs"
+          />
+        ))}
       </div>
     );
   }
 
-  if (!loading && rows.length === 0 && !hasError) {
+  if (!loading && !hasError && items.length === 0) {
     return (
       <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
-        <CalendarDays className="mx-auto h-9 w-9 text-slate-400" />
-        <h2 className="mt-3 font-semibold text-slate-900">No schedules found</h2>
+        <p className="text-base font-semibold text-slate-800">No schedules found</p>
         <p className="mt-1 text-sm text-slate-500">
-          No schedules match the current search or filter criteria.
+          Try adjusting your filters or click &ldquo;+ Assign&rdquo; to assign a volunteer to a
+          shift.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-3xl bg-white shadow-2xs">
-      <table className="w-full min-w-[920px] border-collapse text-left">
-        <thead>
-          <tr className="bg-[#d6dcd7] text-xs font-semibold text-slate-800">
-            <th className="px-5 py-3.5">Volunteer</th>
-            <th className="px-3 py-3.5 text-center">Week Hours</th>
-            {weekDays.map((day, idx) => {
-              const key = toDateKey(day);
-              const isToday = key === todayKey;
-              return (
-                <th
-                  key={key}
-                  className={cn(
-                    'px-3 py-3 text-center',
-                    isToday && 'bg-[#c5d1c7] text-emerald-950',
-                  )}
+    <div className="overflow-x-auto">
+      <div className="min-w-[860px]">
+        {/* Table column header pill — đồng bộ với trang Events */}
+        <div className="mb-3 grid grid-cols-[1.4fr_1.5fr_1.2fr_1fr_1.2fr_90px] items-center gap-4 rounded-full bg-[#d6dcd7] px-6 py-3 text-xs font-semibold tracking-wide text-slate-700">
+          <span>Volunteer</span>
+          <span>Event &amp; Shift</span>
+          <span>Date &amp; Time</span>
+          <span>Status</span>
+          <span>Notes</span>
+          <span className="text-right">Actions</span>
+        </div>
+
+        {/* Row cards */}
+        <div className="space-y-3">
+          {items.map((item) => (
+            <div
+              key={`${item.volunteerId}-${item.shiftId}`}
+              className="grid grid-cols-[1.4fr_1.5fr_1.2fr_1fr_1.2fr_90px] items-center gap-4 rounded-3xl bg-white px-6 py-4 shadow-2xs transition hover:shadow-sm"
+            >
+              {/* Volunteer */}
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-slate-900">{item.volunteerName}</p>
+                <p className="truncate text-xs text-slate-500">
+                  {item.volunteerEmail || `Volunteer #${item.volunteerId}`}
+                </p>
+              </div>
+
+              {/* Event & Shift */}
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-slate-900">{item.shiftName}</p>
+                <p className="truncate text-xs text-slate-500">{item.eventTitle}</p>
+              </div>
+
+              {/* Date & Time */}
+              <div className="space-y-0.5 text-xs text-slate-700">
+                <p className="flex items-center gap-1.5 font-medium text-slate-800">
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <span>{item.shiftDateLabel || '—'}</span>
+                </p>
+                <p className="flex items-center gap-1.5 text-slate-500">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <span>{item.timeRange || '—'}</span>
+                </p>
+              </div>
+
+              {/* Status badges */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {item.isAssigned ? (
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    ASSIGNED
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                    PENDING
+                  </span>
+                )}
+
+                {item.isConflict && (
+                  <span
+                    title={
+                      item.conflictWith?.length
+                        ? `Overlaps with: ${item.conflictWith.join(', ')}`
+                        : 'Time conflict detected'
+                    }
+                    className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-800"
+                  >
+                    <AlertTriangle className="h-3 w-3" />
+                    CONFLICT
+                  </span>
+                )}
+              </div>
+
+              {/* Notes */}
+              <div className="min-w-0">
+                {item.notes ? (
+                  <p className="truncate text-xs text-slate-600" title={item.notes}>
+                    {item.notes}
+                  </p>
+                ) : (
+                  <span className="text-xs text-slate-400">—</span>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onEdit({
+                      volunteerId: item.volunteerId,
+                      volunteerName: item.volunteerName,
+                      shiftId: item.shiftId,
+                      shiftName: item.shiftName,
+                      isAssigned: item.isAssigned,
+                      notes: item.notes,
+                    })
+                  }
+                  aria-label={`Edit ${item.shiftName} for ${item.volunteerName}`}
+                  title="Edit schedule"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
-                  <div>Day {idx + 1}</div>
-                  <div className="text-[11px] font-normal text-slate-600">
-                    {formatDayLabel(day)}
-                  </div>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100 text-sm">
-          {rows.map((row) => (
-            <tr key={row.volunteerId} className="transition-colors hover:bg-slate-50/80">
-              <td className="px-5 py-4">
-                <div className="font-medium text-slate-900">{row.fullName}</div>
-                {row.email && <div className="text-xs text-slate-500">{row.email}</div>}
-              </td>
-              <td className="px-3 py-4 text-center font-medium text-slate-700">
-                {row.totalHours}h
-              </td>
-              {weekDays.map((day) => {
-                const key = toDateKey(day);
-                const items = row.byDay.get(key) ?? [];
+                  <Pencil className="h-4 w-4" />
+                </button>
 
-                return (
-                  <td key={key} className="px-2 py-3 text-center align-middle">
-                    {items.length === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => onQuickAssign(row.volunteerId, key)}
-                        title={`Assign shift for ${row.fullName} on ${formatDayLabel(day)}`}
-                        className="w-full cursor-pointer rounded-xl py-2 text-slate-400 transition-colors hover:bg-[#e5eae6]/70 hover:text-emerald-900"
-                      >
-                        -
-                      </button>
-                    ) : (
-                      <div className="flex flex-col items-center gap-1.5">
-                        {items.map((slot) => {
-                          const isSelectedEvent =
-                            selectedEventId !== 'ALL' && String(slot.eventId) === selectedEventId;
-
-                          const tooltipParts = [
-                            `${slot.shiftName}${slot.timeRange ? ` (${slot.timeRange})` : ''}`,
-                            slot.isAssigned ? 'Assigned' : 'Draft',
-                            slot.isConflict && slot.conflictWith?.length
-                              ? `Overlaps with: ${slot.conflictWith.join(', ')}`
-                              : null,
-                            slot.notes ? `Note: ${slot.notes}` : null,
-                          ].filter(Boolean);
-
-                          return (
-                            <div
-                              key={`${row.volunteerId}-${slot.shiftId}`}
-                              className={cn(
-                                'inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-medium shadow-2xs',
-                                slot.isConflict
-                                  ? 'bg-[#e86a24] text-white'
-                                  : isSelectedEvent
-                                    ? 'bg-[#365b35] text-white'
-                                    : 'bg-[#d6dcd7] text-slate-800',
-                              )}
-                              title={tooltipParts.join(' • ')}
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onEdit({
-                                    volunteerId: row.volunteerId,
-                                    volunteerName: row.fullName,
-                                    shiftId: slot.shiftId,
-                                    shiftName: slot.shiftName,
-                                    isAssigned: slot.isAssigned,
-                                    notes: slot.notes,
-                                  })
-                                }
-                                className="cursor-pointer text-left hover:underline"
-                              >
-                                <div className="leading-tight">
-                                  {slot.shiftName}
-                                  {!slot.isAssigned ? ' · Draft' : ''}
-                                </div>
-                                {slot.timeRange && (
-                                  <div
-                                    className={cn(
-                                      'text-[10px] font-normal',
-                                      slot.isConflict || isSelectedEvent
-                                        ? 'text-white/85'
-                                        : 'text-slate-600',
-                                    )}
-                                  >
-                                    {slot.timeRange}
-                                  </div>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={deleting}
-                                onClick={() =>
-                                  onDelete({
-                                    volunteerId: row.volunteerId,
-                                    volunteerName: row.fullName,
-                                    shiftId: slot.shiftId,
-                                    shiftName: slot.shiftName,
-                                  })
-                                }
-                                aria-label={`Remove ${slot.shiftName}`}
-                                className="ml-0.5 cursor-pointer opacity-75 hover:opacity-100 disabled:opacity-40"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() =>
+                    onDelete({
+                      volunteerId: item.volunteerId,
+                      volunteerName: item.volunteerName,
+                      shiftId: item.shiftId,
+                      shiftName: item.shiftName,
+                    })
+                  }
+                  aria-label={`Remove ${item.shiftName} for ${item.volunteerName}`}
+                  title="Remove schedule"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-red-500 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           ))}
-        </tbody>
-      </table>
+        </div>
+      </div>
     </div>
   );
 }
