@@ -26,6 +26,7 @@ const typeDefs = [
 const apollo = new ApolloServer<GraphQLContext>({
   typeDefs,
   resolvers,
+  introspection: true,
   formatError(formattedError) {
     return {
       ...formattedError,
@@ -43,7 +44,9 @@ await apollo.start();
 
 const allowedOrigins = new Set([
   env.FRONTEND_ORIGIN,
+  'http://localhost:3000',
   'http://localhost:5173',
+  'http://127.0.0.1:3000',
   'http://127.0.0.1:5173',
 ]);
 
@@ -62,6 +65,10 @@ app.use(
   }),
 );
 app.use(express.json());
+
+app.get('/', (_request, response) => {
+  response.redirect('/graphql');
+});
 
 app.get('/health', (_request, response) => response.json({ status: 'ok' }));
 

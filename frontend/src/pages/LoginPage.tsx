@@ -19,15 +19,6 @@ import loginShape from '../assets/login-shape.svg';
 
 type LocationState = { from?: { pathname?: string; search?: string; hash?: string } };
 
-const labelClass =
-  'mb-2 block pl-3 text-base font-semibold text-[#4F6D3A] sm:text-lg lg:mb-[clamp(.375rem,1vh,.75rem)] lg:text-[clamp(1rem,2.3vh,1.25rem)]';
-const inputClass =
-  'h-16 w-full rounded-full border border-transparent bg-white px-6 text-base text-[#3D552C] outline-none focus:border-[#4F6D3A] focus:ring-2 focus:ring-[#4F6D3A]/20 disabled:opacity-70 sm:h-[72px] sm:px-7 sm:text-lg lg:h-[clamp(3.5rem,9vh,5.25rem)] lg:px-[clamp(1.5rem,2.2vw,2rem)]';
-const secondaryActionClass =
-  'inline-flex h-14 flex-1 items-center justify-center rounded-full bg-white text-lg font-semibold text-[#4F6D3A] shadow-md transition hover:bg-[#F7F8F6] sm:h-16 sm:text-xl lg:h-[clamp(3.5rem,8vh,4.875rem)] lg:text-[clamp(1.125rem,3.1vh,1.5rem)]';
-const primaryActionClass =
-  'h-14 flex-1 rounded-full bg-[#4F6D3A] text-lg font-semibold text-white shadow-md transition hover:bg-[#3D552C] disabled:cursor-not-allowed disabled:opacity-70 sm:h-16 sm:text-xl lg:h-[clamp(3.5rem,8vh,4.875rem)] lg:text-[clamp(1.125rem,3.1vh,1.5rem)]';
-
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return 'Unable to sign in. Please try again.';
@@ -122,156 +113,128 @@ export function LoginPage() {
   }
 
   return (
-    <main className="min-h-[100dvh] w-screen bg-[#E2E8E4] lg:grid lg:h-dvh lg:grid-cols-2">
-      <section className="flex min-h-[100dvh] flex-col px-5 py-5 sm:px-10 sm:py-6 lg:h-dvh lg:min-h-0 lg:px-[clamp(2rem,3.75vw,3.375rem)] lg:py-[clamp(1rem,2.5vh,1.75rem)]">
-        <div className="mx-auto flex w-full max-w-[516px] flex-1 flex-col">
-          <div className="flex justify-center">
-            <img
-              src={logo}
-              alt="CoordiNet"
-              className="h-24 w-24 object-contain sm:h-28 sm:w-28 lg:h-[clamp(5.5rem,14vh,8.5rem)] lg:w-[clamp(5.5rem,14vh,8.5rem)]"
-            />
+    <main className="min-h-screen w-full bg-[#E2E8E4] lg:grid lg:grid-cols-2">
+      <section className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8">
+        <div className="w-full max-w-md rounded-3xl bg-white px-6 py-8 shadow-lg sm:px-8">
+          <div className="mb-8 text-center">
+            <img src={logo} alt="CoordiNet" className="mx-auto mb-4 h-20 w-20 object-contain" />
+
+            <h1 className="text-3xl font-bold text-slate-800">Welcome back</h1>
+
+            <p className="mt-2 text-sm text-slate-500">Log in to continue to CoordiNet</p>
           </div>
 
-          <h1 className="mb-5 mt-1 text-center font-serif text-3xl font-medium text-[#637067] sm:mb-7 sm:text-4xl lg:mb-[clamp(.75rem,2vh,1.5rem)] lg:mt-[clamp(.25rem,1vh,.75rem)] lg:text-[clamp(1.75rem,5.2vh,2.5rem)]">
-            WELCOME
-          </h1>
-
-          <form onSubmit={(e) => void handleSubmit(e)} className="w-full" noValidate>
-            <div className="mb-4 sm:mb-5 lg:mb-[clamp(.75rem,2.2vh,1.5rem)]">
-              <label htmlFor="email" className={labelClass}>
+          <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5" noValidate>
+            <div>
+              <label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">
                 Email
               </label>
+
               <input
                 id="email"
                 name="email"
                 type="email"
                 autoComplete="email"
+                placeholder="Enter your email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
                 required
                 disabled={isSubmitting}
-                className={inputClass}
+                className="h-14 w-full rounded-xl border border-slate-200 px-4 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
               />
             </div>
 
-            <div className="mb-4 sm:mb-5 lg:mb-[clamp(.75rem,2.2vh,1.5rem)]">
-              <label htmlFor="password" className={labelClass}>
+            <div>
+              <label htmlFor="password" className="mb-2 block text-sm font-semibold text-slate-700">
                 Password
               </label>
-              <div className="flex h-16 items-center rounded-full bg-white px-6 focus-within:ring-2 focus-within:ring-[#4F6D3A]/20 sm:h-[72px] sm:px-7 lg:h-[clamp(3.5rem,9vh,5.25rem)] lg:px-[clamp(1.5rem,2.2vw,2rem)]">
+
+              <div className="flex h-14 items-center rounded-xl border border-slate-200 px-4 focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/20">
                 <input
                   id="password"
-                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  placeholder="Enter your password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(event) => setPassword(event.target.value)}
                   required
                   disabled={isSubmitting}
-                  className="h-full w-full bg-transparent text-lg text-[#3D552C] outline-none disabled:opacity-70"
+                  className="w-full outline-none"
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="ml-3 shrink-0 text-black"
                   disabled={isSubmitting}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <Eye className="h-6 w-6" /> : <EyeOff className="h-6 w-6" />}
+                  {showPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
                 </button>
               </div>
             </div>
 
             {submitError && (
-              <p
-                className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700"
-                role="alert"
-                aria-live="polite"
-              >
-                {submitError}
-              </p>
+              <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{submitError}</p>
             )}
 
-            <div className="mb-4 flex items-center justify-between gap-3 px-1 sm:mb-5 sm:px-0 lg:mb-[clamp(.75rem,1.5vh,1.25rem)]">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[#4F6D3A] sm:gap-3 sm:text-base lg:text-[clamp(.875rem,2vh,1.125rem)]">
-                <input
-                  type="checkbox"
-                  name="remember"
-                  className="h-6 w-6 rounded border border-[#4F6D3A] accent-[#4F6D3A]"
-                  disabled={isSubmitting}
-                />
+            <div className="flex items-center justify-between text-sm">
+              <label className="flex items-center gap-2 text-slate-600">
+                <input type="checkbox" className="h-4 w-4 accent-blue-600" />
                 Remember me
               </label>
 
-              <button
-                type="button"
-                className="text-sm font-medium text-[#4F6D3A] hover:underline sm:text-base lg:text-[clamp(.875rem,2vh,1.125rem)]"
-                disabled={isSubmitting}
-              >
+              <Link to="/forgot-password" className="font-semibold text-blue-600 hover:underline">
                 Forgot Password?
-              </button>
+              </Link>
             </div>
 
-            <div className="flex items-center justify-center gap-3 sm:gap-4 lg:gap-6">
-              <Link to="/register" className={secondaryActionClass}>
-                Sign up
-              </Link>
-              <button type="submit" disabled={isSubmitting} className={primaryActionClass}>
-                {isSubmitting ? 'Signing in...' : 'Sign in'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="h-14 w-full rounded-xl bg-blue-600 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {isSubmitting ? 'Logging in...' : 'Log In'}
+            </button>
           </form>
 
-          <div className="mt-4 flex justify-center sm:mt-5 lg:mt-[clamp(.5rem,1.8vh,1.25rem)]">
-            <button
-              type="button"
-              aria-label="Continue with Google"
-              disabled={isSubmitting}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#B5B5B5] bg-white transition hover:bg-[#F7F8F6] disabled:cursor-not-allowed disabled:opacity-70 lg:h-[clamp(2.5rem,6.2vh,3rem)] lg:w-[clamp(2.5rem,6.2vh,3rem)]"
-            >
-              <GoogleIcon />
-            </button>
-          </div>
-        </div>
+          <p className="mt-6 text-center text-sm text-slate-600">
+            Don&apos;t have an account?{' '}
+            <Link to="/register" className="font-semibold text-blue-600 hover:underline">
+              Sign Up
+            </Link>
+          </p>
 
-        <footer className="mx-auto mt-5 w-full max-w-[516px] text-center font-serif text-sm font-semibold text-[#637067] sm:mt-6 sm:text-base lg:mt-auto lg:pt-[clamp(.5rem,1.5vh,1rem)] lg:text-[clamp(.875rem,1.8vh,1rem)]">
-          <a href="#" className="hover:underline">
-            Privacy Policy
-          </a>
-          <span className="mx-4">•</span>
-          <a href="#" className="hover:underline">
-            Terms &amp; Conditions
-          </a>
-        </footer>
+          <div className="my-6 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-200" />
+            <span className="text-xs text-slate-400">OR</span>
+            <div className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSubmitError('Google sign-in is not available yet.')}
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border bg-white"
+          >
+            <GoogleIcon />
+          </button>
+        </div>
       </section>
 
-      <aside className="relative hidden min-h-0 overflow-hidden bg-[#E2E8E4] lg:block lg:h-dvh">
+      <aside className="relative hidden overflow-hidden bg-[#E2E8E4] lg:block">
         <svg
           viewBox="0 0 825 1025"
           preserveAspectRatio="xMaxYMin slice"
-          className="pointer-events-none absolute inset-0 h-full w-full"
+          className="absolute inset-0 h-full w-full"
           aria-hidden="true"
         >
-          <image
-            href={loginShape}
-            x="0"
-            y="0"
-            width="825"
-            height="1025"
-            preserveAspectRatio="none"
-          />
+          <image href={loginShape} width="825" height="1025" preserveAspectRatio="none" />
+
           <defs>
             <path id="coordiNetCurve" d="M 55 445 C 90 265 210 65 500 95" />
           </defs>
+
           <g transform="translate(50 44) scale(1.25)">
-            <text
-              fill="#3D552C"
-              fontFamily="Georgia, serif"
-              fontSize="96"
-              fontWeight="bold"
-              letterSpacing="-2"
-            >
+            <text fill="#3D552C" fontFamily="Georgia, serif" fontSize="96" fontWeight="bold">
               <textPath href="#coordiNetCurve">CoordiNet</textPath>
             </text>
           </g>
@@ -280,3 +243,4 @@ export function LoginPage() {
     </main>
   );
 }
+export default LoginPage;

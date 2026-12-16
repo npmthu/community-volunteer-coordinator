@@ -1,8 +1,21 @@
 import crypto from 'node:crypto';
+import nodemailer from 'nodemailer';
+import { env } from '../config/env.js';
+
+const transporter = nodemailer.createTransport({
+  host: env.SMTP_HOST,
+  port: env.SMTP_PORT,
+  secure: env.SMTP_PORT === 465,
+  auth: {
+    user: env.SMTP_USER,
+    pass: env.SMTP_PASS,
+  },
+});
 
 export function generateAuthToken() {
   const rawToken = crypto.randomBytes(32).toString('hex');
   const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
   return { rawToken, hashedToken };
 }
 
@@ -10,18 +23,34 @@ export function hashAuthToken(rawToken: string) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-export async function sendVerificationEmail(email: string, rawToken: string) {
-  const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
-  const verifyUrl = `${frontendUrl}/verify-email?token=${rawToken}`;
+export async function sendVerificationEmail(email: string, rawToken: string, fullName = '') {
+  const verifyUrl = `${env.APP_URL}/verify-email?token=${encodeURIComponent(rawToken)}`;
 
-  // TODO: Thay bằng nodemailer transport khi cấu hình SMTP
-  console.log(`[Verify Email] To: ${email} | Link: ${verifyUrl}`);
+  await transporter.sendMail({
+    from: env.MAIL_FROM,
+    to: email,
+    subject: 'Verify your email',
+    text: `Hello ${fullName}, verify your email here: ${verifyUrl}`,
+    html: `
+      <h2>Hello ${fullName}</h2>
+      <p>Please verify your email by clicking the link below:</p>
+      <p><a href="${verifyUrl}">Verify email</a></p>
+    `,
+  });
 }
 
-export async function sendResetPasswordEmail(email: string, rawToken: string) {
-  const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
-  const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}`;
+export async function sendResetPasswordEmail(email: string, rawToken: string, fullName = '') {
+  const resetUrl = `${env.APP_URL}/reset-password?token=${encodeURIComponent(rawToken)}`;
 
-  // TODO: Thay bằng nodemailer transport khi cấu hình SMTP
-  console.log(`[Reset Password] To: ${email} | Link: ${resetUrl}`);
+  await transporter.sendMail({
+    from: env.MAIL_FROM,
+    to: email,
+    subject: 'Reset your password',
+    text: `Hello ${fullName}, reset your password here: ${resetUrl}`,
+    html: `
+      <h2>Hello ${fullName}</h2>
+      <p>Reset your password by clicking the link below:</p>
+      <p><a href="${resetUrl}">Reset password</a></p>
+    `,
+  });
 }

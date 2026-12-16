@@ -6,11 +6,9 @@ import { z } from 'zod';
 import { Resolvers, UserRole } from '../../generated/resolver-types.js';
 import { badUserInput, conflict, notFound, unauthenticated } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validation.js';
-// Nếu project đã có mailer service (VD: sendVerificationEmail, sendResetPasswordEmail), import ở đây:
-// import { sendResetPasswordEmail, sendVerificationEmail } from '../../lib/mailer.js';
+import { sendResetPasswordEmail, sendVerificationEmail } from '../../lib/mailer.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
-const APP_URL = process.env.APP_URL || 'http://localhost:5173';
 const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 giờ
 const RESET_PASSWORD_TTL_MS = 60 * 60 * 1000; // 1 giờ
 
@@ -23,6 +21,7 @@ const registerSchema = z.object({
   email: z.string().trim().email('Valid email is required.').max(254).toLowerCase(),
   password: z.string().min(6, 'Password must be at least 6 characters.').max(128),
   fullName: z.string().trim().min(1, 'Full name is required.').max(100),
+  role: z.enum(['COORDINATOR', 'VOLUNTEER']),
 });
 
 const tokenSchema = z.object({
@@ -95,11 +94,12 @@ export const authResolver: Resolvers = {
     },
 
     register: async (_parent, args, { prisma }) => {
-      const { email, password, fullName } = parseInput(
+      const { email, password, fullName, role } = parseInput(
         registerSchema,
         args,
         'Invalid registration input.',
       );
+
       const existingUser = await prisma.user.findUnique({ where: { email } });
       if (existingUser) {
         throw conflict('Email already in use');
@@ -115,18 +115,15 @@ export const authResolver: Resolvers = {
           email,
           password: hashedPassword,
           fullName,
-          role: PrismaUserRole.VOLUNTEER,
+          role: role as PrismaUserRole,
           isEmailVerified: false,
           emailVerifyToken: hashedVerifyToken,
           emailVerifyExpiresAt,
         },
       });
 
-      const verifyUrl = `${APP_URL}/verify-email?token=${rawVerifyToken}`;
-      // Thay bằng hàm gửi mail SMTP của project nếu đã có:
-      // await sendVerificationEmail({ to: user.email, fullName: user.fullName, verifyUrl });
       if (process.env.NODE_ENV !== 'test') {
-        console.info(`[Auth] Verify email link for ${user.email}: ${verifyUrl}`);
+        await sendVerificationEmail(user.email, rawVerifyToken, user.fullName);
       }
 
       return {
@@ -180,11 +177,8 @@ export const authResolver: Resolvers = {
         },
       });
 
-      const resetUrl = `${APP_URL}/reset-password?token=${rawResetToken}`;
-      // Thay bằng hàm gửi mail SMTP của project nếu đã có:
-      // await sendResetPasswordEmail({ to: user.email, fullName: user.fullName, resetUrl });
       if (process.env.NODE_ENV !== 'test') {
-        console.info(`[Auth] Reset password link for ${user.email}: ${resetUrl}`);
+        await sendResetPasswordEmail(user.email, rawResetToken, user.fullName);
       }
 
       return true;

@@ -17,48 +17,84 @@ function hashToken(raw: string) {
 }
 
 describe('auth resolver & auth flows', () => {
-  it('does not allow passing role on the register GraphQL mutation', async () => {
+  it('allows selecting a role during registration', async () => {
     const result = await graphql({
       schema,
-      source: `mutation { register(email: "a@b.com", password: "password123", fullName: "A", role: COORDINATOR) { id } }`,
+      source: `
+        mutation {
+          register(
+            email: "a@b.com"
+            password: "password123"
+            fullName: "A"
+            role: COORDINATOR
+          ) {
+            id
+            role
+          }
+        }
+      `,
     });
-    expect(result.errors?.some((e) => e.message.includes('Unknown argument "role"'))).toBe(true);
+
+    expect(
+      result.errors?.some((error) => error.message.includes('Unknown argument "role"')),
+    ).not.toBe(true);
   });
 
-  it('forces VOLUNTEER role, creates verification token on register, and rejects duplicate/invalid inputs', async () => {
+  it('creates a user with the selected role and validates registration', async () => {
     const create = vi.fn().mockResolvedValue({
       id: 1,
       email: 'new@example.com',
       fullName: 'New Volunteer',
-      role: 'VOLUNTEER',
+      role: 'COORDINATOR',
       isEmailVerified: false,
     });
+
     const findUnique = vi.fn().mockResolvedValue(null);
+
     const context = {
-      prisma: { user: { findUnique, create } },
+      prisma: {
+        user: {
+          findUnique,
+          create,
+        },
+      },
     } as unknown as GraphQLContext;
 
-    const registerMutation = authResolver.Mutation!.register as (
+    const registerMutation = authResolver.Mutation!.register as unknown as (
       parent: object,
-      args: { email: string; password: string; fullName: string },
+      args: {
+        email: string;
+        password: string;
+        fullName: string;
+        role: 'COORDINATOR' | 'VOLUNTEER';
+      },
       context: GraphQLContext,
       info: object,
-    ) => Promise<{ role: string; isEmailVerified: boolean }>;
+    ) => Promise<{
+      role: string;
+      isEmailVerified: boolean;
+    }>;
 
     const user = await registerMutation(
       {},
-      { email: ' New@Example.com ', password: 'secret123', fullName: '  New Volunteer  ' },
+      {
+        email: ' New@Example.com ',
+        password: 'secret123',
+        fullName: ' New Volunteer ',
+        role: 'COORDINATOR',
+      },
       context,
       {},
     );
 
-    expect(user.role).toBe('VOLUNTEER');
+    expect(user.role).toBe('COORDINATOR');
     expect(user.isEmailVerified).toBe(false);
+
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         email: 'new@example.com',
         fullName: 'New Volunteer',
-        role: 'VOLUNTEER',
+        role: 'COORDINATOR',
         isEmailVerified: false,
         emailVerifyToken: expect.any(String),
         emailVerifyExpiresAt: expect.any(Date),
@@ -68,23 +104,43 @@ describe('auth resolver & auth flows', () => {
     await expect(
       registerMutation(
         {},
-        { email: 'bad-email', password: 'secret123', fullName: 'Test' },
+        {
+          email: 'bad-email',
+          password: 'secret123',
+          fullName: 'Test',
+          role: 'VOLUNTEER',
+        },
         context,
         {},
       ),
-    ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+    ).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
 
     const duplicateContext = {
-      prisma: { user: { findUnique: vi.fn().mockResolvedValue({ id: 2 }), create } },
+      prisma: {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({ id: 2 }),
+          create,
+        },
+      },
     } as unknown as GraphQLContext;
+
     await expect(
       registerMutation(
         {},
-        { email: 'new@example.com', password: 'secret123', fullName: 'Test' },
+        {
+          email: 'new@example.com',
+          password: 'secret123',
+          fullName: 'Test',
+          role: 'VOLUNTEER',
+        },
         duplicateContext,
         {},
       ),
-    ).rejects.toMatchObject({ extensions: { code: 'CONFLICT' } });
+    ).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT' },
+    });
   });
 
   it('authenticates valid credentials and rejects invalid credentials with UNAUTHENTICATED', async () => {
