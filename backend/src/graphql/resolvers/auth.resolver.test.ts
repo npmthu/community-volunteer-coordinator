@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import bcrypt from 'bcryptjs';
 import { buildSchema, graphql } from 'graphql';
@@ -11,7 +12,11 @@ const schema = buildSchema(`
   ${authSchema}
 `);
 
-describe('auth resolver & register hardening', () => {
+function hashToken(raw: string) {
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
+describe('auth resolver & auth flows', () => {
   it('does not allow passing role on the register GraphQL mutation', async () => {
     const result = await graphql({
       schema,
@@ -20,12 +25,13 @@ describe('auth resolver & register hardening', () => {
     expect(result.errors?.some((e) => e.message.includes('Unknown argument "role"'))).toBe(true);
   });
 
-  it('forces VOLUNTEER role on register and rejects duplicate or invalid inputs', async () => {
+  it('forces VOLUNTEER role, creates verification token on register, and rejects duplicate/invalid inputs', async () => {
     const create = vi.fn().mockResolvedValue({
       id: 1,
       email: 'new@example.com',
       fullName: 'New Volunteer',
       role: 'VOLUNTEER',
+      isEmailVerified: false,
     });
     const findUnique = vi.fn().mockResolvedValue(null);
     const context = {
@@ -37,7 +43,7 @@ describe('auth resolver & register hardening', () => {
       args: { email: string; password: string; fullName: string },
       context: GraphQLContext,
       info: object,
-    ) => Promise<{ role: string }>;
+    ) => Promise<{ role: string; isEmailVerified: boolean }>;
 
     const user = await registerMutation(
       {},
@@ -47,11 +53,15 @@ describe('auth resolver & register hardening', () => {
     );
 
     expect(user.role).toBe('VOLUNTEER');
+    expect(user.isEmailVerified).toBe(false);
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         email: 'new@example.com',
         fullName: 'New Volunteer',
         role: 'VOLUNTEER',
+        isEmailVerified: false,
+        emailVerifyToken: expect.any(String),
+        emailVerifyExpiresAt: expect.any(Date),
       }),
     });
 
@@ -110,5 +120,121 @@ describe('auth resolver & register hardening', () => {
     await expect(
       loginMutation({}, { email: 'v@example.com', password: 'wrong' }, context, {}),
     ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+  });
+
+  it('verifies email with valid token and rejects expired/invalid token', async () => {
+    const rawToken = 'valid-verify-token';
+    const update = vi.fn().mockResolvedValue({ id: 3, isEmailVerified: true });
+    const context = {
+      prisma: {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: 3,
+            emailVerifyToken: hashToken(rawToken),
+            emailVerifyExpiresAt: new Date(Date.now() + 60_000),
+          }),
+          update,
+        },
+      },
+    } as unknown as GraphQLContext;
+
+    const verifyEmailMutation = authResolver.Mutation!.verifyEmail as (
+      parent: object,
+      args: { token: string },
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<boolean>;
+
+    const ok = await verifyEmailMutation({}, { token: rawToken }, context, {});
+    expect(ok).toBe(true);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: {
+        isEmailVerified: true,
+        emailVerifyToken: null,
+        emailVerifyExpiresAt: null,
+      },
+    });
+
+    const expiredContext = {
+      prisma: {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: 3,
+            emailVerifyExpiresAt: new Date(Date.now() - 60_000),
+          }),
+          update,
+        },
+      },
+    } as unknown as GraphQLContext;
+
+    await expect(
+      verifyEmailMutation({}, { token: rawToken }, expiredContext, {}),
+    ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+  });
+
+  it('handles forgotPassword silently for unknown email and resets password with valid token', async () => {
+    const update = vi.fn().mockResolvedValue({ id: 5 });
+    const findUnique = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 5,
+      email: 'user@example.com',
+      fullName: 'User Test',
+    });
+
+    const context = {
+      prisma: { user: { findUnique, update } },
+    } as unknown as GraphQLContext;
+
+    const forgotPasswordMutation = authResolver.Mutation!.forgotPassword as (
+      parent: object,
+      args: { email: string },
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<boolean>;
+
+    // Unknown email still returns true
+    expect(await forgotPasswordMutation({}, { email: 'none@example.com' }, context, {})).toBe(true);
+    expect(update).not.toHaveBeenCalled();
+
+    // Existing email saves hashed reset token
+    expect(await forgotPasswordMutation({}, { email: 'user@example.com' }, context, {})).toBe(true);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 5 },
+      data: {
+        resetPasswordToken: expect.any(String),
+        resetPasswordExpires: expect.any(Date),
+      },
+    });
+
+    // Reset password with valid token
+    const rawResetToken = 'valid-reset-token';
+    const resetContext = {
+      prisma: {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: 5,
+            resetPasswordToken: hashToken(rawResetToken),
+            resetPasswordExpires: new Date(Date.now() + 60_000),
+          }),
+          update,
+        },
+      },
+    } as unknown as GraphQLContext;
+
+    const resetPasswordMutation = authResolver.Mutation!.resetPassword as (
+      parent: object,
+      args: { token: string; newPassword: string },
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<boolean>;
+
+    expect(
+      await resetPasswordMutation(
+        {},
+        { token: rawResetToken, newPassword: 'newSecretPassword' },
+        resetContext,
+        {},
+      ),
+    ).toBe(true);
   });
 });
