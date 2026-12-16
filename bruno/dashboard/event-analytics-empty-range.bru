@@ -1,0 +1,74 @@
+meta {
+  name: TC20 - Event Analytics - Empty Date Range
+  type: graphql
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query EventAnalyticsTest {
+    dashboardOverview(
+      input: {
+        startDate: "2099-01-01"
+        endDate: "2099-12-31"
+      }
+    ) {
+      eventAnalytics {
+        statusDistribution {
+          status
+          count
+        }
+        categoryDistribution {
+          categoryId
+          categoryName
+          count
+        }
+      }
+    }
+  }
+}
+
+tests {
+  const body = res.getBody();
+  const analytics =
+    body.data?.dashboardOverview?.eventAnalytics;
+
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response has no GraphQL errors", function () {
+    expect(body.errors).to.be.undefined;
+  });
+
+  test("All five statuses are returned", function () {
+    expect(
+      analytics.statusDistribution.map(item => item.status)
+    ).to.deep.equal([
+      "DRAFT",
+      "UPCOMING",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "CANCELLED"
+    ]);
+  });
+
+  test("All status counts are zero", function () {
+    analytics.statusDistribution.forEach(item => {
+      expect(item.count).to.equal(0);
+    });
+  });
+
+  test("Category distribution is empty", function () {
+    expect(analytics.categoryDistribution).to.deep.equal([]);
+  });
+}

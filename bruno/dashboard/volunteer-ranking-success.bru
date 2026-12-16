@@ -1,0 +1,149 @@
+meta {
+  name: TC37 - Volunteer Ranking - Success
+  type: graphql
+  seq: 37
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query VolunteerRanking {
+    volunteerRanking(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+        search: ""
+        page: 1
+        pageSize: 5
+      }
+    ) {
+      topThree {
+        rank
+        volunteerId
+        fullName
+        attendedShifts
+        participatedEvents
+        attendanceRate
+      }
+      items {
+        rank
+        volunteerId
+        fullName
+        assignedShifts
+        attendedShifts
+        absentShifts
+        pendingShifts
+        participatedEvents
+        attendanceRate
+      }
+      totalCount
+      totalPages
+      page
+      pageSize
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Only participating volunteers are ranked", function() {
+    const data = res.getBody().data.volunteerRanking;
+
+    data.items.forEach(function(item) {
+      expect(item.attendedShifts).to.be.above(0);
+    });
+  });
+
+  test("Attendance metrics are consistent", function() {
+    const data = res.getBody().data.volunteerRanking;
+
+    data.items.forEach(function(item) {
+      expect(item.assignedShifts).to.equal(
+        item.attendedShifts +
+        item.absentShifts +
+        item.pendingShifts
+      );
+
+      const rate = Math.round(
+        item.attendedShifts /
+        (item.attendedShifts + item.absentShifts) *
+        10000
+      ) / 100;
+
+      expect(item.attendanceRate).to.equal(rate);
+
+      expect(item.participatedEvents).to.be.at.least(1);
+
+      expect(item.participatedEvents).to.be.at.most(
+        item.attendedShifts
+      );
+    });
+  });
+
+  test("Ranking is sorted correctly", function() {
+    const items = res.getBody().data.volunteerRanking.items;
+
+    for (let i = 1; i < items.length; i++) {
+      const a = items[i - 1];
+      const b = items[i];
+
+      const order =
+        b.attendedShifts - a.attendedShifts ||
+        b.attendanceRate - a.attendanceRate ||
+        b.participatedEvents - a.participatedEvents ||
+        a.volunteerId - b.volunteerId;
+
+      expect(order).to.be.at.most(0);
+    }
+  });
+
+  test("Rank and pagination are correct", function() {
+    const data = res.getBody().data.volunteerRanking;
+
+    expect(data.page).to.equal(1);
+    expect(data.pageSize).to.equal(5);
+
+    expect(data.items.length).to.equal(
+      Math.min(5, data.totalCount)
+    );
+
+    expect(data.totalPages).to.equal(
+      Math.ceil(data.totalCount / 5)
+    );
+
+    data.items.forEach(function(item, i) {
+      expect(item.rank).to.equal(i + 1);
+    });
+  });
+
+  test("Top three matches global ranking", function() {
+    const data = res.getBody().data.volunteerRanking;
+
+    expect(data.topThree.length).to.equal(
+      Math.min(3, data.totalCount)
+    );
+
+    data.topThree.forEach(function(item, i) {
+      expect(item.rank).to.equal(i + 1);
+
+      expect(item.volunteerId).to.equal(
+        data.items[i].volunteerId
+      );
+    });
+  });
+}

@@ -6,17 +6,22 @@ import { directoryResolver } from './directory.resolver.js';
 import { schedulesResolver } from './schedules.resolver.js';
 import { eventsResolver } from './events.resolver.js';
 import { attendanceResolver } from './attendance.resolver.js';
+import { dashboardResolver } from './dashboard.resolver.js';
 
 export const resolvers: Resolvers = {
   Query: {
     ...shiftResolvers.Query,
+
     health: (_parent, _args, context) => createHealthService(context.prisma).check(),
+
     ...eventsResolver.Query,
     ...directoryResolver.Query,
     ...authResolver.Query,
     ...schedulesResolver.Query,
     ...attendanceResolver.Query,
+    ...dashboardResolver.Query,
   },
+
   Mutation: {
     ...authResolver.Mutation,
     ...schedulesResolver.Mutation,
@@ -24,5 +29,10 @@ export const resolvers: Resolvers = {
     ...eventsResolver.Mutation,
     ...attendanceResolver.Mutation,
   },
+
   Shift: shiftResolvers.Shift,
+
+  DashboardOverview: dashboardResolver.DashboardOverview,
+  DashboardVolunteers: dashboardResolver.DashboardVolunteers,
+  DashboardOperations: dashboardResolver.DashboardOperations,
 };

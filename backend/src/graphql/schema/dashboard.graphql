@@ -1,0 +1,228 @@
+# DASHBOARD FOUNDATION
+
+input DashboardDateRangeInput {
+  startDate: String!
+  endDate: String!
+}
+
+enum DashboardGranularity {
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
+# OVERVIEW SUMMARY
+
+type DashboardOverviewSummary {
+  totalEvents: Int!
+  totalVolunteers: Int!
+  totalShifts: Int!
+  attendanceRate: Float
+}
+
+# DYNAMIC AREA CHART
+
+type DashboardTrendPoint {
+  key: String!
+  label: String!
+  startDate: String!
+  endDate: String!
+  value: Float
+}
+
+type DashboardTrendSeries {
+  granularity: DashboardGranularity!
+  points: [DashboardTrendPoint!]!
+}
+
+type DashboardOverviewTrends {
+  events: DashboardTrendSeries!
+  volunteers: DashboardTrendSeries!
+  shifts: DashboardTrendSeries!
+  attendanceRate: DashboardTrendSeries!
+}
+
+# EVENT ANALYTICS
+
+type DashboardEventStatusItem {
+  status: EventStatus!
+  count: Int!
+}
+
+type DashboardEventCategoryItem {
+  categoryId: Int!
+  categoryName: String!
+  count: Int!
+}
+
+type DashboardEventAnalytics {
+  statusDistribution: [DashboardEventStatusItem!]!
+  categoryDistribution: [DashboardEventCategoryItem!]!
+}
+
+# UPCOMING EVENTS
+
+type DashboardUpcomingEvent {
+  eventId: Int!
+  title: String!
+  categoryName: String!
+  location: String!
+  address: String!
+  startDate: String!
+  endDate: String!
+  status: EventStatus!
+  totalShifts: Int!
+  totalQuota: Int!
+  assignedCount: Int!
+  staffingRate: Float
+}
+
+# DASHBOARD OVERVIEW
+
+type DashboardOverview {
+  summary: DashboardOverviewSummary!
+  trends: DashboardOverviewTrends!
+  eventAnalytics: DashboardEventAnalytics!
+  upcomingEvents(limit: Int! = 5): [DashboardUpcomingEvent!]!
+}
+
+extend type Query {
+  dashboardOverview(input: DashboardDateRangeInput!): DashboardOverview!
+}
+type DashboardVolunteerSummary {
+  totalVolunteers: Int!
+  assignedVolunteers: Int!
+  attendedVolunteers: Int!
+}
+
+type DashboardVolunteerTrends {
+  newVolunteers: DashboardTrendSeries!
+  assignedVolunteers: DashboardTrendSeries!
+  attendedVolunteers: DashboardTrendSeries!
+}
+
+enum DashboardAvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+  UNKNOWN
+}
+
+type DashboardAvailabilityItem {
+  status: DashboardAvailabilityStatus!
+  count: Int!
+}
+
+type DashboardSkillItem {
+  skillId: Int!
+  skillName: String!
+  count: Int!
+}
+
+type DashboardVolunteers {
+  summary: DashboardVolunteerSummary!
+  availability: [DashboardAvailabilityItem!]!
+  skillsDistribution: [DashboardSkillItem!]!
+  trends: DashboardVolunteerTrends!
+}
+
+extend type Query {
+  dashboardVolunteers(input: DashboardDateRangeInput!): DashboardVolunteers!
+}
+
+input DashboardRankingInput {
+  startDate: String!
+  endDate: String!
+  search: String = ""
+  page: Int! = 1
+  pageSize: Int! = 10
+}
+
+type DashboardRankingItem {
+  rank: Int!
+  volunteerId: Int!
+  fullName: String!
+  assignedShifts: Int!
+  attendedShifts: Int!
+  absentShifts: Int!
+  pendingShifts: Int!
+  participatedEvents: Int!
+  attendanceRate: Float
+}
+
+type DashboardRankingResult {
+  topThree: [DashboardRankingItem!]!
+  items: [DashboardRankingItem!]!
+  totalCount: Int!
+  totalPages: Int!
+  page: Int!
+  pageSize: Int!
+}
+
+extend type Query {
+  volunteerRanking(input: DashboardRankingInput!): DashboardRankingResult!
+}
+
+type DashboardOperationsSummary {
+  totalShifts: Int!
+  upcomingShifts: Int!
+  understaffedShifts: Int!
+}
+
+type DashboardOperationsTrends {
+  totalShifts: DashboardTrendSeries!
+  upcomingShifts: DashboardTrendSeries!
+  understaffedShifts: DashboardTrendSeries!
+}
+
+type DashboardOperations {
+  summary: DashboardOperationsSummary!
+  trends: DashboardOperationsTrends!
+  weeklyActivityHeatmap: [DashboardHeatmapCell!]!
+  attentionRequired(limit: Int! = 5): DashboardAttentionResult!
+}
+
+extend type Query {
+  dashboardOperations(input: DashboardDateRangeInput!): DashboardOperations!
+}
+
+enum DashboardHeatmapDay {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum DashboardHeatmapTimeSlot {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+type DashboardHeatmapCell {
+  dayOfWeek: DashboardHeatmapDay!
+  timeSlot: DashboardHeatmapTimeSlot!
+  count: Int!
+}
+
+type DashboardAttentionItem {
+  shiftId: Int!
+  eventId: Int!
+  eventTitle: String!
+  shiftName: String!
+  shiftDate: String!
+  startTime: String!
+  endTime: String!
+  quota: Int!
+  assignedCount: Int!
+  missingCount: Int!
+  staffingRate: Float!
+}
+
+type DashboardAttentionResult {
+  totalCount: Int!
+  items: [DashboardAttentionItem!]!
+}

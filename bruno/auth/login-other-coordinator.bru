@@ -1,0 +1,40 @@
+meta {
+  name: AUTH02 - Login Other Coordinator
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  mutation LoginOtherCoordinator {
+    login(
+      email: "coordinator2@example.com"
+      password: "123456"
+    ) {
+      token
+    }
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+
+  if (body.data && body.data.login) {
+    bru.setVar("otherCoordinatorToken", body.data.login.token);
+  }
+}
+
+tests {
+  test("Other coordinator login successfully", function () {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.undefined;
+    expect(body.data.login.token)
+      .to.be.a("string").and.not.be.empty;
+  });
+}

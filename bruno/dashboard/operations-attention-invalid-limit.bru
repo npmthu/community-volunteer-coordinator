@@ -1,0 +1,54 @@
+meta {
+  name: TC47 - Attention Required - Invalid Limit
+  type: graphql
+  seq: 47
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query InvalidAttentionLimit {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      attentionRequired(limit: 21) {
+        totalCount
+      }
+    }
+  }
+}
+
+tests {
+  test("Returns GraphQL validation error", function() {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+    expect(body.errors.length).to.be.above(0);
+  });
+
+  test("Returns BAD_USER_INPUT error code", function() {
+    const error = res.getBody().errors[0];
+
+    expect(error.extensions.code)
+      .to.equal("BAD_USER_INPUT");
+  });
+
+  test("Returns correct validation message", function() {
+    const error = res.getBody().errors[0];
+
+    expect(error.message).to.include(
+      "Attention required limit must be an integer between 1 and 20."
+    );
+  });
+}
