@@ -14,11 +14,11 @@ const envSchema = z.object({
 
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
 
-  SMTP_USER: z.string().email(),
+  SMTP_USER: z.string().email().optional(),
 
-  SMTP_PASS: z.string().min(1),
+  SMTP_PASS: z.string().min(1).optional(),
 
-  MAIL_FROM: z.string().default('Community Volunteer Coordinator <ngminhthu3001@gmail.com>'),
+  MAIL_FROM: z.string().default('CoordiNet <ngminhthu3001@gmail.com>'),
 
   APP_URL: z.string().url().default('http://localhost:5173'),
 });
