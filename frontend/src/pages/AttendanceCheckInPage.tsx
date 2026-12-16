@@ -1,17 +1,26 @@
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import type { RootState } from '@/app/store';
+import { selectAuth } from '@/app/store';
 import { Button } from '@/shared/components/Button';
 
 export function AttendanceCheckInPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
-
-  const authenticated = useSelector((state: RootState) => state.auth.authenticated);
+  const { token, user, status } = useSelector(selectAuth);
 
   const shiftId = searchParams.get('shiftId');
 
-  if (!authenticated) {
+  if (token && status === 'hydrating') {
+    return (
+      <section className="mx-auto max-w-6xl px-6 py-16">
+        <p className="text-sm text-slate-500" role="status" aria-live="polite">
+          Checking your session...
+        </p>
+      </section>
+    );
+  }
+
+  if (!token || !user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
