@@ -1,0 +1,217 @@
+openapi: 3.1.0
+info:
+  title: Community Volunteer Coordinator API
+  version: 0.1.0
+  description: |
+    API contract for the Community Volunteer Coordinator backend.
+
+    The primary application API is GraphQL at `POST /graphql`.
+    This OpenAPI document describes the HTTP transport endpoints exposed by the backend,
+    including the GraphQL endpoint and small REST/utility endpoints.
+
+    ## GraphQL
+    - Endpoint: `POST /graphql`
+    - Content-Type: `application/json`
+    - Body: `{ "query": "...", "variables": { ... }, "operationName": "..." }`
+    - The GraphQL schema is defined in `backend/src/graphql/schema/*.graphql`.
+
+    Authentication (when required by GraphQL resolvers) is provided via:
+    `Authorization: Bearer <JWT>`.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: System
+    description: Service health and utility endpoints
+  - name: GraphQL
+    description: GraphQL API transport
+  - name: Uploads
+    description: File upload endpoint (placeholder)
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      description: Returns a simple service health status.
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                ok:
+                  value:
+                    status: ok
+
+  /upload:
+    post:
+      tags: [Uploads]
+      summary: Upload a file (not implemented)
+      description: |
+        Placeholder upload endpoint. Currently not implemented and returns HTTP 501.
+        The frontend is configured with `VITE_UPLOAD_URL` pointing to this endpoint.
+      operationId: uploadFile
+      requestBody:
+        required: false
+        description: Multipart file upload (planned).
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: File to upload.
+      responses:
+        '501':
+          description: Upload is not implemented yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notImplemented:
+                  value:
+                    error: Upload is not implemented yet.
+
+  /graphql:
+    post:
+      tags: [GraphQL]
+      summary: Execute a GraphQL operation
+      description: |
+        Executes a GraphQL query or mutation against the application schema.
+
+        Use the GraphQL schema files in `backend/src/graphql/schema/` as the source of truth
+        for available types, queries, and mutations.
+      operationId: graphql
+      security:
+        - bearerAuth: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphQLRequest'
+            examples:
+              healthQuery:
+                summary: Health query
+                value:
+                  query: 'query Health { health { status } }'
+              loginMutation:
+                summary: Login mutation (example shape)
+                value:
+                  query: 'mutation Login($input: LoginInput!) { login(input: $input) { token user { id email role } } }'
+                  variables:
+                    input:
+                      email: coordinator@example.com
+                      password: password123
+      responses:
+        '200':
+          description: GraphQL response. Errors, if any, are returned in the `errors` array.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphQLResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      health:
+                        status: ok
+                graphqlError:
+                  value:
+                    data: null
+                    errors:
+                      - message: Not authenticated
+                        extensions:
+                          code: UNAUTHENTICATED
+        '400':
+          description: Invalid GraphQL request payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphQLResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token returned by the authentication flow.
+
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: Upload is not implemented yet.
+
+    GraphQLRequest:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query:
+          type: string
+          description: GraphQL query or mutation document.
+        operationName:
+          type: string
+          nullable: true
+          description: Operation name when the document contains multiple operations.
+        variables:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Variables for the GraphQL operation.
+
+    GraphQLError:
+      type: object
+      additionalProperties: true
+      required: [message]
+      properties:
+        message:
+          type: string
+        path:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        extensions:
+          type: object
+          additionalProperties: true
+          properties:
+            code:
+              type: string
+              example: INTERNAL_SERVER_ERROR
+
+    GraphQLResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        data:
+          nullable: true
+          description: Operation result data. Shape depends on the GraphQL operation.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphQLError'
