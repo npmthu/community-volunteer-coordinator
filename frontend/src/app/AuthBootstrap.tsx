@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { apolloClient } from '../lib/apollo-client';
-import {
-  GetCurrentUserDocument,
-  type GetCurrentUserQuery,
-  type GetCurrentUserQueryVariables,
-} from '../generated/graphql';
+import { AuthMeDocument, type AuthMeQuery, type AuthMeQueryVariables } from '../generated/graphql';
 import {
   authError,
   authHydrationStarted,
@@ -15,9 +11,11 @@ import {
   type AuthUser,
 } from './store';
 
-function toAuthUser(me: NonNullable<GetCurrentUserQuery['me']>): AuthUser {
+function toAuthUser(me: NonNullable<AuthMeQuery['me']>): AuthUser {
   return {
     id: me.id,
+    email: me.email,
+    fullName: me.fullName,
     role: me.role,
   };
 }
@@ -49,8 +47,8 @@ export function AuthBootstrap() {
     dispatch(authHydrationStarted());
 
     void apolloClient
-      .query<GetCurrentUserQuery, GetCurrentUserQueryVariables>({
-        query: GetCurrentUserDocument,
+      .query<AuthMeQuery, AuthMeQueryVariables>({
+        query: AuthMeDocument,
         fetchPolicy: 'network-only',
       })
       .then(({ data }) => {
@@ -72,7 +70,6 @@ export function AuthBootstrap() {
 
     return () => {
       cancelled = true;
-      // Allow StrictMode remount / token changes to retry bootstrap.
       if (inflightTokenRef.current === token) {
         inflightTokenRef.current = null;
       }
