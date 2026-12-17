@@ -1,18 +1,13 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-export type UserRole = 'COORDINATOR' | 'VOLUNTEER';
+export type UserRole = 'COORDINATOR' | 'VOLUNTEER' | (string & {});
+export type AuthStatus = 'anonymous' | 'hydrating' | 'authenticated';
 
 export interface AuthUser {
   id: number;
-  email: string;
-  fullName: string;
+  email?: string | null;
+  fullName?: string | null;
   role: UserRole;
-}
-
-export interface AuthState {
-  authenticated: boolean;
-  token: string | null;
-  user: AuthUser | null;
 }
 
 export interface SetCredentialsPayload {
@@ -20,80 +15,141 @@ export interface SetCredentialsPayload {
   user: AuthUser;
 }
 
-const AUTH_TOKEN_STORAGE_KEY = 'nabgives_auth_token';
-const AUTH_USER_STORAGE_KEY = 'nabgives_auth_user';
+interface AuthState {
+  token: string | null;
+  user: AuthUser | null;
+  status: AuthStatus;
+  error: string | null;
+}
 
-export function readStoredAuth(): AuthState {
-  if (typeof window === 'undefined') {
-    return { authenticated: false, token: null, user: null };
-  }
+export const AUTH_TOKEN_STORAGE_KEY = 'cvc.auth.token';
 
+function readStoredToken(): string | null {
+  if (typeof window === 'undefined') return null;
   try {
     const token = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
-    const rawUser = window.localStorage.getItem(AUTH_USER_STORAGE_KEY);
-    if (!token || !rawUser) {
-      return { authenticated: false, token: null, user: null };
-    }
-    const parsedUser = JSON.parse(rawUser) as AuthUser;
-    if (
-      !parsedUser ||
-      typeof parsedUser.email !== 'string' ||
-      typeof parsedUser.role !== 'string'
-    ) {
-      return { authenticated: false, token: null, user: null };
-    }
-    return {
-      authenticated: true,
-      token,
-      user: parsedUser,
-    };
+    return token && token.trim().length > 0 ? token : null;
   } catch {
-    return { authenticated: false, token: null, user: null };
+    return null;
   }
 }
 
-export function writeStoredAuth(token: string, user: AuthUser): void {
+function persistToken(token: string | null) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
-  window.localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user));
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors (private mode/quota); in-memory state still works.
+  }
 }
 
-export function clearStoredAuth(): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
-  window.localStorage.removeItem(AUTH_USER_STORAGE_KEY);
-}
+const storedToken = readStoredToken();
 
-const initialAuthState: AuthState = readStoredAuth();
+const initialAuthState: AuthState = {
+  token: storedToken,
+  user: null,
+  status: storedToken ? 'hydrating' : 'anonymous',
+  error: null,
+};
 
 const authSlice = createSlice({
   name: 'auth',
   initialState: initialAuthState,
   reducers: {
-    setAuthenticated(state, action: PayloadAction<boolean>) {
-      state.authenticated = action.payload;
-      if (!action.payload) {
-        state.token = null;
-        state.user = null;
-        clearStoredAuth();
-      }
+    authHydrationStarted(state) {
+      state.status = 'hydrating';
+      state.error = null;
     },
-    setCredentials(state, action: PayloadAction<SetCredentialsPayload>) {
-      state.authenticated = true;
+    tokenStored(state, action: PayloadAction<string>) {
+      state.token = action.payload;
+      state.user = null;
+      state.status = 'hydrating';
+      state.error = null;
+      persistToken(action.payload);
+    },
+    sessionEstablished(state, action: PayloadAction<SetCredentialsPayload>) {
       state.token = action.payload.token;
       state.user = action.payload.user;
-      writeStoredAuth(action.payload.token, action.payload.user);
+      state.status = 'authenticated';
+      state.error = null;
+      persistToken(action.payload.token);
     },
-    clearAuth(state) {
-      state.authenticated = false;
+    setCredentials(state, action: PayloadAction<SetCredentialsPayload>) {
+      state.token = action.payload.token;
+      state.user = action.payload.user;
+      state.status = 'authenticated';
+      state.error = null;
+      persistToken(action.payload.token);
+    },
+    userHydrated(state, action: PayloadAction<AuthUser>) {
+      state.user = action.payload;
+      state.status = 'authenticated';
+      state.error = null;
+    },
+    authError(state, action: PayloadAction<string | null>) {
+      state.error = action.payload;
+    },
+    clearSession(state) {
       state.token = null;
       state.user = null;
-      clearStoredAuth();
+      state.status = 'anonymous';
+      state.error = null;
+      persistToken(null);
+    },
+    clearAuth(state) {
+      state.token = null;
+      state.user = null;
+      state.status = 'anonymous';
+      state.error = null;
+      persistToken(null);
     },
   },
 });
 
-export const { setAuthenticated, setCredentials, clearAuth } = authSlice.actions;
+export const {
+  authHydrationStarted,
+  tokenStored,
+  sessionEstablished,
+  setCredentials,
+  userHydrated,
+  authError,
+  clearSession,
+  clearAuth,
+} = authSlice.actions;
+
 export const store = configureStore({ reducer: { auth: authSlice.reducer } });
+
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
+
+export function getStoredAuthToken(): string | null {
+  return readStoredToken();
+}
+
+export function selectAuth(state: RootState) {
+  return state.auth;
+}
+
+export function selectAuthToken(state: RootState) {
+  return state.auth.token;
+}
+
+export function selectCurrentUser(state: RootState) {
+  return state.auth.user;
+}
+
+export function selectIsAuthenticated(state: RootState) {
+  return state.auth.status === 'authenticated' && state.auth.user !== null;
+}
+
+export function selectIsCoordinator(state: RootState) {
+  return state.auth.user?.role === 'COORDINATOR';
+}
+
+export function selectAuthStatus(state: RootState) {
+  return state.auth.status;
+}
