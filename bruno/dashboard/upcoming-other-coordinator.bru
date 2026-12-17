@@ -1,0 +1,113 @@
+meta {
+  name: TC32 - Upcoming Events - Coordinator Data Scope
+  type: graphql
+  seq: 32
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherCoordinatorToken}}
+}
+
+body:graphql {
+  query UpcomingTC32 {
+    dashboardOverview(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+
+      upcomingEvents(limit: 5) {
+      eventId
+      title
+      categoryName
+      location
+      address
+      startDate
+      endDate
+      status
+      totalShifts
+      totalQuota
+      assignedCount
+      staffingRate
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Valid upcoming events list", function() {
+    const events = res.getBody().data.dashboardOverview.upcomingEvents;
+    expect(events).to.be.an("array");
+    expect(events.length).to.be.at.most(5);
+    expect(new Set(events.map(e => e.eventId)).size).to.equal(events.length);
+  });
+
+  test("Valid status and start date", function() {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date());
+
+    const get = type => parts.find(p => p.type === type).value;
+    const today = get("year") + "-" + get("month") + "-" + get("day");
+
+    const events = res.getBody().data.dashboardOverview.upcomingEvents;
+
+    events.forEach(e => {
+      expect(e.status).to.equal("UPCOMING");
+      expect(e.startDate >= today).to.equal(true);
+    });
+  });
+
+  test("Correct event ordering", function() {
+    const events = res.getBody().data.dashboardOverview.upcomingEvents;
+
+    for (let i = 1; i < events.length; i++) {
+      const a = events[i - 1];
+      const b = events[i];
+
+      expect(
+        a.startDate < b.startDate ||
+        (a.startDate === b.startDate && a.eventId < b.eventId)
+      ).to.equal(true);
+    }
+  });
+
+  test("Correct staffing data", function() {
+    const events = res.getBody().data.dashboardOverview.upcomingEvents;
+
+    events.forEach(e => {
+      [e.totalShifts, e.totalQuota, e.assignedCount].forEach(n => {
+        expect(Number.isInteger(n) && n >= 0).to.equal(true);
+      });
+
+      const expected = e.totalQuota === 0
+        ? null
+        : Math.round(e.assignedCount / e.totalQuota * 10000) / 100;
+
+      expect(e.staffingRate).to.equal(expected);
+
+      if (e.totalShifts === 0) {
+        expect(e.totalQuota).to.equal(0);
+        expect(e.assignedCount).to.equal(0);
+      }
+    });
+  });
+}

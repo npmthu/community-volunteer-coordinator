@@ -20,6 +20,6 @@ extend type Query {
 
 type Mutation {
   login(email: String!, password: String!): AuthPayload!
-  register(email: String!, password: String!, fullName: String!, role: UserRole = VOLUNTEER): User!
+  register(email: String!, password: String!, fullName: String!): User!
   logout: Boolean!
 }

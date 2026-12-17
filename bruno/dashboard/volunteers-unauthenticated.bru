@@ -1,0 +1,37 @@
+meta {
+  name: TC38 - Volunteers - Unauthenticated
+  type: graphql
+  seq: 38
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query {
+    dashboardVolunteers(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalVolunteers
+      }
+    }
+  }
+}
+
+tests {
+  test("Unauthenticated access is rejected", function() {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+
+    expect(body.errors[0].extensions.code)
+      .to.equal("UNAUTHENTICATED");
+  });
+}

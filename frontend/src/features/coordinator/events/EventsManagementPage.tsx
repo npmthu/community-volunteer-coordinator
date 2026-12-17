@@ -7,9 +7,11 @@ import {
   ChevronRight,
   MapPin,
   Plus,
+  RotateCcw,
   Search,
   SquarePen,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
@@ -20,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/components/Select';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import {
   useGetEventsQuery,
   useGetEventCategoriesQuery,
@@ -83,8 +86,12 @@ export function EventsManagementPage() {
   });
 
   // Chuẩn bị dữ liệu để sử dụng trong giao diện
-  const events = eventsData?.events ?? [];
-  const categories = categoriesData?.eventCategories ?? [];
+  const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
+
+  const categories = useMemo(
+    () => categoriesData?.eventCategories ?? [],
+    [categoriesData?.eventCategories],
+  );
 
   // Mutation xóa Event
   const [deleteEventMutation, { loading: isDeleting }] = useDeleteEventMutation();
@@ -102,15 +109,22 @@ export function EventsManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState<(typeof events)[number] | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 250);
   const today = useMemo(() => getTodayIsoDate(), []);
 
   const locations = useMemo(
     () => [...new Set(events.map((event) => event.location))].sort(),
     [events],
   );
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
 
+  const hasActiveFilter =
+    search.trim().length > 0 ||
+    (location !== '' && location !== 'ALL') ||
+    Boolean(fromDate) ||
+    Boolean(toDate) ||
+    (category !== '' && category !== 'ALL');
+
+  const filtered = useMemo(() => {
     return events.filter((event) => {
       const eventStartDate = event.startDate.slice(0, 10);
       const eventEndDate = event.endDate.slice(0, 10);
@@ -121,12 +135,19 @@ export function EventsManagementPage() {
         (activeTab === 'PRESENT' && eventStartDate <= today && eventEndDate >= today) ||
         (activeTab === 'UPCOMING' && eventStartDate > today);
 
+      const categoryName = event.category?.categoryName ?? '';
       const matchesSearch =
-        !query || `${event.title} ${event.location} ${event.address}`.toLowerCase().includes(query);
+        !debouncedSearch ||
+        `${event.title} ${event.location} ${event.address} ${categoryName}`
+          .toLowerCase()
+          .includes(debouncedSearch);
 
       const matchesLocation = !location || location === 'ALL' || event.location === location;
       const matchesCategory =
-        !category || category === 'ALL' || String(event.categoryId) === category;
+        !category ||
+        category === 'ALL' ||
+        String(event.categoryId) === category ||
+        categoryName === category;
       const matchesFromDate = !fromDate || eventEndDate >= fromDate;
       const matchesToDate = !toDate || eventStartDate <= toDate;
 
@@ -139,7 +160,7 @@ export function EventsManagementPage() {
         matchesToDate
       );
     });
-  }, [events, activeTab, search, location, category, fromDate, toDate, today]);
+  }, [events, activeTab, debouncedSearch, location, category, fromDate, toDate, today]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -150,6 +171,15 @@ export function EventsManagementPage() {
   const showingTo = Math.min(startIndex + PAGE_SIZE, filtered.length);
 
   function resetPage() {
+    setPage(1);
+  }
+
+  function handleResetFilters() {
+    setSearch('');
+    setLocation('');
+    setFromDate('');
+    setToDate('');
+    setCategory('');
     setPage(1);
   }
 
@@ -189,7 +219,7 @@ export function EventsManagementPage() {
           className="absolute inset-0"
           style={{
             backgroundImage:
-              'radial-gradient(circle at top, rgba(88, 112, 92, 0.38), rgba(20, 26, 22, 0.92))',
+              'radial-gradient(circle at top, rgba(88, 112, 92, 0.38),rgba(20, 26, 22, 0.92))',
           }}
         />
         <div className="relative mx-auto max-w-4xl">
@@ -244,8 +274,8 @@ export function EventsManagementPage() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.45fr)_repeat(4,minmax(130px,1fr))]">
-          <div className="relative">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px] flex-[1.45]">
             <input
               aria-label="Search an event"
               value={search}
@@ -254,105 +284,138 @@ export function EventsManagementPage() {
                 resetPage();
               }}
               placeholder="Search an event"
-              className="h-10 w-full rounded-full border border-transparent bg-white pl-4 pr-10 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
+              className="h-10 w-full rounded-full border border-transparent bg-white pl-4 pr-16 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
             />
+            {search.length > 0 && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch('');
+                  resetPage();
+                }}
+                className="absolute right-9 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-[#7A877D] transition hover:bg-[#E2EBE4] hover:text-[#243026]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
             <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A685D]" />
           </div>
 
-          <Select
-            value={location}
-            onValueChange={(value) => {
-              setLocation(value);
-              resetPage();
-            }}
-          >
-            <SelectTrigger
-              aria-label="Location"
-              className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
+          <div className="min-w-[140px] flex-1">
+            <Select
+              value={location}
+              onValueChange={(value) => {
+                setLocation(value);
+                resetPage();
+              }}
             >
-              <SelectValue placeholder="Location" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Locations</SelectItem>
-              {locations.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <input
-            type={fromDate ? 'date' : 'text'}
-            onFocus={(e) => {
-              e.currentTarget.type = 'date';
-            }}
-            onBlur={(e) => {
-              if (!e.currentTarget.value) e.currentTarget.type = 'text';
-            }}
-            placeholder="From Date"
-            aria-label="From Date"
-            value={fromDate}
-            onChange={(event) => {
-              setFromDate(event.target.value);
-              resetPage();
-            }}
-            className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-          />
-
-          <input
-            type={toDate ? 'date' : 'text'}
-            onFocus={(e) => {
-              e.currentTarget.type = 'date';
-            }}
-            onBlur={(e) => {
-              if (!e.currentTarget.value) e.currentTarget.type = 'text';
-            }}
-            placeholder="To Date"
-            aria-label="To Date"
-            min={fromDate || undefined}
-            value={toDate}
-            onChange={(event) => {
-              setToDate(event.target.value);
-              resetPage();
-            }}
-            className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-          />
-
-          <Select
-            value={category}
-            onValueChange={(value) => {
-              setCategory(value);
-              resetPage();
-            }}
-          >
-            <SelectTrigger
-              aria-label="Category"
-              className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
-            >
-              <SelectValue placeholder="Category" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Categories</SelectItem>
-              {categoriesLoading && !categoriesData ? (
-                <SelectItem value="loading" disabled>
-                  Loading categories...
-                </SelectItem>
-              ) : categoriesError && !categoriesData ? (
-                <SelectItem value="error" disabled>
-                  Unable to load categories
-                </SelectItem>
-              ) : (
-                categories.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {item.categoryName}
+              <SelectTrigger
+                aria-label="Location"
+                className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
+              >
+                <SelectValue placeholder="Location" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Locations</SelectItem>
+                {locations.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {item}
                   </SelectItem>
-                ))
-              )}
-            </SelectContent>
-          </Select>
-        </div>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
+          <div className="min-w-[135px] flex-1">
+            <input
+              type={fromDate ? 'date' : 'text'}
+              onFocus={(e) => {
+                e.currentTarget.type = 'date';
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.value) e.currentTarget.type = 'text';
+              }}
+              placeholder="From Date"
+              aria-label="From Date"
+              value={fromDate}
+              onChange={(event) => {
+                setFromDate(event.target.value);
+                resetPage();
+              }}
+              className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
+            />
+          </div>
+
+          <div className="min-w-[135px] flex-1">
+            <input
+              type={toDate ? 'date' : 'text'}
+              onFocus={(e) => {
+                e.currentTarget.type = 'date';
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.value) e.currentTarget.type = 'text';
+              }}
+              placeholder="To Date"
+              aria-label="To Date"
+              min={fromDate || undefined}
+              value={toDate}
+              onChange={(event) => {
+                setToDate(event.target.value);
+                resetPage();
+              }}
+              className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
+            />
+          </div>
+
+          <div className="min-w-[140px] flex-1">
+            <Select
+              value={category}
+              onValueChange={(value) => {
+                setCategory(value);
+                resetPage();
+              }}
+            >
+              <SelectTrigger
+                aria-label="Category"
+                className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
+              >
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="ALL">All Categories</SelectItem>
+
+                {categoriesLoading && !categoriesData ? (
+                  <SelectItem value="__loading__" disabled>
+                    Loading categories...
+                  </SelectItem>
+                ) : categoriesError && !categoriesData ? (
+                  <SelectItem value="__error__" disabled>
+                    Unable to load categories
+                  </SelectItem>
+                ) : (
+                  categories.map((item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.categoryName}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#B8C4BA] bg-white px-4 text-xs font-semibold text-[#243026] transition hover:bg-[#F3F6F4]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+          )}
+        </div>
         <div className="mt-5 hidden grid-cols-[minmax(0,2.2fr)_1.1fr_1.2fr_120px_90px] items-center gap-4 rounded-full bg-[#CBD4CD] px-6 py-3 text-xs font-bold text-[#243026] md:grid">
           <span>Event</span>
           <span>Date</span>
@@ -387,6 +450,16 @@ export function EventsManagementPage() {
               <p className="mt-1 text-sm text-[#5A685D]">
                 Try adjusting your filters or create a new event.
               </p>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#3F5139] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#33422E]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset filters
+                </button>
+              )}
             </div>
           ) : (
             paginatedEvents.map((event) => (

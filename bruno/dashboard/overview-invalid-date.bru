@@ -1,0 +1,40 @@
+meta {
+  name: TC02 - Overview - Invalid Date
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query {
+    dashboardOverview(
+      input: {
+        startDate: "2026-02-30"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalEvents
+      }
+    }
+  }
+}
+
+tests {
+  test("Reject invalid date", function () {
+    const body = res.getBody();
+
+    expect(body.errors).to.be.an("array");
+    expect(body.errors[0].extensions.code)
+      .to.equal("BAD_USER_INPUT");
+  });
+}

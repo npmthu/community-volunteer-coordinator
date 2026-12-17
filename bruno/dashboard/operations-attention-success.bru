@@ -1,0 +1,145 @@
+meta {
+  name: TC46 - Attention Required - Success
+  type: graphql
+  seq: 46
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query OperationsAttentionRequired {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        understaffedShifts
+      }
+
+      attentionRequired(limit: 5) {
+        totalCount
+
+        items {
+          shiftId
+          eventId
+          eventTitle
+          shiftName
+          shiftDate
+          startTime
+          endTime
+          quota
+          assignedCount
+          missingCount
+          staffingRate
+        }
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("Total count matches understaffed KPI", function() {
+    const data =
+      res.getBody().data.dashboardOperations;
+
+    expect(data.attentionRequired.totalCount)
+      .to.equal(data.summary.understaffedShifts);
+  });
+
+  test("Items respect the requested limit", function() {
+    const data =
+      res.getBody().data.dashboardOperations
+        .attentionRequired;
+
+    expect(data.items.length)
+      .to.equal(Math.min(5, data.totalCount));
+  });
+
+  test("All items are understaffed", function() {
+    const items =
+      res.getBody().data.dashboardOperations
+        .attentionRequired.items;
+
+    items.forEach(function(item) {
+      expect(item.assignedCount)
+        .to.be.below(item.quota);
+
+      expect(item.missingCount)
+        .to.be.above(0);
+    });
+  });
+
+  test("Missing count and staffing rate are correct", function() {
+    const items =
+      res.getBody().data.dashboardOperations
+        .attentionRequired.items;
+
+    items.forEach(function(item) {
+      expect(item.missingCount)
+        .to.equal(item.quota - item.assignedCount);
+
+      const expectedRate =
+        Math.round(
+          item.assignedCount / item.quota * 10000
+        ) / 100;
+
+      expect(item.staffingRate)
+        .to.equal(expectedRate);
+    });
+  });
+
+  test("Items are sorted by priority", function() {
+    const items =
+      res.getBody().data.dashboardOperations
+        .attentionRequired.items;
+
+    const sorted = items.slice().sort(function(a, b) {
+      const startA =
+        a.shiftDate + "T" + a.startTime;
+
+      const startB =
+        b.shiftDate + "T" + b.startTime;
+
+      return startA.localeCompare(startB) ||
+        b.missingCount - a.missingCount ||
+        a.shiftId - b.shiftId;
+    });
+
+    expect(items.map(function(item) {
+      return item.shiftId;
+    })).to.deep.equal(sorted.map(function(item) {
+      return item.shiftId;
+    }));
+  });
+
+  test("No duplicate shift IDs", function() {
+    const items =
+      res.getBody().data.dashboardOperations
+        .attentionRequired.items;
+
+    const ids = items.map(function(item) {
+      return item.shiftId;
+    });
+
+    expect(new Set(ids).size)
+      .to.equal(ids.length);
+  });
+}

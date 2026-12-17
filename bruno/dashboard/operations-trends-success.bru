@@ -1,0 +1,166 @@
+meta {
+  name: TC44 - Operations Trends - Success
+  type: graphql
+  seq: 44
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{coordinatorToken}}
+}
+
+body:graphql {
+  query OperationsTrends {
+    dashboardOperations(
+      input: {
+        startDate: "2026-01-01"
+        endDate: "2026-12-31"
+      }
+    ) {
+      summary {
+        totalShifts
+        upcomingShifts
+        understaffedShifts
+      }
+
+      trends {
+        totalShifts {
+          ...TrendFields
+        }
+
+        upcomingShifts {
+          ...TrendFields
+        }
+
+        understaffedShifts {
+          ...TrendFields
+        }
+      }
+    }
+  }
+
+  fragment TrendFields on DashboardTrendSeries {
+    granularity
+
+    points {
+      key
+      label
+      startDate
+      endDate
+      value
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("No GraphQL errors", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+
+  test("All three trends are returned", function() {
+    const trends =
+      res.getBody().data.dashboardOperations.trends;
+
+    expect(trends.totalShifts).to.exist;
+    expect(trends.upcomingShifts).to.exist;
+    expect(trends.understaffedShifts).to.exist;
+  });
+
+  test("All trends have monthly granularity", function() {
+    const trends =
+      res.getBody().data.dashboardOperations.trends;
+
+    Object.values(trends).forEach(function(series) {
+      expect(series.granularity).to.equal("MONTH");
+      expect(series.points.length).to.equal(12);
+    });
+  });
+
+  test("All trend values are non-negative integers", function() {
+    const trends =
+      res.getBody().data.dashboardOperations.trends;
+
+    Object.values(trends).forEach(function(series) {
+      series.points.forEach(function(point) {
+        expect(Number.isInteger(point.value))
+          .to.equal(true);
+
+        expect(point.value).to.be.at.least(0);
+      });
+    });
+  });
+
+  test("All trends have matching time buckets", function() {
+    const trends =
+      res.getBody().data.dashboardOperations.trends;
+
+    const keys = trends.totalShifts.points.map(
+      function(point) {
+        return point.key;
+      }
+    );
+
+    expect(
+      trends.upcomingShifts.points.map(
+        function(point) {
+          return point.key;
+        }
+      )
+    ).to.deep.equal(keys);
+
+    expect(
+      trends.understaffedShifts.points.map(
+        function(point) {
+          return point.key;
+        }
+      )
+    ).to.deep.equal(keys);
+  });
+
+  test("Trend totals match summary KPI values", function() {
+    const data =
+      res.getBody().data.dashboardOperations;
+
+    [
+      "totalShifts",
+      "upcomingShifts",
+      "understaffedShifts"
+    ].forEach(function(metric) {
+      const total = data.trends[metric].points.reduce(
+        function(sum, point) {
+          return sum + point.value;
+        },
+        0
+      );
+
+      expect(total).to.equal(data.summary[metric]);
+    });
+  });
+
+  test("Understaffed <= Upcoming <= Total in each bucket", function() {
+    const trends =
+      res.getBody().data.dashboardOperations.trends;
+
+    trends.totalShifts.points.forEach(
+      function(point, index) {
+        const upcoming =
+          trends.upcomingShifts.points[index].value;
+
+        const understaffed =
+          trends.understaffedShifts.points[index].value;
+
+        expect(upcoming).to.be.at.most(point.value);
+        expect(understaffed).to.be.at.most(upcoming);
+      }
+    );
+  });
+}
