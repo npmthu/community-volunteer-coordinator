@@ -11,10 +11,16 @@ import { AttendancePage } from '../pages/AttendancePage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
+import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
   // Login page: không sử dụng AppLayout
   { path: '/login', element: <LoginPage /> },
+
+  {
+    element: <CoordinatorRoute />,
+    children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
+  },
 
   // Các trang còn lại vẫn sử dụng AppLayout
   {
