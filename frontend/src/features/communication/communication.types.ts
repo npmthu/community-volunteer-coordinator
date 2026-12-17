@@ -1,4 +1,4 @@
-export type MessageTemplateId = 'reminder-before-event' | 'shift-update' | 'thank-you' | 'custom';
+export type MessageTemplateId = 'reminder-before-event' | 'thank-you';
 
 export interface MessageTemplate {
   id: MessageTemplateId;
@@ -29,22 +29,10 @@ export const MESSAGE_TEMPLATES: MessageTemplate[] = [
     body: 'Hi volunteers,\n\nThis is a friendly reminder about your upcoming shift. Please arrive 15 minutes early for check-in and bring a reusable water bottle.\n\nThank you for showing up for our community!',
   },
   {
-    id: 'shift-update',
-    label: 'Shift update / schedule change',
-    subject: 'Important update regarding your shift',
-    body: 'Hi team,\n\nWe have a quick update regarding the schedule or meeting point for your upcoming shift. Please double-check the event details before heading out and reply if you have any questions.',
-  },
-  {
     id: 'thank-you',
     label: 'Thank you after event',
     subject: 'Thank you for volunteering with us!',
     body: 'Hi everyone,\n\nThank you so much for your time and energy at our recent event. Your contribution made a real difference in our community.\n\nWe hope to see you at the next one!',
-  },
-  {
-    id: 'custom',
-    label: 'Custom message',
-    subject: '',
-    body: '',
   },
 ];
 

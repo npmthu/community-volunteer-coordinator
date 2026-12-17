@@ -367,6 +367,12 @@ export function CommunicationPage() {
             />
           </div>
 
+          {isSending && (
+            <p className="mt-4 rounded-xl border border-[#3f5139]/30 bg-[#e5eae6] px-3 py-2 text-sm text-[#3f5139]">
+              Sending message...
+            </p>
+          )}
+
           {formError && (
             <p className="mt-4 rounded-xl border border-[#b94a48]/30 bg-[#f5e3dd] px-3 py-2 text-sm text-[#b94a48]">
               {formError}
