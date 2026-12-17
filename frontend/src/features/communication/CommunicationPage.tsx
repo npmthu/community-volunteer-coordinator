@@ -25,8 +25,31 @@ export function CommunicationPage() {
   const [recipientGroup, setRecipientGroup] = useState('all-volunteers');
   const [sendToAll, setSendToAll] = useState(true);
   const [templateId, setTemplateId] = useState<MessageTemplateId>('reminder-before-event');
-  const [subject, setSubject] = useState(MESSAGE_TEMPLATES[0].subject);
-  const [message, setMessage] = useState(MESSAGE_TEMPLATES[0].body);
+  const selectedEvent = useMemo(
+    () => events.find((ev) => String(ev.id) === selectedEventId),
+    [events, selectedEventId],
+  );
+
+  const selectedTemplate = useMemo(
+    () => MESSAGE_TEMPLATES.find((t) => t.id === templateId) ?? MESSAGE_TEMPLATES[0],
+    [templateId],
+  );
+
+  const eventTitleLabel = selectedEvent?.title ?? '[Event Name]';
+  const eventDateLabel = selectedDate || '[Event Date]';
+
+  const subject = useMemo(
+    () => selectedTemplate.subject.replace(/\{\{eventTitle\}\}/g, eventTitleLabel),
+    [selectedTemplate.subject, eventTitleLabel],
+  );
+
+  const message = useMemo(
+    () =>
+      selectedTemplate.body
+        .replace(/\{\{eventTitle\}\}/g, eventTitleLabel)
+        .replace(/\{\{eventDate\}\}/g, eventDateLabel),
+    [selectedTemplate.body, eventTitleLabel, eventDateLabel],
+  );
 
   const [formError, setFormError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
@@ -59,11 +82,6 @@ export function CommunicationPage() {
 
   const handleTemplateChange = (nextId: MessageTemplateId) => {
     setTemplateId(nextId);
-    const tpl = MESSAGE_TEMPLATES.find((t) => t.id === nextId);
-    if (tpl && nextId !== 'custom') {
-      setSubject(tpl.subject);
-      setMessage(tpl.body);
-    }
     setSuccessNotice(null);
   };
 
@@ -334,10 +352,7 @@ export function CommunicationPage() {
               id="comm-subject"
               type="text"
               value={subject}
-              onChange={(e) => {
-                setSubject(e.target.value);
-                setSuccessNotice(null);
-              }}
+              readOnly
               placeholder="Type here"
               className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             />
@@ -358,10 +373,7 @@ export function CommunicationPage() {
               id="comm-message"
               rows={6}
               value={message}
-              onChange={(e) => {
-                setMessage(e.target.value);
-                setSuccessNotice(null);
-              }}
+              readOnly
               placeholder="Type here"
               className="w-full resize-y rounded-xl border border-[#c6d1c9] bg-[#e5eae6] p-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             />
