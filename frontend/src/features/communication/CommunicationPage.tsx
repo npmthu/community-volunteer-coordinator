@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Calendar, CheckCircle2, ChevronDown, MessageCircle, Send } from 'lucide-react';
+import { Bell, CheckCircle2, ChevronDown, MessageCircle, Send } from 'lucide-react';
 import logo from '@/assets/logo.svg';
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { useGetEventsQuery, useGetShiftsQuery } from '@/generated/graphql';
@@ -114,7 +114,7 @@ export function CommunicationPage() {
         <div className="absolute inset-0 bg-black/55" />
 
         <div className="relative z-10 flex h-full flex-col justify-between pb-8">
-          <header className="pointer-events-auto mx-auto w-full max-w-6xl px-4 pt-4">
+          <header className="pointer-events-auto fixed inset-x-0 top-3 z-30 mx-auto w-full max-w-6xl px-4">
             <nav
               aria-label="Top navigation"
               className="grid h-14 grid-cols-[auto_1fr_auto] items-center gap-4 rounded-full border border-[#e5e9e2] bg-white/95 px-6 text-[#263522] shadow-sm backdrop-blur"
@@ -209,7 +209,7 @@ export function CommunicationPage() {
             </nav>
           </header>
 
-          <div className="mx-auto max-w-4xl px-4 text-center text-white">
+          <div className="mx-auto max-w-4xl px-4 pt-20 text-center text-white">
             <h1
               className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
               style={{ fontFamily: "'Lora', Georgia, serif" }}
@@ -236,7 +236,7 @@ export function CommunicationPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl border border-[#c6d1c9] bg-[#f4f5f0] p-6 shadow-sm sm:p-8"
+          className="rounded-3xl border border-[#c6d1c9] bg-white p-6 shadow-sm sm:p-8"
         >
           <h2 className="mb-6 text-lg font-semibold text-[#243026]">New message</h2>
 
@@ -245,20 +245,17 @@ export function CommunicationPage() {
               Event
             </label>
             <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-              <div className="relative">
-                <input
-                  id="comm-date"
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => {
-                    setSelectedDate(e.target.value);
-                    setSelectedEventId('');
-                  }}
-                  aria-label="Filter events by date"
-                  className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 pr-9 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
-                />
-                <Calendar className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#5a685d]" />
-              </div>
+              <input
+                id="comm-date"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  setSelectedDate(e.target.value);
+                  setSelectedEventId('');
+                }}
+                aria-label="Filter events by date"
+                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+              />
 
               <select
                 value={selectedEventId}
