@@ -15,7 +15,7 @@ import { useCommunication } from './hooks/useCommunication';
 
 export function CommunicationPage() {
   const { data: eventsData, loading: eventsLoading } = useGetEventsQuery();
-  const events = eventsData?.events ?? [];
+  const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
 
   const { sentMessages, isSending, sendMessage } = useCommunication();
 
