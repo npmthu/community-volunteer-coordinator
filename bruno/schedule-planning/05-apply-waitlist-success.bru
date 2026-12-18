@@ -1,0 +1,28 @@
+meta {
+  name: 05 - Waitlist an applicant - success
+  type: graphql
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation WaitlistApplicant {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [{
+      volunteerId: {{volunteer10Id}}
+      shiftId: {{morningShiftId}}
+      from: PENDING
+      to: WAITLISTED
+    }]) { changes { volunteerId shiftId from to } }
+  }
+}
+
+tests {
+  test("Pending application is waitlisted", function() {
+    expect(res.getBody().data.applySchedulePlan.changes[0].to).to.equal("WAITLISTED");
+  });
+}

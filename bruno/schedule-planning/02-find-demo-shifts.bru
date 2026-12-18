@@ -1,0 +1,41 @@
+meta {
+  name: 02 - Find demo shifts and volunteers
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  query DemoPlanningReferences {
+    shifts(eventId: {{planningEventId}}) { id shiftName }
+    volunteers(page: { page: 1, limit: 100 }) { items { id email } }
+  }
+}
+
+script:post-response {
+  const body = res.getBody().data;
+  const shiftIds = {};
+  body.shifts.forEach((shift) => { shiftIds[shift.shiftName] = shift.id; });
+  bru.setVar("morningShiftId", shiftIds["Morning clean-up"]);
+  bru.setVar("afternoonShiftId", shiftIds["Afternoon clean-up"]);
+  bru.setVar("medicalShiftId", shiftIds["Medical tent"]);
+  bru.setVar("changedRequirementShiftId", shiftIds["Requirement change example"]);
+  bru.setVar("firstAidSupportShiftId", shiftIds["First Aid support"]);
+  body.volunteers.items.forEach((volunteer) => {
+    const match = volunteer.email.match(/^volunteer(\d+)@example\.com$/);
+    if (match) bru.setVar(`volunteer${match[1]}Id`, volunteer.id);
+  });
+}
+
+tests {
+  test("Demo shifts and seeded volunteers were found", function() {
+    const body = res.getBody().data;
+    expect(body.shifts).to.have.lengthOf(5);
+    expect(body.volunteers.items.length).to.be.at.least(10);
+  });
+}

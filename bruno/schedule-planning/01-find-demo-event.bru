@@ -1,0 +1,37 @@
+meta {
+  name: 01 - Find REVIEW demo event
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  query DemoPlanningEvent {
+    events {
+      id
+      title
+      applicationMode
+    }
+  }
+}
+
+script:post-response {
+  const events = res.getBody().data.events;
+  const demo = events.find((event) => event.title === "Schedule Planning Demo");
+  if (demo) bru.setVar("planningEventId", demo.id);
+  const instant = events.find((event) => event.title === "Community Clean-up");
+  if (instant) bru.setVar("instantEventId", instant.id);
+}
+
+tests {
+  test("Seeded REVIEW demo event is available", function() {
+    const event = res.getBody().data.events.find((item) => item.title === "Schedule Planning Demo");
+    expect(event).to.be.an("object");
+    expect(event.applicationMode).to.equal("REVIEW");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 03 - Plan REVIEW event - success
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  query PlanDemoEvent {
+    planEventSchedule(eventId: {{planningEventId}}) {
+      changes { volunteerId shiftId from to reasonCode }
+      issues { type shiftIds volunteerIds facts }
+      metrics { shiftsConsidered confirmed waitlisted undecided issues }
+    }
+  }
+}
+
+tests {
+  test("Planner returns the REVIEW event plan", function() {
+    const plan = res.getBody().data.planEventSchedule;
+    expect(plan.changes.length).to.be.greaterThan(0);
+    expect(plan.metrics.shiftsConsidered).to.equal(5);
+  });
+}
