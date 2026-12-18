@@ -125,6 +125,37 @@ describe('validateDecisions', () => {
     ]);
   });
 
+  it('keeps default eligibility behavior and permits only explicitly waived requirements', () => {
+    const snapshot = input({
+      shifts: [shift(1, { requiredSkillIds: [3, 4], expRequired: true })],
+      volunteers: [volunteer(1, { skillIds: [], attendedCount: 0 })],
+      schedules: [{ volunteerId: 1, shiftId: 1, status: 'PENDING', appliedAt }],
+    });
+    const decision = [
+      {
+        volunteerId: 1,
+        shiftId: 1,
+        from: 'PENDING' as const,
+        to: 'CONFIRMED' as const,
+        reasonCode: 'FIRST_COME' as const,
+      },
+    ];
+
+    expect(validateDecisions(snapshot, decision).violations.map((item) => item.code)).toEqual([
+      'INELIGIBLE_CONFIRMATION',
+    ]);
+    expect(
+      validateDecisions(snapshot, decision, [
+        {
+          volunteerId: 1,
+          shiftId: 1,
+          waivedSkillIds: [3],
+          waiveExperience: true,
+        },
+      ]).violations[0].facts,
+    ).toContain('missing skills: 4');
+  });
+
   it('rejects over-quota plans', () => {
     const snapshot = input({
       schedules: [
