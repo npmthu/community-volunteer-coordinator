@@ -75,6 +75,7 @@ mutation SignUpForShift($shiftId: Int!) {
     volunteerId
     shiftId
     status
+    eligibilityWarnings
     shift {
       id
       eventId

@@ -55,7 +55,7 @@ export function createSchedulesService(prisma: PrismaClient) {
         orderBy: [{ shiftId: 'asc' }, { createdAt: 'desc' }],
       });
 
-      return records.map(formatScheduleRecord);
+      return records.map((record) => formatScheduleRecord(record));
     },
 
     async getById(volunteerId: number, shiftId: number) {

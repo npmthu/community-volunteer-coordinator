@@ -131,12 +131,14 @@ export function EventDetailPage() {
     setApplyingShiftId(shiftId);
     setPageError('');
     try {
-      await signUpForShift({ variables: { shiftId } });
+      const result = await signUpForShift({ variables: { shiftId } });
       await Promise.all([refetch(), canApply ? refetchMyShifts() : Promise.resolve()]);
       setToastMessage(
-        event?.applicationMode === 'REVIEW'
-          ? 'Application sent. The coordinator reviews applications.'
-          : 'You are signed up for this shift.',
+        result.data?.signUpForShift.eligibilityWarnings.length
+          ? `${result.data.signUpForShift.eligibilityWarnings.join(' ')} Your application was sent for coordinator review.`
+          : event?.applicationMode === 'REVIEW'
+            ? 'Application sent. The coordinator reviews applications.'
+            : 'You are signed up for this shift.',
       );
     } catch (applyError) {
       setPageError(getErrorMessage(applyError));

@@ -78,7 +78,7 @@ export function createApplyService(
     };
   }
 
-  async function requireEligibleVolunteer(
+  async function getEligibilityIssues(
     client: Parameters<typeof repository.loadEligibility>[0],
     userId: number,
     shift: NonNullable<Awaited<ReturnType<typeof repository.findShift>>>,
@@ -93,6 +93,24 @@ export function createApplyService(
       },
       toPlanShift(shift, eligibility.requiredSkillIds),
     );
+    return issues;
+  }
+
+  function formatEligibilityWarnings(issues: ReturnType<typeof checkEligibility>) {
+    return issues.flatMap((issue) => {
+      if (issue.code === 'MISSING_SKILLS') {
+        return issue.skillIds.map(
+          (skillId) => `This shift requires skill ${skillId}; the coordinator decides.`,
+        );
+      }
+      if (issue.code === 'NO_EXPERIENCE') {
+        return ['This shift requires prior experience; the coordinator decides.'];
+      }
+      return [];
+    });
+  }
+
+  function rejectIneligible(issues: ReturnType<typeof checkEligibility>): void {
     if (issues.length > 0) {
       const skills = issues.find((issue) => issue.code === 'MISSING_SKILLS');
       const facts = [
@@ -115,9 +133,10 @@ export function createApplyService(
       const validShiftId = validateShiftId(shiftId);
       const user = await requireActiveVolunteer(ctx);
       const shift = requireEligibleShift(await repository.findShift(validShiftId));
-      await requireEligibleVolunteer(prisma, user.userId, shift);
+      const initialIssues = await getEligibilityIssues(prisma, user.userId, shift);
+      if (shift.event.applicationMode !== ApplicationMode.REVIEW) rejectIneligible(initialIssues);
 
-      const schedule = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx) => {
         await repository.lockUser(tx, user.userId);
         const status = await repository.findUserStatusInTransaction(tx, user.userId);
         if (!status || status.status !== UserStatus.ACTIVE) {
@@ -127,7 +146,10 @@ export function createApplyService(
         const lockedShift = requireEligibleShift(
           await repository.findShiftInTransaction(tx, validShiftId),
         );
-        await requireEligibleVolunteer(tx, user.userId, lockedShift);
+        const eligibilityIssues = await getEligibilityIssues(tx, user.userId, lockedShift);
+        if (lockedShift.event.applicationMode !== ApplicationMode.REVIEW) {
+          rejectIneligible(eligibilityIssues);
+        }
 
         const existing = await repository.findSchedule(tx, user.userId, validShiftId);
         if (
@@ -135,7 +157,7 @@ export function createApplyService(
           existing?.status === ScheduleStatus.PENDING ||
           existing?.status === ScheduleStatus.WAITLISTED
         ) {
-          return existing;
+          return { schedule: existing, warnings: formatEligibilityWarnings(eligibilityIssues) };
         }
 
         if (lockedShift.event.applicationMode === ApplicationMode.REVIEW) {
@@ -150,7 +172,15 @@ export function createApplyService(
               'MAX_ACTIVE_SCHEDULES',
             );
           }
-          return repository.activateOrCreate(tx, user.userId, validShiftId, ScheduleStatus.PENDING);
+          return {
+            schedule: await repository.activateOrCreate(
+              tx,
+              user.userId,
+              validShiftId,
+              ScheduleStatus.PENDING,
+            ),
+            warnings: formatEligibilityWarnings(eligibilityIssues),
+          };
         }
 
         if ((await repository.countActive(tx, validShiftId)) >= lockedShift.quota) {
@@ -164,10 +194,18 @@ export function createApplyService(
         if (sameDay.some((entry) => overlaps(entry.shift, lockedShift))) {
           throw conflict('This shift overlaps another active signup.', 'TIME_OVERLAP');
         }
-        return repository.activateOrCreate(tx, user.userId, validShiftId, ScheduleStatus.CONFIRMED);
+        return {
+          schedule: await repository.activateOrCreate(
+            tx,
+            user.userId,
+            validShiftId,
+            ScheduleStatus.CONFIRMED,
+          ),
+          warnings: [],
+        };
       });
 
-      return formatScheduleRecord(schedule);
+      return formatScheduleRecord(result.schedule, result.warnings);
     },
 
     async cancelSignup(
@@ -220,7 +258,7 @@ export function createApplyService(
           return true;
         })
         .sort((a, b) => shiftStartInstant(a.shift).getTime() - shiftStartInstant(b.shift).getTime())
-        .map(formatScheduleRecord);
+        .map((schedule) => formatScheduleRecord(schedule));
     },
   };
 }

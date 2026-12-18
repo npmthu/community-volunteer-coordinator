@@ -234,6 +234,25 @@ describe('apply service', () => {
     expect(repository.findActiveForVolunteerOnDate).not.toHaveBeenCalled();
   });
 
+  it('accepts REVIEW applications with eligibility warnings', async () => {
+    const reviewEvent = { ...event, applicationMode: ApplicationMode.REVIEW };
+    const reviewShift = { ...shift, event: reviewEvent };
+    const { service, repository } = setup({
+      findShift: vi.fn().mockResolvedValue(reviewShift),
+      findShiftInTransaction: vi.fn().mockResolvedValue(reviewShift),
+      loadEligibility: vi
+        .fn()
+        .mockResolvedValue({ requiredSkillIds: [3], skillIds: [], attendedCount: 0 }),
+      activateOrCreate: vi.fn().mockResolvedValue(schedule(ScheduleStatus.PENDING)),
+    });
+
+    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({
+      status: 'PENDING',
+      eligibilityWarnings: ['This shift requires skill 3; the coordinator decides.'],
+    });
+    expect(repository.activateOrCreate).toHaveBeenCalledOnce();
+  });
+
   it('caps REVIEW applications at five active schedules per event', async () => {
     const reviewEvent = { ...event, applicationMode: ApplicationMode.REVIEW };
     const reviewShift = { ...shift, event: reviewEvent };

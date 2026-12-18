@@ -22,6 +22,7 @@ type Schedule {
   volunteer: User
   shift: ScheduleShift
   attendanceStatus: AttendanceStatus
+  eligibilityWarnings: [String!]!
 }
 
 type ScheduleShift {
