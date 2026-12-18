@@ -155,6 +155,34 @@ export function createSchedulePlanningService(
     throw badUserInput('Schedule plan is stale or violates scheduling rules.', code);
   }
 
+  function summarizeApplied(input: PlanInput, changes: PlanChange[]): PlanResult {
+    const consideredShiftIds = new Set(
+      input.shifts.filter((shift) => shift.startsAt > input.now).map((shift) => shift.id),
+    );
+    const plannableKeys = new Set(
+      input.schedules
+        .filter(
+          (schedule) =>
+            consideredShiftIds.has(schedule.shiftId) &&
+            (schedule.status === 'PENDING' || schedule.status === 'WAITLISTED'),
+        )
+        .map((schedule) => `${schedule.volunteerId}:${schedule.shiftId}`),
+    );
+    const appliedKeys = new Set(changes.map((change) => `${change.volunteerId}:${change.shiftId}`));
+
+    return {
+      changes,
+      issues: [],
+      metrics: {
+        shiftsConsidered: consideredShiftIds.size,
+        confirmed: changes.filter((change) => change.to === 'CONFIRMED').length,
+        waitlisted: changes.filter((change) => change.to === 'WAITLISTED').length,
+        undecided: [...plannableKeys].filter((key) => !appliedKeys.has(key)).length,
+        issues: 0,
+      },
+    };
+  }
+
   return {
     async plan(eventId: number, actor: PlanningActor): Promise<PlanResult> {
       const input = await loadSnapshot(prisma, eventId, actor);
@@ -185,7 +213,7 @@ export function createSchedulePlanningService(
           );
         }
 
-        return planSchedules(input);
+        return summarizeApplied(input, changes);
       });
     },
   };

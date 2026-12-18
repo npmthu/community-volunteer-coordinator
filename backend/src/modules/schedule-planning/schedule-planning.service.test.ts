@@ -141,6 +141,30 @@ describe('createSchedulePlanningService', () => {
     ]);
   });
 
+  it('returns only the submitted decisions from the apply mutation', async () => {
+    const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
+
+    const result = await service.apply(1, [decision(2, { to: 'WAITLISTED' })], actor);
+
+    expect(result.changes).toEqual([
+      {
+        volunteerId: 2,
+        shiftId: 1,
+        from: 'PENDING',
+        to: 'WAITLISTED',
+        reasonCode: 'FIRST_COME',
+      },
+    ]);
+    expect(result.issues).toEqual([]);
+    expect(result.metrics).toEqual({
+      shiftsConsidered: 1,
+      confirmed: 0,
+      waitlisted: 1,
+      undecided: 1,
+      issues: 0,
+    });
+  });
+
   it('rejects a stale plan before writing any status', async () => {
     const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
 
