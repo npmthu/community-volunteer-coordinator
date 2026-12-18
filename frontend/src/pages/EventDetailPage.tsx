@@ -8,7 +8,15 @@ import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { type Shift, ShiftFormDialog } from '../features/shifts/components/ShiftFormDialog';
 import { ShiftTable } from '../features/shifts/components/ShiftTable';
 import { getErrorMessage } from '../features/shifts/utils/shiftErrors';
-import { useDeleteShiftMutation, useGetShiftsQuery } from '../generated/graphql';
+import {
+  useDeleteShiftMutation,
+  useGetCurrentUserQuery,
+  useGetEventQuery,
+  useGetMyShiftsQuery,
+  useGetShiftsQuery,
+  useSignUpForShiftMutation,
+} from '../generated/graphql';
+import { PlanSchedulesDrawer } from '../features/schedule-planning/PlanSchedulesDrawer';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -27,6 +35,26 @@ export function EventDetailPage() {
 
   const [deletingShiftId, setDeletingShiftId] = useState<number | null>(null);
   const [pageError, setPageError] = useState('');
+  const [toastMessage, setToastMessage] = useState('');
+  const [applyingShiftId, setApplyingShiftId] = useState<number | null>(null);
+  const [planDrawerOpen, setPlanDrawerOpen] = useState(false);
+
+  const { data: eventData, loading: eventLoading } = useGetEventQuery({
+    variables: { id: isValidId ? eventId : 0 },
+    skip: !isValidId,
+    fetchPolicy: 'cache-and-network',
+  });
+  const event = eventData?.event;
+  const { data: currentUserData } = useGetCurrentUserQuery({ fetchPolicy: 'cache-and-network' });
+  const currentUser = currentUserData?.me;
+  const canManage = Boolean(
+    currentUser?.role === 'COORDINATOR' && event?.coordinatorId === currentUser.id,
+  );
+  const canApply = currentUser?.role === 'VOLUNTEER';
+  const { data: myShiftsData, refetch: refetchMyShifts } = useGetMyShiftsQuery({
+    skip: !canApply,
+    fetchPolicy: 'cache-and-network',
+  });
 
   const { data, loading, error, refetch } = useGetShiftsQuery({
     variables: { eventId },
@@ -35,8 +63,21 @@ export function EventDetailPage() {
   });
 
   const [deleteShift, { loading: deleting }] = useDeleteShiftMutation();
+  const [signUpForShift] = useSignUpForShiftMutation();
 
   const shifts = useMemo(() => data?.shifts ?? [], [data]);
+  const viewerStatusByShift = useMemo(
+    () =>
+      new Map(
+        (myShiftsData?.myShifts ?? [])
+          .filter((schedule) => schedule.shift?.eventId === eventId)
+          .map((schedule) => [schedule.shiftId, schedule.status]),
+      ),
+    [eventId, myShiftsData],
+  );
+  const hasReviewApplications = shifts.some(
+    (shift) => shift.pendingCount > 0 || shift.waitlistedCount > 0,
+  );
 
   const filteredShifts = useMemo(() => {
     return shifts.filter(
@@ -86,6 +127,24 @@ export function EventDetailPage() {
     await reload();
   }
 
+  async function handleApply(shiftId: number) {
+    setApplyingShiftId(shiftId);
+    setPageError('');
+    try {
+      await signUpForShift({ variables: { shiftId } });
+      await Promise.all([refetch(), canApply ? refetchMyShifts() : Promise.resolve()]);
+      setToastMessage(
+        event?.applicationMode === 'REVIEW'
+          ? 'Application sent. The coordinator reviews applications.'
+          : 'You are signed up for this shift.',
+      );
+    } catch (applyError) {
+      setPageError(getErrorMessage(applyError));
+    } finally {
+      setApplyingShiftId(null);
+    }
+  }
+
   if (!isValidId) {
     return (
       <section className="mx-auto max-w-6xl px-6 py-20">
@@ -93,6 +152,29 @@ export function EventDetailPage() {
 
         <Link to="/events" className="mt-4 inline-block text-emerald-800 underline">
           Back to Events
+        </Link>
+      </section>
+    );
+  }
+
+  if (eventLoading && !event) {
+    return (
+      <section className="mx-auto max-w-6xl px-6 py-20">
+        <p role="status" aria-live="polite" className="text-slate-600">
+          Loading event…
+        </p>
+      </section>
+    );
+  }
+
+  if (!event) {
+    return (
+      <section className="mx-auto max-w-6xl px-6 py-20">
+        <p role="alert" className="text-red-700">
+          Event could not be loaded.
+        </p>
+        <Link to="/events" className="mt-4 inline-block underline">
+          Back to events
         </Link>
       </section>
     );
@@ -110,14 +192,18 @@ export function EventDetailPage() {
               Coordinator workspace
             </p>
 
-            <h1 className="mt-3 text-4xl font-bold tracking-wide">SHIFTS</h1>
+            <h1 className="mt-3 text-4xl font-bold tracking-wide">{event.title}</h1>
 
-            <p className="mt-3 text-base text-white/85">Manage and track volunteer shifts</p>
+            <p className="mt-3 text-base text-white/85">
+              {canManage
+                ? 'Manage and track volunteer shifts'
+                : 'Explore and apply to volunteer shifts'}
+            </p>
           </div>
         </div>
 
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          {/* Back button and Create Shift */}
+          {/* Back button and coordinator actions */}
           <div className="flex flex-wrap items-center justify-between gap-4 py-5">
             <Link
               to="/events"
@@ -126,13 +212,47 @@ export function EventDetailPage() {
               ← Back to Events
             </Link>
 
-            <Button
-              onClick={() => setFormDialog({ shift: null })}
-              className="rounded-full bg-[#365b35] px-6 text-white hover:bg-[#29472a]"
-            >
-              + Create Shift
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              {canManage && event.applicationMode === 'REVIEW' && (
+                <Button
+                  variant="outline"
+                  disabled={!hasReviewApplications}
+                  title={
+                    hasReviewApplications
+                      ? undefined
+                      : 'There are no pending or waitlisted applications to plan.'
+                  }
+                  onClick={() => setPlanDrawerOpen(true)}
+                >
+                  Plan schedules
+                </Button>
+              )}
+              {canManage && (
+                <Button
+                  onClick={() => setFormDialog({ shift: null })}
+                  className="rounded-full bg-[#365b35] px-6 text-white hover:bg-[#29472a]"
+                >
+                  + Create Shift
+                </Button>
+              )}
+            </div>
           </div>
+
+          {canApply && event.applicationMode === 'REVIEW' && (
+            <p className="mb-4 rounded-xl bg-white p-3 text-sm text-slate-600">
+              The coordinator reviews applications before confirming shifts.
+            </p>
+          )}
+
+          {toastMessage && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"
+            >
+              {toastMessage}
+            </p>
+          )}
 
           {/* Search and date filter (dùng chung SearchFilterBar + date input) */}
           <div className="mb-5">
@@ -186,6 +306,12 @@ export function EventDetailPage() {
             totalCount={shifts.length}
             loading={loading}
             hasError={Boolean(error)}
+            canManage={canManage}
+            canApply={canApply}
+            applicationMode={event.applicationMode}
+            viewerStatusByShift={viewerStatusByShift}
+            applyingShiftId={applyingShiftId}
+            onApply={(shiftId) => void handleApply(shiftId)}
             onEdit={(shift) => setFormDialog({ shift })}
             onDelete={(shift) => setDeletingShiftId(shift.id)}
           />
@@ -205,6 +331,18 @@ export function EventDetailPage() {
           onSaved={handleSaved}
         />
       )}
+
+      <PlanSchedulesDrawer
+        open={planDrawerOpen}
+        eventId={eventId}
+        shifts={shifts}
+        onClose={() => setPlanDrawerOpen(false)}
+        onApplied={async () => {
+          setPlanDrawerOpen(false);
+          setToastMessage('Schedule plan applied successfully.');
+          await Promise.all([refetch(), canApply ? refetchMyShifts() : Promise.resolve()]);
+        }}
+      />
 
       {/* Delete confirmation dialog */}
       <ConfirmDialog
