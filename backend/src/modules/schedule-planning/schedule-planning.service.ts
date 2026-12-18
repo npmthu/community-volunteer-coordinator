@@ -156,6 +156,22 @@ export function createSchedulePlanningService(
   }
 
   function summarizeApplied(input: PlanInput, changes: PlanChange[]): PlanResult {
+    const plannedReasons = new Map(
+      planSchedules(input).changes.map((change) => [
+        `${change.volunteerId}:${change.shiftId}`,
+        change,
+      ]),
+    );
+    const reportedChanges = changes.map((change) => {
+      if (change.to !== 'WAITLISTED') return change;
+
+      const planned = plannedReasons.get(`${change.volunteerId}:${change.shiftId}`);
+      return {
+        ...change,
+        reasonCode:
+          planned?.to === 'WAITLISTED' ? planned.reasonCode : ('COORDINATOR_REVIEW' as const),
+      };
+    });
     const consideredShiftIds = new Set(
       input.shifts.filter((shift) => shift.startsAt > input.now).map((shift) => shift.id),
     );
@@ -168,15 +184,17 @@ export function createSchedulePlanningService(
         )
         .map((schedule) => `${schedule.volunteerId}:${schedule.shiftId}`),
     );
-    const appliedKeys = new Set(changes.map((change) => `${change.volunteerId}:${change.shiftId}`));
+    const appliedKeys = new Set(
+      reportedChanges.map((change) => `${change.volunteerId}:${change.shiftId}`),
+    );
 
     return {
-      changes,
+      changes: reportedChanges,
       issues: [],
       metrics: {
         shiftsConsidered: consideredShiftIds.size,
-        confirmed: changes.filter((change) => change.to === 'CONFIRMED').length,
-        waitlisted: changes.filter((change) => change.to === 'WAITLISTED').length,
+        confirmed: reportedChanges.filter((change) => change.to === 'CONFIRMED').length,
+        waitlisted: reportedChanges.filter((change) => change.to === 'WAITLISTED').length,
         undecided: [...plannableKeys].filter((key) => !appliedKeys.has(key)).length,
         issues: 0,
       },

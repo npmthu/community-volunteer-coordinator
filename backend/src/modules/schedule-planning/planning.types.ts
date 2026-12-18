@@ -12,6 +12,7 @@ export interface PlanShift {
 
 export interface PlanVolunteer {
   id: number;
+  active: boolean;
   skillIds: number[];
   attendedCount: number;
 }
@@ -38,7 +39,11 @@ export interface PlanInput {
 }
 
 export type ReasonCode =
-  'FIRST_COME' | 'SHIFT_FULL' | 'OVERLAP_WITH_CONFIRMED' | 'PROMOTED_FROM_WAITLIST';
+  | 'FIRST_COME'
+  | 'SHIFT_FULL'
+  | 'OVERLAP_WITH_CONFIRMED'
+  | 'PROMOTED_FROM_WAITLIST'
+  | 'COORDINATOR_REVIEW';
 
 export interface PlanChange {
   volunteerId: number;

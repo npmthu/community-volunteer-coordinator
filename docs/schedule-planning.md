@@ -25,6 +25,8 @@ then by `volunteerId` ascending. A waitlisted application promoted into a free
 slot records `PROMOTED_FROM_WAITLIST`; a pending application that takes a free
 slot records `FIRST_COME`. Pending applications that cannot be confirmed become
 `WAITLISTED` with `SHIFT_FULL` or `OVERLAP_WITH_CONFIRMED`.
+If a coordinator manually waitlists an application that the planner would have
+confirmed, the applied change is labeled `COORDINATOR_REVIEW`.
 
 ## GraphQL
 
