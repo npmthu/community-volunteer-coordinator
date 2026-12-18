@@ -16,9 +16,11 @@ import {
   useGetEventQuery,
   useGetEventCategoriesQuery,
   useGetCurrentUserQuery,
+  useGetEventScheduleExistenceQuery,
   useCreateEventMutation,
   useUpdateEventMutation,
 } from '@/generated/graphql';
+import { Tooltip } from '@/shared/components/Tooltip';
 
 const EVENT_STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Draft' },
@@ -42,6 +44,7 @@ const eventFormSchema = z
     startDate: z.string().min(1, 'Start date is required.'),
     endDate: z.string().min(1, 'End date is required.'),
     status: z.enum(['DRAFT', 'UPCOMING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
+    applicationMode: z.enum(['INSTANT', 'REVIEW']),
   })
   .refine((data) => !data.startDate || !data.endDate || data.endDate >= data.startDate, {
     message: 'End date must be on or after start date.',
@@ -86,6 +89,20 @@ export function EventFormPage() {
   });
 
   const existing = eventData?.event;
+  const {
+    data: scheduleExistenceData,
+    loading: scheduleExistenceLoading,
+    error: scheduleExistenceError,
+    refetch: refetchScheduleExistence,
+  } = useGetEventScheduleExistenceQuery({
+    variables: { eventId: eventId ?? 0 },
+    skip: !isValidEventId,
+    fetchPolicy: 'cache-and-network',
+  });
+  const hasSchedules = Boolean(existing && scheduleExistenceData?.schedules.length);
+  const applicationModeLocked = Boolean(
+    existing && (hasSchedules || scheduleExistenceLoading || scheduleExistenceError),
+  );
 
   const [createEventMutation, { loading: isCreating }] = useCreateEventMutation();
   const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
@@ -110,6 +127,7 @@ export function EventFormPage() {
       startDate: '',
       endDate: '',
       status: 'DRAFT',
+      applicationMode: 'INSTANT',
     },
   });
 
@@ -125,6 +143,7 @@ export function EventFormPage() {
       startDate: existing.startDate.slice(0, 10),
       endDate: existing.endDate.slice(0, 10),
       status: existing.status,
+      applicationMode: existing.applicationMode,
     });
   }, [existing, reset]);
 
@@ -159,6 +178,7 @@ export function EventFormPage() {
       startDate: values.startDate,
       endDate: values.endDate,
       status: values.status,
+      applicationMode: values.applicationMode,
     };
 
     try {
@@ -412,6 +432,72 @@ export function EventFormPage() {
               <p className="mt-1 text-xs font-medium text-red-600">{errors.endDate.message}</p>
             )}
           </div>
+        </div>
+
+        <div>
+          <div className="flex items-center gap-2">
+            <label className={labelClass} htmlFor="event-application-mode">
+              Volunteer applications
+            </label>
+            {applicationModeLocked && (
+              <Tooltip
+                content={
+                  hasSchedules
+                    ? 'Application mode cannot change after schedules exist.'
+                    : 'Application mode is locked until schedule availability can be checked.'
+                }
+              >
+                <span
+                  tabIndex={0}
+                  aria-label="Application mode is locked because schedules exist"
+                  className="cursor-help rounded-full border border-slate-300 px-1.5 text-xs text-slate-500"
+                >
+                  i
+                </span>
+              </Tooltip>
+            )}
+          </div>
+          <Controller
+            name="applicationMode"
+            control={control}
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={field.onChange}
+                disabled={applicationModeLocked}
+              >
+                <SelectTrigger
+                  id="event-application-mode"
+                  className="mt-1.5 h-11 w-full rounded-xl border-slate-200 bg-white px-3 text-sm"
+                  aria-describedby="event-application-mode-help"
+                >
+                  <SelectValue placeholder="Select application mode" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="INSTANT">Instant sign-up</SelectItem>
+                  <SelectItem value="REVIEW">Review applications</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <p id="event-application-mode-help" className="mt-1.5 text-xs text-slate-500">
+            {applicationModeLocked
+              ? scheduleExistenceError
+                ? 'Unable to check schedules. Retry before changing this setting.'
+                : scheduleExistenceLoading
+                  ? 'Checking existing schedules…'
+                  : 'Instant sign-up confirms volunteers right away. Review applications lets a coordinator approve each application.'
+              : 'Instant sign-up confirms volunteers right away. Review applications lets a coordinator approve each application.'}
+          </p>
+          {scheduleExistenceError && (
+            <button
+              type="button"
+              onClick={() => void refetchScheduleExistence()}
+              className="mt-1 text-xs font-semibold text-blue-700 underline underline-offset-2"
+            >
+              Retry schedule check
+            </button>
+          )}
         </div>
 
         <div>
