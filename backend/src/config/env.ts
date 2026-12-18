@@ -23,6 +23,7 @@ const envSchema = z.object({
     .transform((value) => resolve(value))
     .default(resolve(fileURLToPath(new URL('../../uploads/', import.meta.url)))),
   CANCEL_DEADLINE_HOURS: z.coerce.number().finite().min(0).default(24),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   SMTP_HOST: z.string().default('smtp.gmail.com'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
   SMTP_USER: z.string().email().optional(),

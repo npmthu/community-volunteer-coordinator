@@ -1,5 +1,6 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
+export type UserRole = 'COORDINATOR' | 'VOLUNTEER' | (string & {});
 export type AuthStatus = 'anonymous' | 'hydrating' | 'authenticated';
 
 export interface AuthUser {
@@ -8,7 +9,12 @@ export interface AuthUser {
   fullName?: string | null;
   phone?: string | null;
   avatarUrl?: string | null;
-  role: string;
+  role: UserRole;
+}
+
+export interface SetCredentialsPayload {
+  token: string;
+  user: AuthUser;
 }
 
 interface AuthState {
@@ -67,7 +73,14 @@ const authSlice = createSlice({
       state.error = null;
       persistToken(action.payload);
     },
-    sessionEstablished(state, action: PayloadAction<{ token: string; user: AuthUser }>) {
+    sessionEstablished(state, action: PayloadAction<SetCredentialsPayload>) {
+      state.token = action.payload.token;
+      state.user = action.payload.user;
+      state.status = 'authenticated';
+      state.error = null;
+      persistToken(action.payload.token);
+    },
+    setCredentials(state, action: PayloadAction<SetCredentialsPayload>) {
       state.token = action.payload.token;
       state.user = action.payload.user;
       state.status = 'authenticated';
@@ -89,6 +102,13 @@ const authSlice = createSlice({
       state.error = null;
       persistToken(null);
     },
+    clearAuth(state) {
+      state.token = null;
+      state.user = null;
+      state.status = 'anonymous';
+      state.error = null;
+      persistToken(null);
+    },
   },
 });
 
@@ -96,9 +116,11 @@ export const {
   authHydrationStarted,
   tokenStored,
   sessionEstablished,
+  setCredentials,
   userHydrated,
   authError,
   clearSession,
+  clearAuth,
 } = authSlice.actions;
 
 export const store = configureStore({ reducer: { auth: authSlice.reducer } });
