@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
+// import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
@@ -117,7 +117,7 @@ export function AttendancePage() {
         <div className="absolute inset-0 bg-black/55" />
 
         <div className="relative z-10 flex h-full flex-col justify-between pb-8">
-          <AttendanceNavbar />
+          {/* <AttendanceNavbar /> */}
 
           <div className="mx-auto max-w-4xl px-4 text-center text-white">
             <h1
