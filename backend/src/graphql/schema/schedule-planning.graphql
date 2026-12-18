@@ -3,6 +3,7 @@ enum PlanReasonCode {
   SHIFT_FULL
   OVERLAP_WITH_CONFIRMED
   PROMOTED_FROM_WAITLIST
+  COORDINATOR_REVIEW
 }
 
 enum PlanIssueType {
