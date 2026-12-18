@@ -18,6 +18,92 @@ function hashToken(raw: string) {
 }
 
 describe('auth resolver & auth flows', () => {
+  it('reads available system skills only for authenticated volunteers', async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { id: 4, skillName: 'First Aid' },
+      { id: 3, skillName: 'Teamwork' },
+    ]);
+    const context = {
+      prisma: {
+        skill: { findMany },
+      },
+      currentUser: { userId: 17, role: 'VOLUNTEER', email: 'v@example.com' },
+    } as unknown as GraphQLContext;
+    const catalogResolver = authResolver.Query!.availableVolunteerSkills as (
+      parent: object,
+      args: object,
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<unknown>;
+    await expect(catalogResolver({}, {}, context, {})).resolves.toEqual([
+      { id: 4, name: 'First Aid' },
+      { id: 3, name: 'Teamwork' },
+    ]);
+    expect(findMany).toHaveBeenCalledWith({
+      select: { id: true, skillName: true },
+      orderBy: { skillName: 'asc' },
+    });
+
+    const coordinatorContext = {
+      ...context,
+      currentUser: { userId: 22, role: 'COORDINATOR', email: 'c@example.com' },
+    } as unknown as GraphQLContext;
+    await expect(catalogResolver({}, {}, coordinatorContext, {})).resolves.toEqual([]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces only the authenticated volunteer system skills without editing the catalog', async () => {
+    const transaction = {
+      volunteerSkill: {
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const prisma = {
+      skill: { findMany: vi.fn().mockResolvedValue([{ id: 3, skillName: 'Teamwork' }]) },
+      $transaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<void>) =>
+        callback(transaction),
+      ),
+    };
+    const context = {
+      prisma,
+      currentUser: { userId: 17, role: 'VOLUNTEER', email: 'v@example.com' },
+    } as unknown as GraphQLContext;
+    const updateResolver = authResolver.Mutation!.updateMyVolunteerSkills as (
+      parent: object,
+      args: { skillIds: number[] },
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<boolean>;
+
+    await expect(updateResolver({}, { skillIds: [3] }, context, {})).resolves.toBe(true);
+    expect(transaction.volunteerSkill.deleteMany).toHaveBeenCalledWith({
+      where: { volunteerId: 17 },
+    });
+    expect(transaction.volunteerSkill.createMany).toHaveBeenCalledWith({
+      data: [{ volunteerId: 17, skillId: 3 }],
+    });
+    expect(prisma.skill.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [3] } },
+      select: { id: true, skillName: true },
+    });
+    expect(prisma.skill.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+
+    await expect(
+      updateResolver(
+        {},
+        { skillIds: [3] },
+        {
+          ...context,
+          currentUser: { userId: 22, role: 'COORDINATOR', email: 'c@example.com' },
+        } as GraphQLContext,
+        {},
+      ),
+    ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
   it('returns skills only for the authenticated volunteer resolved from context', async () => {
     const findUnique = vi.fn().mockResolvedValue({
       volunteerSkills: [

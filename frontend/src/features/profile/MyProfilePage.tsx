@@ -5,7 +5,11 @@ import { Camera } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { useGetMyProfileQuery, useUpdateMyProfileMutation } from '@/generated/graphql';
+import {
+  useGetMyProfileQuery,
+  useUpdateMyProfileMutation,
+  useUpdateMyVolunteerSkillsMutation,
+} from '@/generated/graphql';
 import type { GetMyProfileQuery } from '@/generated/graphql';
 import { userHydrated } from '@/app/store';
 import { uploadClient } from '@/lib/upload-client';
@@ -39,12 +43,16 @@ export function MyProfilePage() {
   const dispatch = useDispatch();
   const { data, loading, error } = useGetMyProfileQuery({ fetchPolicy: 'network-only' });
   const [saveProfile] = useUpdateMyProfileMutation();
+  const [saveSkills] = useUpdateMyVolunteerSkillsMutation();
   const [editing, setEditing] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [selectedAvatar, setSelectedAvatar] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const [avatarUploadSuccess, setAvatarUploadSuccess] = useState(false);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<number[]>([]);
+  const [skillsDropdownOpen, setSkillsDropdownOpen] = useState(false);
+  const [skillSearch, setSkillSearch] = useState('');
   const avatarInput = useRef<HTMLInputElement>(null);
   const {
     register,
@@ -59,6 +67,7 @@ export function MyProfilePage() {
     if (profile) {
       reset(valuesOf(profile));
       setAvatarUrl(profile.avatarUrl);
+      setSelectedSkillIds(data?.myVolunteerSkills.map(({ id }) => id) ?? []);
     }
   }, [profile, reset]);
   useEffect(
@@ -67,6 +76,11 @@ export function MyProfilePage() {
     },
     [avatarPreview],
   );
+
+  function startEditing() {
+    setSelectedSkillIds(data?.myVolunteerSkills.map(({ id }) => id) ?? []);
+    setEditing(true);
+  }
 
   function onAvatarSelected(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -89,7 +103,7 @@ export function MyProfilePage() {
     }
     setSelectedAvatar(file);
     setAvatarPreview(URL.createObjectURL(file));
-    setEditing(true);
+    startEditing();
   }
 
   async function onSubmit(values: Values) {
@@ -118,6 +132,13 @@ export function MyProfilePage() {
       }
     }
     try {
+      if (profile.role === 'VOLUNTEER') {
+        await saveSkills({
+          variables: { skillIds: selectedSkillIds },
+          refetchQueries: ['GetMyProfile'],
+          awaitRefetchQueries: true,
+        });
+      }
       const { data: result } = await saveProfile({
         variables: {
           fullName: values.fullName,
@@ -135,6 +156,8 @@ export function MyProfilePage() {
       reset(valuesOf(user));
       setAvatarUploadSuccess(Boolean(selectedAvatar));
       if (avatarInput.current) avatarInput.current.value = '';
+      setSkillsDropdownOpen(false);
+      setSkillSearch('');
       setEditing(false);
     } catch (failure) {
       setError('root.server', {
@@ -180,7 +203,7 @@ export function MyProfilePage() {
             />
           </div>
           <h2 className="font-semibold">Profile information</h2>
-          {!editing && <Button onClick={() => setEditing(true)}>Edit Profile</Button>}
+          {!editing && <Button onClick={startEditing}>Edit Profile</Button>}
         </header>
         {avatarUploadError && (
           <p role="alert" className="mb-4 text-xs font-medium text-red-600">
@@ -193,7 +216,12 @@ export function MyProfilePage() {
           </p>
         )}
         {editing ? (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+          <form
+            id="profile-edit-form"
+            onSubmit={handleSubmit(onSubmit)}
+            className="space-y-5"
+            noValidate
+          >
             {fields.map(({ name, label, type }) => (
               <div key={name}>
                 <Label htmlFor={name}>{label}</Label>
@@ -202,6 +230,13 @@ export function MyProfilePage() {
                   type={type}
                   {...register(name)}
                   readOnly={name === 'email'}
+                  tabIndex={name === 'email' ? -1 : undefined}
+                  aria-readonly={name === 'email' ? true : undefined}
+                  className={
+                    name === 'email'
+                      ? 'pointer-events-none cursor-default bg-slate-100 text-slate-500 caret-transparent focus:border-gray-200 focus:ring-0'
+                      : undefined
+                  }
                   error={Boolean(errors[name])}
                   aria-invalid={Boolean(errors[name])}
                 />
@@ -217,27 +252,6 @@ export function MyProfilePage() {
                 {errors.root.server.message}
               </p>
             )}
-            <div className="flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  reset(valuesOf(profile));
-                  clearErrors();
-                  setSelectedAvatar(null);
-                  setAvatarPreview(null);
-                  setAvatarUploadError(null);
-                  setAvatarUploadSuccess(false);
-                  if (avatarInput.current) avatarInput.current.value = '';
-                  setEditing(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving…' : 'Save Changes'}
-              </Button>
-            </div>
           </form>
         ) : (
           <dl className="grid gap-5 sm:grid-cols-2">
@@ -258,11 +272,101 @@ export function MyProfilePage() {
             <h2 id="profile-skills" className="mb-3 font-semibold">
               Registered Skills
             </h2>
-            {(data?.myVolunteerSkills.length ?? 0) > 0 ? (
+            {editing ? (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">Choose from the available system skills.</p>
+                <div className="max-w-md">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-between"
+                    aria-expanded={skillsDropdownOpen}
+                    aria-controls="available-skills-list"
+                    onClick={() => setSkillsDropdownOpen((open) => !open)}
+                  >
+                    {selectedSkillIds.length > 0
+                      ? `${selectedSkillIds.length} skills selected`
+                      : 'Select skills'}
+                    <span aria-hidden="true">{skillsDropdownOpen ? '▲' : '▼'}</span>
+                  </Button>
+                  {skillsDropdownOpen && (
+                    <div className="mt-1 rounded-md border border-slate-200 bg-white p-3 shadow-lg">
+                      <Input
+                        type="search"
+                        aria-label="Search available skills"
+                        placeholder="Search skills..."
+                        value={skillSearch}
+                        onChange={(event) => setSkillSearch(event.target.value)}
+                        disabled={isSubmitting}
+                      />
+                      <fieldset
+                        id="available-skills-list"
+                        className="mt-2 max-h-56 space-y-2 overflow-y-auto"
+                        disabled={isSubmitting}
+                      >
+                        <legend className="sr-only">Available skills</legend>
+                        {(data?.availableVolunteerSkills ?? [])
+                          .filter((skill) =>
+                            skill.name
+                              .toLocaleLowerCase()
+                              .includes(skillSearch.trim().toLocaleLowerCase()),
+                          )
+                          .map((skill) => (
+                            <label
+                              key={skill.id}
+                              className="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm text-slate-700"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedSkillIds.includes(skill.id)}
+                                onChange={(event) =>
+                                  setSelectedSkillIds((current) =>
+                                    event.target.checked
+                                      ? [...current, skill.id]
+                                      : current.filter((id) => id !== skill.id),
+                                  )
+                                }
+                              />
+                              {skill.name}
+                            </label>
+                          ))}
+                      </fieldset>
+                    </div>
+                  )}
+                </div>
+                {selectedSkillIds.length > 0 && (
+                  <ul className="flex flex-wrap gap-2" aria-label="Selected skills">
+                    {(data?.availableVolunteerSkills ?? [])
+                      .filter((skill) => selectedSkillIds.includes(skill.id))
+                      .map((skill) => (
+                        <li
+                          key={skill.id}
+                          className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700"
+                        >
+                          {skill.name}
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            aria-label={`Remove ${skill.name}`}
+                            onClick={() =>
+                              setSelectedSkillIds((current) =>
+                                current.filter((id) => id !== skill.id),
+                              )
+                            }
+                            className="ml-1 rounded-full px-1 text-slate-500 hover:bg-slate-200"
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
+            ) : (data?.myVolunteerSkills.length ?? 0) > 0 ? (
               <ul className="flex flex-wrap gap-2">
                 {data?.myVolunteerSkills.map((skill) => (
                   <li
-                    key={skill.id}
+                    key={`catalog-${skill.id}`}
                     className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700"
                   >
                     {skill.name}
@@ -273,6 +377,32 @@ export function MyProfilePage() {
               <p className="text-sm text-slate-500">No registered skills.</p>
             )}
           </section>
+        )}
+        {editing && (
+          <div className="mt-6 flex justify-end gap-3 border-t border-slate-200 pt-5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                reset(valuesOf(profile));
+                clearErrors();
+                setSelectedAvatar(null);
+                setAvatarPreview(null);
+                setSelectedSkillIds(data?.myVolunteerSkills.map(({ id }) => id) ?? []);
+                setSkillsDropdownOpen(false);
+                setSkillSearch('');
+                setAvatarUploadError(null);
+                setAvatarUploadSuccess(false);
+                if (avatarInput.current) avatarInput.current.value = '';
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form="profile-edit-form" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving…' : 'Save Changes'}
+            </Button>
+          </div>
         )}
       </section>
     </main>

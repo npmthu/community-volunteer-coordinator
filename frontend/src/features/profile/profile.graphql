@@ -11,6 +11,10 @@ query GetMyProfile {
     id
     name
   }
+  availableVolunteerSkills {
+    id
+    name
+  }
 }
 
 mutation UpdateMyProfile($fullName: String!, $email: String!, $phone: String, $avatarUrl: String) {
@@ -22,4 +26,8 @@ mutation UpdateMyProfile($fullName: String!, $email: String!, $phone: String, $a
     phone
     avatarUrl
   }
+}
+
+mutation UpdateMyVolunteerSkills($skillIds: [Int!]!) {
+  updateMyVolunteerSkills(skillIds: $skillIds)
 }

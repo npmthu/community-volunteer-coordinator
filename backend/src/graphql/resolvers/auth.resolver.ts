@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { UserRole as PrismaUserRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { Resolvers, UserRole } from '../../generated/resolver-types.js';
-import { badUserInput, conflict, notFound, unauthenticated } from '../../lib/errors.js';
+import { badUserInput, conflict, forbidden, notFound, unauthenticated } from '../../lib/errors.js';
 import { verifyGoogleIdToken } from '../../lib/google-auth.js';
 import { parseInput } from '../../lib/validation.js';
 import { sendResetPasswordEmail, sendVerificationEmail } from '../../lib/mailer.js';
@@ -36,6 +36,10 @@ const profileSchema = z.object({
   email: z.string().trim().email('Valid email is required.').max(254).toLowerCase(),
   phone: z.string().max(20).nullable().optional(),
   avatarUrl: z.string().trim().url().max(2048).nullable().optional(),
+});
+
+const volunteerSkillsSchema = z.object({
+  skillIds: z.array(z.number().int().positive()).max(500),
 });
 
 const tokenSchema = z.object({
@@ -74,6 +78,15 @@ function hashToken(rawToken: string): string {
 
 export const authResolver: Resolvers = {
   Query: {
+    availableVolunteerSkills: async (_parent, _args, { prisma, currentUser }) => {
+      if (!currentUser) throw unauthenticated('Unauthorized');
+      if (currentUser.role !== 'VOLUNTEER') return [];
+      const skills = await prisma.skill.findMany({
+        select: { id: true, skillName: true },
+        orderBy: { skillName: 'asc' },
+      });
+      return skills.map(({ id, skillName }) => ({ id, name: skillName }));
+    },
     myVolunteerSkills: async (_parent, _args, { prisma, currentUser }) => {
       if (!currentUser) throw unauthenticated('Unauthorized');
       if (currentUser.role !== 'VOLUNTEER') return [];
@@ -110,6 +123,34 @@ export const authResolver: Resolvers = {
   },
 
   Mutation: {
+    updateMyVolunteerSkills: async (_parent, args, { prisma, currentUser }) => {
+      if (!currentUser) throw unauthenticated('Unauthorized');
+      if (currentUser.role !== 'VOLUNTEER') throw forbidden('Only volunteers can update skills.');
+
+      const { skillIds } = parseInput(
+        volunteerSkillsSchema,
+        args,
+        'Invalid volunteer skills input.',
+      );
+      const uniqueSkillIds = [...new Set(skillIds)];
+      const catalogSkills = await prisma.skill.findMany({
+        where: { id: { in: uniqueSkillIds } },
+        select: { id: true, skillName: true },
+      });
+      if (catalogSkills.length !== uniqueSkillIds.length) {
+        throw badUserInput('One or more selected skills are unavailable.');
+      }
+
+      await prisma.$transaction(async (transaction) => {
+        await transaction.volunteerSkill.deleteMany({ where: { volunteerId: currentUser.userId } });
+        if (uniqueSkillIds.length) {
+          await transaction.volunteerSkill.createMany({
+            data: uniqueSkillIds.map((skillId) => ({ volunteerId: currentUser.userId, skillId })),
+          });
+        }
+      });
+      return true;
+    },
     login: async (_parent, args, { prisma }) => {
       const { email, password } = parseInput(loginSchema, args, 'Invalid login input.');
       const user = await prisma.user.findUnique({ where: { email } });

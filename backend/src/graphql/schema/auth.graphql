@@ -21,6 +21,7 @@ type User {
 extend type Query {
   me: User
   myVolunteerSkills: [VolunteerSkill!]!
+  availableVolunteerSkills: [VolunteerSkill!]!
 }
 
 type Mutation {
@@ -30,6 +31,7 @@ type Mutation {
   logout: Boolean!
   deleteMyAccount: Boolean!
   updateMyProfile(fullName: String!, email: String!, phone: String, avatarUrl: String): User!
+  updateMyVolunteerSkills(skillIds: [Int!]!): Boolean!
   verifyEmail(token: String!): Boolean!
   forgotPassword(email: String!): Boolean!
   resetPassword(token: String!, newPassword: String!): Boolean!
