@@ -10,6 +10,7 @@
     startDate
     endDate
     status
+    applicationMode
     category {
       id
       categoryName
@@ -29,6 +30,7 @@ query GetEvent($id: Int!) {
     startDate
     endDate
     status
+    applicationMode
     category {
       id
       categoryName
@@ -62,6 +64,7 @@ mutation CreateEvent($input: CreateEventInput!) {
     startDate
     endDate
     status
+    applicationMode
     category {
       id
       categoryName
@@ -81,6 +84,7 @@ mutation UpdateEvent($id: Int!, $input: UpdateEventInput!) {
     startDate
     endDate
     status
+    applicationMode
     category {
       id
       categoryName
@@ -90,4 +94,10 @@ mutation UpdateEvent($id: Int!, $input: UpdateEventInput!) {
 
 mutation DeleteEvent($id: Int!) {
   deleteEvent(id: $id)
+}
+
+query GetEventScheduleExistence($eventId: Int!) {
+  schedules(eventId: $eventId) {
+    shiftId
+  }
 }
