@@ -316,7 +316,7 @@ export function createEventsService(prisma: PrismaClient) {
 
       ensureOwner(existing.coordinatorId, actor, 'delete');
 
-      await repository.delete(id);
+      await prisma.$transaction((tx) => repository.deleteInTransaction(tx, id));
       return true;
     },
   };
