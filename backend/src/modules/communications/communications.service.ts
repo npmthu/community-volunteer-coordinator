@@ -43,14 +43,20 @@ function requireCoordinator(currentUser: AuthUser | null | undefined): AuthUser 
   return currentUser;
 }
 
-async function ensureEventExists(prisma: PrismaClient, eventId: number) {
+async function ensureEventOwnership(prisma: PrismaClient, eventId: number, currentUserId: number) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, title: true, coordinatorId: true, status: true },
+    select: { id: true, coordinatorId: true },
   });
+
   if (!event) {
     throw notFound('Event not found.');
   }
+
+  if (event.coordinatorId !== currentUserId) {
+    throw forbidden('You do not have permission to manage this event.');
+  }
+
   return event;
 }
 
@@ -147,13 +153,13 @@ export function createCommunicationsService(prisma: PrismaClient) {
       args: { eventId: number; type: NotificationType },
       currentUser: AuthUser | null | undefined,
     ) {
-      requireCoordinator(currentUser);
+      const coordinator = requireCoordinator(currentUser);
       const { eventId, type } = parseInput(
         recipientsPreviewSchema,
         args,
         'Invalid recipient filter input.',
       );
-      await ensureEventExists(prisma, eventId);
+      await ensureEventOwnership(prisma, eventId, coordinator.userId);
       return findEligibleVolunteers(prisma, eventId, type);
     },
 
@@ -161,9 +167,9 @@ export function createCommunicationsService(prisma: PrismaClient) {
       args: { eventId: number },
       currentUser: AuthUser | null | undefined,
     ) {
-      requireCoordinator(currentUser);
+      const coordinator = requireCoordinator(currentUser);
       const { eventId } = parseInput(eventIdSchema, args, 'Invalid eventId.');
-      await ensureEventExists(prisma, eventId);
+      await ensureEventOwnership(prisma, eventId, coordinator.userId);
 
       const notifications = await prisma.notification.findMany({
         where: { eventId },
@@ -202,7 +208,11 @@ export function createCommunicationsService(prisma: PrismaClient) {
         'Invalid email input.',
       );
 
-      await ensureEventExists(prisma, input.eventId);
+      if (rawInput.volunteerIds && rawInput.volunteerIds.length === 0) {
+        throw badUserInput('volunteerIds must not be empty when provided.');
+      }
+
+      await ensureEventOwnership(prisma, input.eventId, coordinator.userId);
 
       const recipients = await findEligibleVolunteers(
         prisma,
