@@ -60,7 +60,7 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
-          { path: '/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/attendance', element: <AttendancePage /> },
         ],
       },
 
