@@ -1,15 +1,20 @@
+import { useSelector } from 'react-redux';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from '@/shared/components/Header';
+import { selectCurrentUser } from './store';
 
 export function AppLayout() {
   const { pathname } = useLocation();
+  const currentUser = useSelector(selectCurrentUser);
 
   const isAttendancePage =
     pathname === '/attendance' || /^\/coordinator\/events\/[^/]+\/roster$/.test(pathname);
 
   return (
     <div className="min-h-screen bg-[#f4f6fb] text-slate-950">
-      {!isAttendancePage && <Header />}
+      {!isAttendancePage && (
+        <Header user={currentUser} />
+      )}
       <main>
         <Outlet />
       </main>

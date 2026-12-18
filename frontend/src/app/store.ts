@@ -6,6 +6,8 @@ export interface AuthUser {
   id: number;
   email?: string | null;
   fullName?: string | null;
+  phone?: string | null;
+  avatarUrl?: string | null;
   role: string;
 }
 

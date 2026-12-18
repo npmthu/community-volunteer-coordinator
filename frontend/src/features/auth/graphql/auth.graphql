@@ -10,5 +10,7 @@ query AuthMe {
     email
     fullName
     role
+    phone
+    avatarUrl
   }
 }

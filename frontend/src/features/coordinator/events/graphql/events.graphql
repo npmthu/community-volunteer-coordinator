@@ -47,6 +47,10 @@ query GetCurrentUser {
   me {
     id
     role
+    email
+    fullName
+    phone
+    avatarUrl
   }
 }
 

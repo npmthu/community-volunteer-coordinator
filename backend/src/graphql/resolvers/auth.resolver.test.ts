@@ -111,4 +111,71 @@ describe('auth resolver & register hardening', () => {
       loginMutation({}, { email: 'v@example.com', password: 'wrong' }, context, {}),
     ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
   });
+
+  it('preserves phone number formatting when updating a profile', async () => {
+    const phone = ' +1 (415) 555-2671 ';
+    const user = { id: 7, email: 'v@example.com', fullName: 'Volunteer', role: 'VOLUNTEER' };
+    const update = vi.fn().mockResolvedValue({ ...user, phone });
+    const findUnique = vi.fn().mockResolvedValueOnce(user).mockResolvedValueOnce(null);
+    const context = {
+      prisma: { user: { findUnique, update } },
+      currentUser: { userId: 7 },
+    } as unknown as GraphQLContext;
+    const updateMutation = authResolver.Mutation!.updateMyProfile as (
+      parent: object,
+      args: { fullName: string; email: string; phone: string },
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<{ phone: string }>;
+
+    await updateMutation({}, { fullName: 'Volunteer', email: 'v@example.com', phone }, context, {});
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { fullName: 'Volunteer', email: 'v@example.com', phone, avatarUrl: null },
+    });
+  });
+
+  it('deletes only the authenticated user and blocks unauthenticated or cascading deletes', async () => {
+    const transaction = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: 7 }),
+        delete: vi.fn().mockResolvedValue({ id: 7 }),
+      },
+      event: { count: vi.fn().mockResolvedValue(0) },
+      schedule: { count: vi.fn().mockResolvedValue(0) },
+      volunteerSkill: { count: vi.fn().mockResolvedValue(0) },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<void>) =>
+        callback(transaction),
+      ),
+    };
+    const context = {
+      prisma,
+      currentUser: { userId: 7 },
+    } as unknown as GraphQLContext;
+    const deleteMutation = authResolver.Mutation!.deleteMyAccount as (
+      parent: object,
+      args: Record<string, never>,
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<boolean>;
+
+    await expect(
+      deleteMutation({}, {}, { ...context, currentUser: null }, {}),
+    ).rejects.toMatchObject({
+      extensions: { code: 'UNAUTHENTICATED' },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+
+    transaction.schedule.count.mockResolvedValue(1);
+    await expect(deleteMutation({}, {}, context, {})).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT' },
+    });
+    expect(transaction.user.delete).not.toHaveBeenCalled();
+
+    transaction.schedule.count.mockResolvedValue(0);
+    await expect(deleteMutation({}, {}, context, {})).resolves.toBe(true);
+    expect(transaction.user.delete).toHaveBeenCalledWith({ where: { id: 7 } });
+  });
 });

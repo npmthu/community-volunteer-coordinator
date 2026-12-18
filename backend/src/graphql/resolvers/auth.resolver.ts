@@ -19,6 +19,13 @@ const registerSchema = z.object({
   fullName: z.string().trim().min(1, 'Full name is required.').max(100),
 });
 
+const profileSchema = z.object({
+  fullName: z.string().trim().min(1, 'Full name is required.').max(100),
+  email: z.string().trim().email('Valid email is required.').max(254).toLowerCase(),
+  phone: z.string().max(20).nullable().optional(),
+  avatarUrl: z.string().trim().url().max(2048).nullable().optional(),
+});
+
 export const authResolver: Resolvers = {
   Query: {
     me: async (_parent, _args, { prisma, currentUser }) => {
@@ -96,6 +103,50 @@ export const authResolver: Resolvers = {
 
     logout: async () => {
       return true;
+    },
+
+    deleteMyAccount: async (_parent, _args, { prisma, currentUser }) => {
+      if (!currentUser) throw unauthenticated('Unauthorized');
+
+      await prisma.$transaction(
+        async (transaction) => {
+          const userId = currentUser.userId;
+          const [user, events, schedules, skills] = await Promise.all([
+            transaction.user.findUnique({ where: { id: userId }, select: { id: true } }),
+            transaction.event.count({ where: { coordinatorId: userId } }),
+            transaction.schedule.count({ where: { volunteerId: userId } }),
+            transaction.volunteerSkill.count({ where: { volunteerId: userId } }),
+          ]);
+          if (!user) throw notFound('User not found');
+          if (events || schedules || skills) {
+            throw conflict('Account has related records and cannot be deleted.');
+          }
+
+          await transaction.user.delete({ where: { id: userId } });
+        },
+        { isolationLevel: 'Serializable' },
+      );
+      return true;
+    },
+
+    updateMyProfile: async (_parent, args, { prisma, currentUser }) => {
+      if (!currentUser) throw unauthenticated('Unauthorized');
+      const input = parseInput(profileSchema, args, 'Invalid profile input.');
+      const existing = await prisma.user.findUnique({ where: { id: currentUser.userId } });
+      if (!existing) throw notFound('User not found');
+      const emailOwner = await prisma.user.findUnique({ where: { email: input.email } });
+      if (emailOwner && emailOwner.id !== existing.id) throw conflict('Email already in use');
+
+      const user = await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone || null,
+          avatarUrl: input.avatarUrl || null,
+        },
+      });
+      return { ...user, role: user.role as UserRole };
     },
   },
 };

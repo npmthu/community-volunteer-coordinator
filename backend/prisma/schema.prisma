@@ -44,6 +44,7 @@ model User {
   email       String      @unique @db.VarChar(254)
   password    String      @map("password_hash") @db.VarChar(255)
   phone       String?     @db.VarChar(20)
+  avatarUrl   String?     @map("avatar_url") @db.VarChar(2048)
   role        UserRole
   gender      UserGender?
   location    String?     @db.VarChar(150)

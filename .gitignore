@@ -12,6 +12,7 @@ frontend/.env
 frontend/.env.*
 !frontend/.env.example
 backend/prisma/generated/
+backend/uploads/
 frontend/src/generated/
 backend/src/generated/
 .vercel/

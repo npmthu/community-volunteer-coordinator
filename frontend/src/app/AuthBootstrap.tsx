@@ -19,6 +19,10 @@ function toAuthUser(me: NonNullable<GetCurrentUserQuery['me']>): AuthUser {
   return {
     id: me.id,
     role: me.role,
+    email: me.email,
+    fullName: me.fullName,
+    phone: me.phone,
+    avatarUrl: me.avatarUrl,
   };
 }
 

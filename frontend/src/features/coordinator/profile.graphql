@@ -1,0 +1,25 @@
+query GetMyProfile {
+  me {
+    id
+    email
+    role
+    fullName
+    phone
+    avatarUrl
+  }
+}
+
+mutation UpdateMyProfile($fullName: String!, $email: String!, $phone: String, $avatarUrl: String) {
+  updateMyProfile(fullName: $fullName, email: $email, phone: $phone, avatarUrl: $avatarUrl) {
+    id
+    email
+    role
+    fullName
+    phone
+    avatarUrl
+  }
+}
+
+mutation DeleteMyAccount {
+  deleteMyAccount
+}

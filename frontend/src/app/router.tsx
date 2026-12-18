@@ -11,6 +11,7 @@ import { AttendancePage } from '../pages/AttendancePage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
+import { MyProfilePage } from '../features/coordinator/MyProfilePage';
 
 export const router = createBrowserRouter([
   // Login page: không sử dụng AppLayout
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events', element: <EventsManagementPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
+          { path: '/coordinator/profile', element: <MyProfilePage /> },
           { path: '/attendance', element: <AttendancePage /> },
         ],
       },

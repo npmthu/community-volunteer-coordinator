@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarDays, LogOut, User } from 'lucide-react';
+import { CalendarDays, LogOut, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { buttonVariants } from '@/shared/components/Button';
@@ -116,13 +116,13 @@ export function Header({ user, onSignOut, isSigningOut = false }: HeaderProps) {
                     </Link>
 
                     <Link
-                      to="/login"
+                      to={user.role === 'COORDINATOR' ? '/coordinator/profile' : '/login'}
                       role="menuitem"
                       onClick={() => setIsDropdownOpen(false)}
                       className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-primary"
                     >
-                      <User className="h-4 w-4 text-slate-400" />
-                      Account
+                      <UserRound className="h-4 w-4 text-slate-400" />
+                      {user.role === 'COORDINATOR' ? 'My Profile' : 'Account'}
                     </Link>
 
                     {onSignOut && (

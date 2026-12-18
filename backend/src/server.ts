@@ -9,6 +9,7 @@ import { createContext, type GraphQLContext } from './graphql/context.js';
 import { resolvers } from './graphql/resolvers/index.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler } from './middleware/error-handler.js';
+import { createAvatarUploadHandler } from './routes/avatar-upload.js';
 
 const schemaDirectory = new URL('./graphql/schema/', import.meta.url);
 
@@ -65,8 +66,26 @@ app.use(express.json());
 
 app.get('/health', (_request, response) => response.json({ status: 'ok' }));
 
-app.post('/upload', (_request, response) =>
-  response.status(501).json({ error: 'Upload is not implemented yet.' }),
+app.use(
+  '/uploads',
+  express.static(env.AVATAR_STORAGE_DIR, {
+    dotfiles: 'deny',
+    fallthrough: false,
+    index: false,
+    maxAge: '1y',
+    immutable: true,
+  }),
+);
+
+app.post(
+  '/upload',
+  createAvatarUploadHandler({
+    storageDir: env.AVATAR_STORAGE_DIR,
+    publicApiUrl: env.PUBLIC_API_URL,
+    updateUserAvatar: async (userId, avatarUrl) => {
+      await prisma.user.update({ where: { id: userId }, data: { avatarUrl } });
+    },
+  }),
 );
 
 app.use(

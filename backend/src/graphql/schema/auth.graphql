@@ -12,6 +12,8 @@ type User {
   email: String!
   role: UserRole!
   fullName: String!
+  phone: String
+  avatarUrl: String
 }
 
 extend type Query {
@@ -22,4 +24,6 @@ type Mutation {
   login(email: String!, password: String!): AuthPayload!
   register(email: String!, password: String!, fullName: String!): User!
   logout: Boolean!
+  deleteMyAccount: Boolean!
+  updateMyProfile(fullName: String!, email: String!, phone: String, avatarUrl: String): User!
 }
