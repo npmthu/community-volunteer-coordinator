@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { UserRole as PrismaUserRole } from '@prisma/client';
+import { UserRole as PrismaUserRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { Resolvers, UserRole } from '../../generated/resolver-types.js';
 import { badUserInput, conflict, notFound, unauthenticated } from '../../lib/errors.js';
+import { verifyGoogleIdToken } from '../../lib/google-auth.js';
 import { parseInput } from '../../lib/validation.js';
 import { sendResetPasswordEmail, sendVerificationEmail } from '../../lib/mailer.js';
 
@@ -15,6 +16,11 @@ const RESET_PASSWORD_TTL_MS = 60 * 60 * 1000; // 1 giờ
 const loginSchema = z.object({
   email: z.string().trim().email('Valid email is required.').toLowerCase(),
   password: z.string().min(1, 'Password is required.'),
+});
+
+const loginWithGoogleSchema = z.object({
+  idToken: z.string().trim().min(1, 'Google ID token is required.'),
+  role: z.nativeEnum(PrismaUserRole).optional(),
 });
 
 const registerSchema = z.object({
@@ -36,6 +42,19 @@ const resetPasswordSchema = z.object({
   token: z.string().trim().min(1, 'Token is required.'),
   newPassword: z.string().min(6, 'Password must be at least 6 characters.').max(128),
 });
+
+function signAuthToken(user: { id: number; role: PrismaUserRole; email: string }): string {
+  const expiresIn = (process.env.JWT_EXPIRES_IN || '1h') as jwt.SignOptions['expiresIn'];
+  return jwt.sign(
+    {
+      userId: user.id,
+      role: user.role,
+      email: user.email,
+    },
+    JWT_SECRET,
+    { expiresIn },
+  );
+}
 
 function generateRawToken(): string {
   return crypto.randomBytes(32).toString('hex');
@@ -79,18 +98,54 @@ export const authResolver: Resolvers = {
         throw unauthenticated('Invalid email or password');
       }
 
-      const expiresIn = (process.env.JWT_EXPIRES_IN || '1h') as jwt.SignOptions['expiresIn'];
-
-      const token = jwt.sign(
-        {
-          userId: user.id,
-          role: user.role,
-          email: user.email,
+      const token = signAuthToken(user);
+      return {
+        token,
+        user: {
+          ...user,
+          role: user.role as UserRole,
         },
-        JWT_SECRET,
-        { expiresIn },
+      };
+    },
+
+    loginWithGoogle: async (_parent, args, { prisma }) => {
+      const { idToken, role } = parseInput(
+        loginWithGoogleSchema,
+        args,
+        'Invalid Google login input.',
       );
-      return { token };
+      const googleProfile = await verifyGoogleIdToken(idToken);
+
+      let user = await prisma.user.findUnique({
+        where: { email: googleProfile.email },
+      });
+
+      if (!user) {
+        const randomSecret = crypto.randomBytes(32).toString('hex');
+        const passwordHash = await bcrypt.hash(randomSecret, 10);
+        const assignedRole = role ?? PrismaUserRole.VOLUNTEER;
+
+        user = await prisma.user.create({
+          data: {
+            email: googleProfile.email,
+            password: passwordHash,
+            fullName: googleProfile.fullName,
+            role: assignedRole,
+            isAvailable: assignedRole === PrismaUserRole.VOLUNTEER ? true : null,
+          },
+        });
+      } else if (user.status !== UserStatus.ACTIVE) {
+        throw unauthenticated('Account is inactive');
+      }
+
+      const token = signAuthToken(user);
+      return {
+        token,
+        user: {
+          ...user,
+          role: user.role as UserRole,
+        },
+      };
     },
 
     register: async (_parent, args, { prisma }) => {
