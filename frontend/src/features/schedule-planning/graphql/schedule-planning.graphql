@@ -1,0 +1,62 @@
+query PlanEventSchedule($eventId: Int!) {
+  planEventSchedule(eventId: $eventId) {
+    changes {
+      volunteerId
+      shiftId
+      from
+      to
+      reasonCode
+    }
+    issues {
+      type
+      shiftIds
+      volunteerIds
+      facts
+    }
+    metrics {
+      shiftsConsidered
+      confirmed
+      waitlisted
+      undecided
+      issues
+    }
+  }
+}
+
+mutation ApplySchedulePlan($eventId: Int!, $decisions: [PlanDecisionInput!]!) {
+  applySchedulePlan(eventId: $eventId, decisions: $decisions) {
+    changes {
+      volunteerId
+      shiftId
+      from
+      to
+      reasonCode
+    }
+    metrics {
+      shiftsConsidered
+      confirmed
+      waitlisted
+      undecided
+      issues
+    }
+  }
+}
+
+query GetSchedulePlanningNames($eventId: Int!) {
+  schedules(eventId: $eventId) {
+    volunteerId
+    shiftId
+    status
+    volunteer {
+      fullName
+    }
+    shift {
+      id
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      quota
+    }
+  }
+}
