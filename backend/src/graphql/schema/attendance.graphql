@@ -53,3 +53,35 @@ extend type Mutation {
   updateAttendance(volunteerId: Int!, shiftId: Int!, input: UpdateAttendanceInput!): Attendance!
   deleteAttendance(volunteerId: Int!, shiftId: Int!): Boolean!
 }
+
+enum ShiftQRStatus {
+  NOT_AVAILABLE
+  AVAILABLE
+  ACTIVE
+  EXPIRED
+  UNAVAILABLE
+}
+
+type ShiftQRState {
+  shiftId: Int!
+  status: ShiftQRStatus!
+  opensAt: String!
+  expiresAt: String!
+  serverTime: String!
+}
+
+type ShiftQRSession {
+  shiftId: Int!
+  token: String!
+  opensAt: String!
+  expiresAt: String!
+  serverTime: String!
+}
+
+extend type Query {
+  shiftQRStatus(shiftId: Int!): ShiftQRState!
+}
+
+extend type Mutation {
+  generateShiftQR(shiftId: Int!): ShiftQRSession!
+}
