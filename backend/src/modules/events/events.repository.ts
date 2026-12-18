@@ -192,10 +192,11 @@ export function createEventsRepository(prisma: PrismaClient) {
       });
     },
 
-    delete(id: number) {
-      return prisma.event.delete({
-        where: { id },
-      });
+    async deleteInTransaction(tx: Prisma.TransactionClient, id: number) {
+      await tx.schedulePlanRun.deleteMany({ where: { eventId: id } });
+      await tx.schedule.deleteMany({ where: { shift: { eventId: id } } });
+      await tx.shift.deleteMany({ where: { eventId: id } });
+      return tx.event.delete({ where: { id } });
     },
   };
 }
