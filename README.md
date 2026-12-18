@@ -52,20 +52,20 @@ The frontend reads its API URLs from `frontend/.env`. The backend reads its data
 
 ## Common commands
 
-| Command                             | Purpose                                                |
-| ----------------------------------- | ------------------------------------------------------ |
-| `npm run dev`                       | Run frontend and backend together                      |
-| `npm run lint`                      | Lint the repository                                    |
-| `npm run format`                    | Format supported files                                 |
-| `npm run format:check`              | Check formatting without writing                       |
-| `npm run typecheck`                 | Regenerate GraphQL types and typecheck both apps       |
-| `npm test`                          | Run unit tests in both apps                            |
-| `npm run build`                     | Build frontend and backend                             |
-| `npm run codegen`                   | Regenerate typed frontend hooks and backend resolvers  |
-| `npm run db:up` / `npm run db:down` | Start / stop local PostgreSQL                          |
-| `npm run db:migrate`                | Apply Prisma migrations in development                 |
-| `npm run db:seed`                   | Add one coordinator and two volunteers                 |
-| `npm run db:reset`                  | Reset the local database, apply migrations, and reseed |
+| Command                             | Purpose                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `npm run dev`                       | Run frontend and backend together                                              |
+| `npm run lint`                      | Lint the repository                                                            |
+| `npm run format`                    | Format supported files                                                         |
+| `npm run format:check`              | Check formatting without writing                                               |
+| `npm run typecheck`                 | Regenerate GraphQL types and typecheck both apps                               |
+| `npm test`                          | Run unit tests in both apps                                                    |
+| `npm run build`                     | Build frontend and backend                                                     |
+| `npm run codegen`                   | Regenerate typed frontend hooks and backend resolvers                          |
+| `npm run db:up` / `npm run db:down` | Start / stop local PostgreSQL                                                  |
+| `npm run db:migrate`                | Apply Prisma migrations in development                                         |
+| `npm run db:seed`                   | Seed local development accounts, sample events, and the schedule-planning demo |
+| `npm run db:reset`                  | Reset the local database, apply migrations, and reseed                         |
 
 Prisma Client and GraphQL types are generated during install. Generated Prisma and GraphQL types are gitignored because they are reproducible from the checked-in schema and operation documents. Root `dev`, `typecheck`, and `build` commands also generate the required types before starting or checking the apps. Update the `.graphql` files, then run `npm run codegen`; do not edit generated output directly.
 
@@ -73,10 +73,18 @@ Prisma Client and GraphQL types are generated during install. Generated Prisma a
 
 - `frontend`: Vite/React UI, routing, Redux auth stub, Apollo client, generated hooks, and upload-only Axios client.
 - `backend`: Express/Apollo API, schema and resolvers, service/repository modules, Prisma schema/migration/seed.
-- `bruno`: local API collection and health request. In Bruno, open the `bruno/` directory as a collection and select the `local` environment.
+- `bruno`: local API collection and requests. In Bruno, open the `bruno/` directory as a collection and select the `local` environment.
 - `.agent`: coding rules, product context, and task checklists for coding agents.
 - `docs`: architecture, team conventions, and the tech stack decision.
 - `.github`: pull request and issue templates plus pull request CI.
+
+## Schedule planning demo
+
+Run `npm run db:seed` to create or refresh the **Schedule Planning Demo** REVIEW event. Its date is set three days from the current Vietnam date on every seed run. It has Morning clean-up (10 pending, quota 6), Afternoon clean-up (4 pending, quota 6), Medical tent (2 First Aid qualified pending applicants shared with Morning, plus one applicant without First Aid), First Aid support (quota 5, three qualified and two unqualified pending applicants), and a confirmed volunteer on a shift whose First Aid requirement is added after the confirmation. The coordinator planner should propose three confirmations for First Aid support, identify two ineligible applicants, and report that two more volunteers with First Aid are needed.
+
+On a fresh seeded database, the development password is `123456` for `coordinator@example.com`, `coordinator2@example.com`, and `volunteer1@example.com` through `volunteer10@example.com`. The seed preserves existing accounts and their passwords, so rerunning it does not reset credentials for accounts already in the database.
+
+For Bruno, run `auth/login-coordinator.bru`, then `schedule-planning/01-find-demo-event.bru`, `02-find-demo-shifts.bru`, and `03-plan-success.bru`. The remaining requests exercise successful confirmation, waitlisting and decline, plus duplicate, unknown, stale, locked, ineligible, over-quota, overlap, authorization, unavailable-event and invalid-transition failures. Run `auth/login-volunteer.bru` and `auth/login-other-coordinator.bru` first for their corresponding authorization cases. Apply requests mutate the demo schedules; rerun `npm run db:seed` before each apply request to restore the initial state. The fixtures are local-only; the seed refuses non-local database hosts.
 
 ## Troubleshooting
 
