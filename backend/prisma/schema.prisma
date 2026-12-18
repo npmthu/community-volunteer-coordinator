@@ -36,6 +36,17 @@ enum AttendanceStatus {
   ABSENT
 }
 
+enum NotificationType {
+  BEFORE_EVENT
+  THANK_YOU
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 model User {
   id                   Int         @id @default(autoincrement()) @map("user_id")
   status               UserStatus  @default(ACTIVE)
@@ -57,9 +68,11 @@ model User {
   createdAt            DateTime    @default(now()) @map("created_at")
   updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at")
 
-  coordinatedEvents Event[]          @relation("EventCoordinator")
-  schedules         Schedule[]
-  volunteerSkills   VolunteerSkill[]
+  coordinatedEvents     Event[]                 @relation("EventCoordinator")
+  schedules             Schedule[]
+  volunteerSkills       VolunteerSkill[]
+  sentNotifications     Notification[]          @relation("NotificationCoordinator")
+  receivedNotifications NotificationRecipient[] @relation("NotificationVolunteer")
 
   @@map("users")
 }
@@ -108,9 +121,10 @@ model Event {
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at")
 
-  coordinator User          @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
-  category    EventCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  shifts      Shift[]
+  coordinator   User           @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  category      EventCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shifts        Shift[]
+  notifications Notification[]
 
   @@index([coordinatorId])
   @@index([categoryId])
@@ -174,6 +188,40 @@ model Attendance {
   status      AttendanceStatus @default(PENDING)
 
   schedule Schedule @relation(fields: [volunteerId, shiftId], references: [volunteerId, shiftId], onDelete: Cascade)
+
   @@id([volunteerId, shiftId])
   @@map("attendances")
+}
+
+model Notification {
+  id            Int              @id @default(autoincrement()) @map("notification_id")
+  coordinatorId Int              @map("coordinator_id")
+  eventId       Int              @map("event_id")
+  subject       String           @db.VarChar(150)
+  message       String           @db.Text
+  type          NotificationType
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  coordinator User                    @relation("NotificationCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  event       Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  recipients  NotificationRecipient[]
+
+  @@index([coordinatorId])
+  @@index([eventId])
+  @@map("notifications")
+}
+
+model NotificationRecipient {
+  notificationId Int            @map("notification_id")
+  volunteerId    Int            @map("volunteer_id")
+  deliveryStatus DeliveryStatus @default(PENDING) @map("delivery_status")
+  sentAt         DateTime?      @map("sent_at")
+  failureReason  String?        @map("failure_reason") @db.Text
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  volunteer    User         @relation("NotificationVolunteer", fields: [volunteerId], references: [id], onDelete: Restrict)
+
+  @@id([notificationId, volunteerId])
+  @@index([volunteerId])
+  @@map("notification_recipients")
 }
