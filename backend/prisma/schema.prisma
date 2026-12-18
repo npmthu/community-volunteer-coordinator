@@ -135,8 +135,8 @@ model Event {
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at")
 
-  coordinator   User              @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
-  category      EventCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  coordinator   User                 @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  category      EventCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   shifts        Shift[]
   notifications Notification[]
   planRuns      SchedulePlanRun[]
