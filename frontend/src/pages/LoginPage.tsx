@@ -27,14 +27,11 @@ function getErrorMessage(error: unknown): string {
 function getPostLoginPath(role: string, fromPath: string | null): string {
   const normalizedRole = role.trim().toUpperCase();
 
-  const isCoordinatorPath = fromPath?.startsWith('/coordinator/');
-  const isCoordinator = normalizedRole === 'COORDINATOR';
-
-  if (fromPath && isCoordinatorPath === isCoordinator) {
-    return fromPath;
+  if (normalizedRole === 'COORDINATOR') {
+    return fromPath?.startsWith('/coordinator/') ? fromPath : '/coordinator/events';
   }
 
-  return isCoordinator ? '/coordinator/events' : '/volunteer';
+  return '/volunteer/homepage';
 }
 
 export function LoginPage() {
