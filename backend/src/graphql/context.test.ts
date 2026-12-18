@@ -26,7 +26,7 @@ describe('viewerSignedUpLoader', () => {
       where: {
         volunteerId: 9,
         shiftId: { in: [1, 2, 3] },
-        isAssigned: true,
+        status: 'CONFIRMED',
       },
       select: { shiftId: true },
     });

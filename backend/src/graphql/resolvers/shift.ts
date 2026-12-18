@@ -27,6 +27,8 @@ function mapShift(shift: DbShift): Shift {
     expRequired: shift.expRequired,
     requiredSkills: [],
     signedUpCount: 0,
+    pendingCount: 0,
+    waitlistedCount: 0,
     slotsLeft: Math.max(shift.quota, 0),
     viewerSignedUp: false,
   };
@@ -86,6 +88,8 @@ export const shiftResolvers: Resolvers = {
   },
   Shift: {
     signedUpCount: (parent, _args, context) => context.signedUpCountLoader.load(parent.id),
+    pendingCount: (parent, _args, context) => context.pendingCountLoader.load(parent.id),
+    waitlistedCount: (parent, _args, context) => context.waitlistedCountLoader.load(parent.id),
     slotsLeft: async (parent, _args, context) => {
       const signedUpCount = await context.signedUpCountLoader.load(parent.id);
       return Math.max(parent.quota - signedUpCount, 0);

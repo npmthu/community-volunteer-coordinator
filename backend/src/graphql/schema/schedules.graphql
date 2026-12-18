@@ -1,3 +1,10 @@
+enum ScheduleStatus {
+  PENDING
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
 enum MyShiftsFilter {
   UPCOMING
   PAST
@@ -7,7 +14,8 @@ enum MyShiftsFilter {
 type Schedule {
   volunteerId: Int!
   shiftId: Int!
-  isAssigned: Boolean!
+  status: ScheduleStatus!
+  appliedAt: String!
   notes: String
   createdAt: String!
   updatedAt: String!
@@ -31,22 +39,23 @@ type ScheduleEvent {
   id: Int!
   title: String!
   status: EventStatus!
+  applicationMode: ApplicationMode!
 }
 
 input CreateScheduleInput {
   volunteerId: Int!
   shiftId: Int!
-  isAssigned: Boolean
+  status: ScheduleStatus = CONFIRMED
   notes: String
 }
 
 input UpdateScheduleInput {
-  isAssigned: Boolean
+  status: ScheduleStatus
   notes: String
 }
 
 extend type Query {
-  schedules(shiftId: Int, volunteerId: Int, isAssigned: Boolean): [Schedule!]!
+  schedules(shiftId: Int, volunteerId: Int, status: ScheduleStatus): [Schedule!]!
   schedule(volunteerId: Int!, shiftId: Int!): Schedule
   mySchedules: [Schedule!]!
   myShifts(when: MyShiftsFilter = UPCOMING): [Schedule!]!

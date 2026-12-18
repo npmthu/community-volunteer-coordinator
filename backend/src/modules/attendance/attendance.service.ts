@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import { ScheduleStatus, type PrismaClient } from '@prisma/client';
 import type { AttendanceStatus, UserRole } from '../../generated/resolver-types.js';
 import { badUserInput, conflict, notFound } from '../../lib/errors.js';
 
@@ -164,8 +164,8 @@ export function createAttendanceService(prisma: PrismaClient) {
         throw notFound('Schedule not found for this volunteer and shift.');
       }
 
-      if (!schedule.isAssigned) {
-        throw badUserInput('Cannot record attendance for an unassigned or cancelled schedule.');
+      if (schedule.status !== ScheduleStatus.CONFIRMED) {
+        throw badUserInput('Attendance can only be recorded for a confirmed schedule.');
       }
 
       if (existing) {
@@ -189,14 +189,24 @@ export function createAttendanceService(prisma: PrismaClient) {
     },
 
     async update(volunteerId: number, shiftId: number, input: UpdateAttendanceDto) {
-      const existing = await prisma.attendance.findUnique({
-        where: {
-          volunteerId_shiftId: { volunteerId, shiftId },
-        },
-      });
+      const [existing, schedule] = await Promise.all([
+        prisma.attendance.findUnique({
+          where: {
+            volunteerId_shiftId: { volunteerId, shiftId },
+          },
+        }),
+        prisma.schedule.findUnique({
+          where: {
+            volunteerId_shiftId: { volunteerId, shiftId },
+          },
+        }),
+      ]);
 
       if (!existing) {
         throw notFound('Attendance record not found.');
+      }
+      if (schedule?.status !== ScheduleStatus.CONFIRMED) {
+        throw badUserInput('Attendance can only be recorded for a confirmed schedule.');
       }
 
       const nextStatus = (input.status ?? existing.status) as AttendanceStatus;

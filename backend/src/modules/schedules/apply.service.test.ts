@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import { ApplicationMode, ScheduleStatus, type PrismaClient } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 import { toDbDate, toDbTime } from '../shifts/shifts.time.js';
 import { createSchedulesRepository } from './schedules.repository.js';
@@ -6,7 +6,12 @@ import { createApplyService } from './apply.service.js';
 
 type Repository = ReturnType<typeof createSchedulesRepository>;
 
-const event = { id: 1, title: 'Community Clean-up', status: 'UPCOMING' as const };
+const event = {
+  id: 1,
+  title: 'Community Clean-up',
+  status: 'UPCOMING' as const,
+  applicationMode: ApplicationMode.INSTANT,
+};
 const shift = {
   id: 7,
   eventId: 1,
@@ -15,14 +20,16 @@ const shift = {
   startTime: toDbTime('09:00'),
   endTime: toDbTime('11:00'),
   quota: 2,
+  expRequired: false,
   event,
 };
 
-function schedule(isAssigned = true) {
+function schedule(status: ScheduleStatus = ScheduleStatus.CONFIRMED) {
   return {
     volunteerId: 9,
     shiftId: 7,
-    isAssigned,
+    status,
+    appliedAt: new Date('2026-12-01T00:00:00Z'),
     notes: null,
     createdAt: new Date('2026-12-01T00:00:00Z'),
     updatedAt: new Date('2026-12-01T00:00:00Z'),
@@ -41,9 +48,15 @@ function setup(overrides: Partial<Repository> = {}, currentTime = '2026-12-12T00
     lockShift: vi.fn().mockResolvedValue(undefined),
     findSchedule: vi.fn().mockResolvedValue(null),
     countActive: vi.fn().mockResolvedValue(0),
+    countActiveForVolunteerInEvent: vi.fn().mockResolvedValue(0),
     findActiveForVolunteerOnDate: vi.fn().mockResolvedValue([]),
+    loadEligibility: vi.fn().mockResolvedValue({
+      requiredSkillIds: [],
+      skillIds: [],
+      attendedCount: 1,
+    }),
     activateOrCreate: vi.fn().mockResolvedValue(schedule()),
-    deactivate: vi.fn().mockResolvedValue(schedule(false)),
+    deactivate: vi.fn().mockResolvedValue(schedule(ScheduleStatus.CANCELLED)),
     hasAttendanceInTransaction: vi.fn().mockResolvedValue(false),
     listByVolunteer: vi.fn().mockResolvedValue([]),
   } as unknown as Repository;
@@ -100,10 +113,39 @@ describe('apply service', () => {
     });
   });
 
+  it('rejects volunteers who do not meet hard eligibility rules', async () => {
+    const missingSkill = setup({
+      loadEligibility: vi.fn().mockResolvedValue({
+        requiredSkillIds: [3],
+        skillIds: [],
+        attendedCount: 1,
+      }),
+    });
+    await expect(missingSkill.service.signUpForShift(7, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT', reason: 'INELIGIBLE' },
+    });
+    expect(missingSkill.repository.activateOrCreate).not.toHaveBeenCalled();
+
+    const noExperience = setup({
+      findShift: vi.fn().mockResolvedValue({ ...shift, expRequired: true }),
+      findShiftInTransaction: vi.fn().mockResolvedValue({ ...shift, expRequired: true }),
+      loadEligibility: vi.fn().mockResolvedValue({
+        requiredSkillIds: [],
+        skillIds: [],
+        attendedCount: 0,
+      }),
+    });
+    await expect(noExperience.service.signUpForShift(7, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT', reason: 'INELIGIBLE' },
+    });
+  });
+
   it('locks user before shift and returns an active signup unchanged', async () => {
     const active = schedule();
     const { service, repository } = setup({ findSchedule: vi.fn().mockResolvedValue(active) });
-    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({ isAssigned: true });
+    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({
+      status: ScheduleStatus.CONFIRMED,
+    });
     expect(vi.mocked(repository.lockUser).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(repository.lockShift).mock.invocationCallOrder[0]!,
     );
@@ -138,18 +180,20 @@ describe('apply service', () => {
     });
   });
 
-  it('reactivates an inactive row after eligibility checks', async () => {
+  it('reactivates a cancelled row after eligibility checks', async () => {
     const { service, repository } = setup({
-      findSchedule: vi.fn().mockResolvedValue(schedule(false)),
+      findSchedule: vi.fn().mockResolvedValue(schedule(ScheduleStatus.CANCELLED)),
     });
-    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({ isAssigned: true });
+    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({
+      status: ScheduleStatus.CONFIRMED,
+    });
     expect(repository.activateOrCreate).toHaveBeenCalledOnce();
   });
 
-  it('does not reactivate an inactive signup after the shift fills', async () => {
+  it('does not reactivate a cancelled signup after the shift fills', async () => {
     const fullShift = { ...shift, quota: 1 };
     const { service, repository } = setup({
-      findSchedule: vi.fn().mockResolvedValue(schedule(false)),
+      findSchedule: vi.fn().mockResolvedValue(schedule(ScheduleStatus.CANCELLED)),
       findShift: vi.fn().mockResolvedValue(fullShift),
       findShiftInTransaction: vi.fn().mockResolvedValue(fullShift),
       countActive: vi.fn().mockResolvedValue(1),
@@ -160,13 +204,58 @@ describe('apply service', () => {
     expect(repository.activateOrCreate).not.toHaveBeenCalled();
   });
 
+  it('creates a REVIEW application as PENDING without quota or overlap checks', async () => {
+    const reviewEvent = { ...event, applicationMode: ApplicationMode.REVIEW };
+    const reviewShift = { ...shift, quota: 1, event: reviewEvent };
+    const overlapping = {
+      ...shift,
+      id: 8,
+      startTime: toDbTime('10:00'),
+      endTime: toDbTime('12:00'),
+    };
+    const { service, repository } = setup({
+      findShift: vi.fn().mockResolvedValue(reviewShift),
+      findShiftInTransaction: vi.fn().mockResolvedValue(reviewShift),
+      countActive: vi.fn().mockResolvedValue(reviewShift.quota),
+      findActiveForVolunteerOnDate: vi.fn().mockResolvedValue([{ shift: overlapping }]),
+      activateOrCreate: vi.fn().mockResolvedValue(schedule(ScheduleStatus.PENDING)),
+    });
+
+    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({
+      status: ScheduleStatus.PENDING,
+    });
+    expect(repository.activateOrCreate).toHaveBeenCalledWith(
+      expect.anything(),
+      9,
+      7,
+      ScheduleStatus.PENDING,
+    );
+    expect(repository.countActive).not.toHaveBeenCalled();
+    expect(repository.findActiveForVolunteerOnDate).not.toHaveBeenCalled();
+  });
+
+  it('caps REVIEW applications at five active schedules per event', async () => {
+    const reviewEvent = { ...event, applicationMode: ApplicationMode.REVIEW };
+    const reviewShift = { ...shift, event: reviewEvent };
+    const { service, repository } = setup({
+      findShift: vi.fn().mockResolvedValue(reviewShift),
+      findShiftInTransaction: vi.fn().mockResolvedValue(reviewShift),
+      countActiveForVolunteerInEvent: vi.fn().mockResolvedValue(5),
+    });
+
+    await expect(service.signUpForShift(7, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT', reason: 'MAX_ACTIVE_SCHEDULES' },
+    });
+    expect(repository.activateOrCreate).not.toHaveBeenCalled();
+  });
+
   it('cancels before the deadline and returns cancelled state', async () => {
     const { service, repository } = setup(
       { findSchedule: vi.fn().mockResolvedValue(schedule()) },
       '2026-12-11T00:00:00.000Z',
     );
     await expect(service.cancelSignup(7, 'Plans changed', volunteer)).resolves.toMatchObject({
-      isAssigned: false,
+      status: ScheduleStatus.CANCELLED,
     });
     expect(repository.deactivate).toHaveBeenCalledWith(expect.anything(), 9, 7, 'Plans changed');
   });
@@ -201,13 +290,13 @@ describe('apply service', () => {
   });
 
   it('returns an already-cancelled signup unchanged', async () => {
-    const inactive = schedule(false);
+    const cancelled = schedule(ScheduleStatus.CANCELLED);
     const { service, repository } = setup(
-      { findSchedule: vi.fn().mockResolvedValue(inactive) },
+      { findSchedule: vi.fn().mockResolvedValue(cancelled) },
       '2026-12-12T04:00:00.000Z',
     );
     await expect(service.cancelSignup(7, null, volunteer)).resolves.toMatchObject({
-      isAssigned: false,
+      status: ScheduleStatus.CANCELLED,
     });
     expect(repository.deactivate).not.toHaveBeenCalled();
   });
@@ -239,7 +328,7 @@ describe('apply service', () => {
     const prisma = {
       $transaction: vi.fn((callback: (tx: object) => unknown) => callback({})),
     } as unknown as PrismaClient;
-    const deactivate = vi.fn().mockResolvedValue(schedule(false));
+    const deactivate = vi.fn().mockResolvedValue(schedule(ScheduleStatus.CANCELLED));
     const repository = {
       findUserStatus: vi.fn().mockResolvedValue({ status: 'ACTIVE' }),
       findUserStatusInTransaction: vi.fn().mockResolvedValue({ status: 'ACTIVE' }),
@@ -254,7 +343,7 @@ describe('apply service', () => {
       cancelDeadlineHours: 0,
     });
     await expect(zeroDeadlineService.cancelSignup(7, null, volunteer)).resolves.toMatchObject({
-      isAssigned: false,
+      status: ScheduleStatus.CANCELLED,
     });
     expect(deactivate).toHaveBeenCalledOnce();
   });

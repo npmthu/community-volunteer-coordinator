@@ -1,8 +1,9 @@
-query GetSchedules($shiftId: Int, $volunteerId: Int, $isAssigned: Boolean) {
-  schedules(shiftId: $shiftId, volunteerId: $volunteerId, isAssigned: $isAssigned) {
+query GetSchedules($shiftId: Int, $volunteerId: Int, $status: ScheduleStatus) {
+  schedules(shiftId: $shiftId, volunteerId: $volunteerId, status: $status) {
     volunteerId
     shiftId
-    isAssigned
+    status
+    appliedAt
     notes
     createdAt
     updatedAt
@@ -29,7 +30,8 @@ query GetMySchedules {
   mySchedules {
     volunteerId
     shiftId
-    isAssigned
+    status
+    appliedAt
     notes
     createdAt
     updatedAt
@@ -70,7 +72,8 @@ mutation CreateSchedule($input: CreateScheduleInput!) {
   createSchedule(input: $input) {
     volunteerId
     shiftId
-    isAssigned
+    status
+    appliedAt
     notes
     createdAt
     updatedAt
@@ -97,7 +100,8 @@ mutation UpdateSchedule($volunteerId: Int!, $shiftId: Int!, $input: UpdateSchedu
   updateSchedule(volunteerId: $volunteerId, shiftId: $shiftId, input: $input) {
     volunteerId
     shiftId
-    isAssigned
+    status
+    appliedAt
     notes
     createdAt
     updatedAt

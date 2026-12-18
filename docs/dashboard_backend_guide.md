@@ -79,7 +79,7 @@ bruno/
 - Only authenticated Coordinators can access the Dashboard.
 - Event, shift, and participation data are scoped to events owned by the Coordinator. The ID comes from the authenticated user, not the Dashboard input.
 - Active volunteer totals, availability, and skills are system-wide snapshots, not scoped to a Coordinator.
-- Valid assignments require `isAssigned = true` and the assigned user to have the `VOLUNTEER` role.
+- Valid assignments require `status = CONFIRMED` and the assigned user to have the `VOLUNTEER` role.
 - CANCELLED events are included in event statistics but excluded from shift, participation, and attendance statistics.
 - Attendance Rate = PRESENT / (PRESENT + ABSENT) × 100; PENDING is excluded; returns `null` if no attendance records have been finalized.
 

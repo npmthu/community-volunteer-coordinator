@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
+  type ScheduleStatus,
   useDeleteScheduleMutation,
   useGetScheduleFormOptionsQuery,
   useGetSchedulesQuery,
@@ -28,7 +29,7 @@ import {
 } from '../features/schedules/components/ScheduleTable';
 import { getScheduleErrorMessage } from '../features/schedules/utils/scheduleErrors';
 
-type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
+type ScheduleTab = 'ALL' | 'CONFIRMED' | 'PENDING' | 'WAITLISTED' | 'CANCELLED' | 'CONFLICTS';
 
 const PAGE_SIZE = 10;
 
@@ -256,7 +257,7 @@ export function SchedulesPage() {
           shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
           shiftDateLabel: formatDisplayDate(s.shift?.shiftDate),
           timeRange: formatTimeRange(s.shift?.startTime, s.shift?.endTime),
-          isAssigned: s.isAssigned,
+          status: s.status as ScheduleStatus,
           notes: s.notes,
           isConflict: Boolean(conflictWith && conflictWith.length > 0),
           conflictWith,
@@ -267,8 +268,10 @@ export function SchedulesPage() {
   const tabCounts = useMemo(
     () => ({
       ALL: baseFilteredItems.length,
-      ASSIGNED: baseFilteredItems.filter((i) => i.isAssigned).length,
-      PENDING: baseFilteredItems.filter((i) => !i.isAssigned).length,
+      CONFIRMED: baseFilteredItems.filter((i) => i.status === 'CONFIRMED').length,
+      PENDING: baseFilteredItems.filter((i) => i.status === 'PENDING').length,
+      WAITLISTED: baseFilteredItems.filter((i) => i.status === 'WAITLISTED').length,
+      CANCELLED: baseFilteredItems.filter((i) => i.status === 'CANCELLED').length,
       CONFLICTS: baseFilteredItems.filter((i) => i.isConflict).length,
     }),
     [baseFilteredItems],
@@ -276,10 +279,11 @@ export function SchedulesPage() {
 
   const visibleItems = useMemo(() => {
     switch (activeTab) {
-      case 'ASSIGNED':
-        return baseFilteredItems.filter((i) => i.isAssigned);
+      case 'CONFIRMED':
       case 'PENDING':
-        return baseFilteredItems.filter((i) => !i.isAssigned);
+      case 'WAITLISTED':
+      case 'CANCELLED':
+        return baseFilteredItems.filter((i) => i.status === activeTab);
       case 'CONFLICTS':
         return baseFilteredItems.filter((i) => i.isConflict);
       default:
@@ -343,8 +347,10 @@ export function SchedulesPage() {
 
   const tabs: Array<{ key: ScheduleTab; label: string; count: number }> = [
     { key: 'ALL', label: 'ALL', count: tabCounts.ALL },
-    { key: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
+    { key: 'CONFIRMED', label: 'CONFIRMED', count: tabCounts.CONFIRMED },
     { key: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
+    { key: 'WAITLISTED', label: 'WAITLISTED', count: tabCounts.WAITLISTED },
+    { key: 'CANCELLED', label: 'CANCELLED', count: tabCounts.CANCELLED },
     { key: 'CONFLICTS', label: 'CONFLICTS', count: tabCounts.CONFLICTS },
   ];
 

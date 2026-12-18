@@ -1,4 +1,4 @@
-import type { EventStatus, Prisma, PrismaClient } from '@prisma/client';
+import type { ApplicationMode, EventStatus, Prisma, PrismaClient } from '@prisma/client';
 import type { EventSearch } from './events.validation.js';
 
 export interface EventFilterInput {
@@ -17,6 +17,7 @@ export interface CreateEventRecordInput {
   startDate: Date;
   endDate: Date;
   status: EventStatus;
+  applicationMode: ApplicationMode;
 }
 
 export interface UpdateEventRecordInput {
@@ -29,6 +30,7 @@ export interface UpdateEventRecordInput {
   startDate?: Date;
   endDate?: Date;
   status?: EventStatus;
+  applicationMode?: ApplicationMode;
 }
 
 const orderByField = {
@@ -129,6 +131,17 @@ export function createEventsRepository(prisma: PrismaClient) {
       });
     },
 
+    findByIdInTransaction(tx: Prisma.TransactionClient, id: number) {
+      return tx.event.findUnique({
+        where: { id },
+        include: eventInclude,
+      });
+    },
+
+    lockEvent(tx: Prisma.TransactionClient, eventId: number) {
+      return tx.$queryRaw`SELECT "event_id" FROM "events" WHERE "event_id" = ${eventId} FOR UPDATE`;
+    },
+
     listCategories() {
       return prisma.eventCategory.findMany({
         orderBy: { categoryName: 'asc' },
@@ -148,6 +161,14 @@ export function createEventsRepository(prisma: PrismaClient) {
       });
     },
 
+    countSchedulesForEvent(eventId: number) {
+      return prisma.schedule.count({ where: { shift: { eventId } } });
+    },
+
+    countSchedulesForEventInTransaction(tx: Prisma.TransactionClient, eventId: number) {
+      return tx.schedule.count({ where: { shift: { eventId } } });
+    },
+
     create(data: CreateEventRecordInput) {
       return prisma.event.create({
         data,
@@ -157,6 +178,14 @@ export function createEventsRepository(prisma: PrismaClient) {
 
     update(id: number, data: UpdateEventRecordInput) {
       return prisma.event.update({
+        where: { id },
+        data,
+        include: eventInclude,
+      });
+    },
+
+    updateInTransaction(tx: Prisma.TransactionClient, id: number, data: UpdateEventRecordInput) {
+      return tx.event.update({
         where: { id },
         data,
         include: eventInclude,

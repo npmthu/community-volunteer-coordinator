@@ -6,6 +6,11 @@ enum EventStatus {
   CANCELLED
 }
 
+enum ApplicationMode {
+  INSTANT
+  REVIEW
+}
+
 enum EventSortField {
   TITLE
   START_DATE
@@ -58,6 +63,7 @@ type Event {
   startDate: String!
   endDate: String!
   status: EventStatus!
+  applicationMode: ApplicationMode!
   createdAt: String!
   updatedAt: String!
   coordinator: EventCoordinator
@@ -82,6 +88,7 @@ input CreateEventInput {
   startDate: String!
   endDate: String!
   status: EventStatus = DRAFT
+  applicationMode: ApplicationMode = INSTANT
 }
 
 input UpdateEventInput {
@@ -94,6 +101,7 @@ input UpdateEventInput {
   startDate: String
   endDate: String
   status: EventStatus
+  applicationMode: ApplicationMode
 }
 
 extend type Query {

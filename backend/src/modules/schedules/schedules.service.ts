@@ -1,22 +1,23 @@
+import { ScheduleStatus, type Prisma, type PrismaClient } from '@prisma/client';
 import { GraphQLError } from 'graphql';
-import type { Prisma, PrismaClient } from '@prisma/client';
 import { formatScheduleRecord } from './schedules.mapper.js';
+import { ACTIVE_SCHEDULE_STATUSES } from './schedules.constants.js';
 
 export interface ScheduleFilter {
   shiftId?: number | null;
   volunteerId?: number | null;
-  isAssigned?: boolean | null;
+  status?: ScheduleStatus | null;
 }
 
 export interface CreateScheduleDto {
   volunteerId: number;
   shiftId: number;
-  isAssigned?: boolean | null;
+  status?: ScheduleStatus | null;
   notes?: string | null;
 }
 
 export interface UpdateScheduleDto {
-  isAssigned?: boolean | null;
+  status?: ScheduleStatus | null;
   notes?: string | null;
 }
 
@@ -33,7 +34,7 @@ const scheduleReadInclude = {
       startTime: true,
       endTime: true,
       quota: true,
-      event: { select: { id: true, title: true, status: true } },
+      event: { select: { id: true, title: true, status: true, applicationMode: true } },
     },
   },
   attendance: { select: { status: true } },
@@ -46,7 +47,7 @@ export function createSchedulesService(prisma: PrismaClient) {
         where: {
           ...(filter?.shiftId != null ? { shiftId: filter.shiftId } : {}),
           ...(filter?.volunteerId != null ? { volunteerId: filter.volunteerId } : {}),
-          ...(filter?.isAssigned != null ? { isAssigned: filter.isAssigned } : {}),
+          ...(filter?.status != null ? { status: filter.status } : {}),
         },
         include: scheduleReadInclude,
         orderBy: [{ shiftId: 'asc' }, { createdAt: 'desc' }],
@@ -73,7 +74,7 @@ export function createSchedulesService(prisma: PrismaClient) {
           where: { id: input.shiftId },
           include: {
             _count: {
-              select: { schedules: { where: { isAssigned: true } } },
+              select: { schedules: { where: { status: ScheduleStatus.CONFIRMED } } },
             },
           },
         }),
@@ -89,32 +90,32 @@ export function createSchedulesService(prisma: PrismaClient) {
 
       if (!volunteer) {
         throw new GraphQLError('Volunteer not found', {
-          extensions: { code: 'NOT_FOUND' },
+          extensions: { code: 'NOT_FOUND', reason: 'VOLUNTEER_NOT_FOUND' },
         });
       }
 
       if (volunteer.role !== 'VOLUNTEER') {
         throw new GraphQLError('Only users with VOLUNTEER role can be scheduled', {
-          extensions: { code: 'BAD_USER_INPUT' },
+          extensions: { code: 'BAD_USER_INPUT', reason: 'ROLE_NOT_VOLUNTEER' },
         });
       }
 
       if (!shift) {
         throw new GraphQLError('Shift not found', {
-          extensions: { code: 'NOT_FOUND' },
+          extensions: { code: 'NOT_FOUND', reason: 'SHIFT_NOT_FOUND' },
         });
       }
 
       if (existing) {
         throw new GraphQLError('Volunteer is already scheduled for this shift', {
-          extensions: { code: 'CONFLICT' },
+          extensions: { code: 'CONFLICT', reason: 'ALREADY_SCHEDULED' },
         });
       }
 
-      const willAssign = input.isAssigned ?? true;
-      if (willAssign && shift._count.schedules >= shift.quota) {
+      const status = input.status ?? ScheduleStatus.CONFIRMED;
+      if (status === ScheduleStatus.CONFIRMED && shift._count.schedules >= shift.quota) {
         throw new GraphQLError('Shift has reached maximum volunteer quota', {
-          extensions: { code: 'BAD_USER_INPUT' },
+          extensions: { code: 'BAD_USER_INPUT', reason: 'SHIFT_FULL' },
         });
       }
 
@@ -122,7 +123,8 @@ export function createSchedulesService(prisma: PrismaClient) {
         data: {
           volunteerId: input.volunteerId,
           shiftId: input.shiftId,
-          isAssigned: willAssign,
+          status,
+          appliedAt: new Date(),
           notes: input.notes ?? null,
         },
         include: scheduleReadInclude,
@@ -138,7 +140,7 @@ export function createSchedulesService(prisma: PrismaClient) {
           shift: {
             include: {
               _count: {
-                select: { schedules: { where: { isAssigned: true } } },
+                select: { schedules: { where: { status: ScheduleStatus.CONFIRMED } } },
               },
             },
           },
@@ -147,26 +149,31 @@ export function createSchedulesService(prisma: PrismaClient) {
 
       if (!existing) {
         throw new GraphQLError('Schedule not found', {
-          extensions: { code: 'NOT_FOUND' },
+          extensions: { code: 'NOT_FOUND', reason: 'SCHEDULE_NOT_FOUND' },
         });
       }
 
       if (
-        input.isAssigned === true &&
-        !existing.isAssigned &&
+        input.status === ScheduleStatus.CONFIRMED &&
+        existing.status !== ScheduleStatus.CONFIRMED &&
         existing.shift._count.schedules >= existing.shift.quota
       ) {
         throw new GraphQLError('Shift has reached maximum volunteer quota', {
-          extensions: { code: 'BAD_USER_INPUT' },
+          extensions: { code: 'BAD_USER_INPUT', reason: 'SHIFT_FULL' },
         });
       }
+
+      const shouldTouchAppliedAt =
+        input.status != null &&
+        ACTIVE_SCHEDULE_STATUSES.includes(
+          input.status as (typeof ACTIVE_SCHEDULE_STATUSES)[number],
+        );
 
       const updated = await prisma.schedule.update({
         where: { volunteerId_shiftId: { volunteerId, shiftId } },
         data: {
-          ...(input.isAssigned !== undefined && input.isAssigned !== null
-            ? { isAssigned: input.isAssigned }
-            : {}),
+          ...(input.status != null ? { status: input.status } : {}),
+          ...(shouldTouchAppliedAt ? { appliedAt: new Date() } : {}),
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
         },
         include: scheduleReadInclude,
@@ -182,7 +189,7 @@ export function createSchedulesService(prisma: PrismaClient) {
 
       if (!existing) {
         throw new GraphQLError('Schedule not found', {
-          extensions: { code: 'NOT_FOUND' },
+          extensions: { code: 'NOT_FOUND', reason: 'SCHEDULE_NOT_FOUND' },
         });
       }
 
