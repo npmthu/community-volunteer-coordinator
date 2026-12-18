@@ -29,6 +29,8 @@ input EventFilter {
   location: String
   startDateFrom: String
   startDateTo: String
+  endDateFrom: String
+  endDateTo: String
 }
 
 input EventSort {
