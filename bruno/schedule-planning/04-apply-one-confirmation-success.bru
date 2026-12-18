@@ -1,0 +1,29 @@
+meta {
+  name: 04 - Apply one confirmation - success
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation ConfirmOneApplicant {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [{
+      volunteerId: {{volunteer10Id}}
+      shiftId: {{morningShiftId}}
+      from: PENDING
+      to: CONFIRMED
+    }]) { changes { volunteerId shiftId from to } metrics { confirmed } }
+  }
+}
+
+tests {
+  test("Eligible pending application is confirmed", function() {
+    const result = res.getBody().data.applySchedulePlan;
+    expect(result.changes[0].to).to.equal("CONFIRMED");
+  });
+}
