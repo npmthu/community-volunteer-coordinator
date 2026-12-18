@@ -123,9 +123,9 @@ export function Header({ user, onSignOut, isSigningOut = false }: HeaderProps) {
                       Explore events
                     </Link>
 
-                    {user.role === 'COORDINATOR' && (
+                    {(user.role === 'COORDINATOR' || user.role === 'VOLUNTEER') && (
                       <Link
-                        to="/coordinator/profile"
+                        to="/profile"
                         role="menuitem"
                         onClick={() => setIsOpen(false)}
                         className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-primary"

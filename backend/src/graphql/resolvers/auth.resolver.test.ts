@@ -9,6 +9,7 @@ import { authResolver } from './auth.resolver.js';
 const authSchema = readFileSync(new URL('../schema/auth.graphql', import.meta.url), 'utf8');
 const schema = buildSchema(`
   type Query { _placeholder: Boolean }
+  type VolunteerSkill { id: Int!, name: String! }
   ${authSchema}
 `);
 
@@ -17,6 +18,52 @@ function hashToken(raw: string) {
 }
 
 describe('auth resolver & auth flows', () => {
+  it('returns skills only for the authenticated volunteer resolved from context', async () => {
+    const findUnique = vi.fn().mockResolvedValue({
+      volunteerSkills: [
+        { skill: { id: 2, skillName: 'Teamwork' } },
+        { skill: { id: 1, skillName: 'Communication' } },
+      ],
+    });
+    const skillsResolver = authResolver.Query!.myVolunteerSkills as (
+      parent: object,
+      args: object,
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<Array<{ id: number; name: string }>>;
+    const context = {
+      prisma: { user: { findUnique } },
+      currentUser: { userId: 7, role: 'VOLUNTEER', email: 'v@example.com' },
+    } as unknown as GraphQLContext;
+
+    await expect(skillsResolver({}, {}, context, {})).resolves.toEqual([
+      { id: 1, name: 'Communication' },
+      { id: 2, name: 'Teamwork' },
+    ]);
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 7 },
+      select: {
+        volunteerSkills: { select: { skill: { select: { id: true, skillName: true } } } },
+      },
+    });
+
+    findUnique.mockClear();
+    await expect(
+      skillsResolver({}, {}, { ...context, currentUser: null }, {}),
+    ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+    expect(findUnique).not.toHaveBeenCalled();
+
+    await expect(
+      skillsResolver(
+        {},
+        {},
+        { ...context, currentUser: { userId: 7, role: 'COORDINATOR', email: 'c@example.com' } },
+        {},
+      ),
+    ).resolves.toEqual([]);
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
   it('allows selecting a role during registration', async () => {
     const result = await graphql({
       schema,

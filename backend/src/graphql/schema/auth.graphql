@@ -20,6 +20,7 @@ type User {
 
 extend type Query {
   me: User
+  myVolunteerSkills: [VolunteerSkill!]!
 }
 
 type Mutation {

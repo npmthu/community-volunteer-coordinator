@@ -8,6 +8,7 @@ import { badUserInput, conflict, notFound, unauthenticated } from '../../lib/err
 import { verifyGoogleIdToken } from '../../lib/google-auth.js';
 import { parseInput } from '../../lib/validation.js';
 import { sendResetPasswordEmail, sendVerificationEmail } from '../../lib/mailer.js';
+import { mapVolunteerSkills } from '../../modules/volunteers/volunteers.service.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 giờ
@@ -73,6 +74,21 @@ function hashToken(rawToken: string): string {
 
 export const authResolver: Resolvers = {
   Query: {
+    myVolunteerSkills: async (_parent, _args, { prisma, currentUser }) => {
+      if (!currentUser) throw unauthenticated('Unauthorized');
+      if (currentUser.role !== 'VOLUNTEER') return [];
+
+      const user = await prisma.user.findUnique({
+        where: { id: currentUser.userId },
+        select: {
+          volunteerSkills: {
+            select: { skill: { select: { id: true, skillName: true } } },
+          },
+        },
+      });
+
+      return user ? mapVolunteerSkills(user.volunteerSkills) : [];
+    },
     me: async (_parent, _args, { prisma, currentUser }) => {
       if (!currentUser) {
         throw unauthenticated('Unauthorized');

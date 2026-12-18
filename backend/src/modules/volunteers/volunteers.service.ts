@@ -17,6 +17,14 @@ export interface VolunteerSearchInput {
   sort?: { field?: 'FULL_NAME' | 'JOINED_DATE' | null; direction?: 'ASC' | 'DESC' | null } | null;
 }
 
+export function mapVolunteerSkills(
+  volunteerSkills: readonly { skill: { id: number; skillName: string } }[],
+) {
+  return volunteerSkills
+    .map(({ skill }) => ({ id: skill.id, name: skill.skillName }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 export function createVolunteersService(prisma: PrismaClient) {
   const repository = createVolunteersRepository(prisma);
 
@@ -52,9 +60,7 @@ export function createVolunteersService(prisma: PrismaClient) {
           gender: volunteer.gender as unknown as VolunteerGender | null,
           isAvailable: volunteer.isAvailable,
           joinedDate: volunteer.joinedDate.toISOString().slice(0, 10),
-          skills: volunteer.volunteerSkills
-            .map(({ skill }) => ({ id: skill.id, name: skill.skillName }))
-            .sort((left, right) => left.name.localeCompare(right.name)),
+          skills: mapVolunteerSkills(volunteer.volunteerSkills),
         })),
         page: filters.page,
         limit: filters.limit,

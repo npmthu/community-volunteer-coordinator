@@ -1,6 +1,7 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
+import { AuthenticatedRoute } from './AuthenticatedRoute';
 
 import { LandingPage } from '../pages/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
@@ -18,7 +19,7 @@ import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
-import { MyProfilePage } from '../features/coordinator/MyProfilePage';
+import { MyProfilePage } from '../features/profile/MyProfilePage';
 
 export const router = createBrowserRouter([
   // Các trang xác thực không dùng AppLayout
@@ -42,6 +43,14 @@ export const router = createBrowserRouter([
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
 
+      {
+        element: <AuthenticatedRoute />,
+        children: [
+          { path: '/profile', element: <MyProfilePage /> },
+          { path: '/coordinator/profile', element: <Navigate to="/profile" replace /> },
+        ],
+      },
+
       // Chỉ các trang Coordinator mới nằm trong CoordinatorRoute
       {
         element: <CoordinatorRoute />,
@@ -49,7 +58,6 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events', element: <EventsManagementPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
-          { path: '/coordinator/profile', element: <MyProfilePage /> },
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/attendance', element: <AttendancePage /> },

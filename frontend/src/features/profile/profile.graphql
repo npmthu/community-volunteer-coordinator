@@ -7,6 +7,10 @@ query GetMyProfile {
     phone
     avatarUrl
   }
+  myVolunteerSkills {
+    id
+    name
+  }
 }
 
 mutation UpdateMyProfile($fullName: String!, $email: String!, $phone: String, $avatarUrl: String) {
@@ -18,8 +22,4 @@ mutation UpdateMyProfile($fullName: String!, $email: String!, $phone: String, $a
     phone
     avatarUrl
   }
-}
-
-mutation DeleteMyAccount {
-  deleteMyAccount
 }

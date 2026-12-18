@@ -1,22 +1,15 @@
 import axios from 'axios';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 import { Camera } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import {
-  useDeleteMyAccountMutation,
-  useGetMyProfileQuery,
-  useUpdateMyProfileMutation,
-} from '@/generated/graphql';
+import { useGetMyProfileQuery, useUpdateMyProfileMutation } from '@/generated/graphql';
 import type { GetMyProfileQuery } from '@/generated/graphql';
-import { clearSession, userHydrated } from '@/app/store';
-import { apolloClient } from '@/lib/apollo-client';
+import { userHydrated } from '@/app/store';
 import { uploadClient } from '@/lib/upload-client';
 import { Button } from '@/shared/components/Button';
-import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
 import { Label } from '@/shared/components/Label';
 import { UserAvatar } from '@/shared/components/UserAvatar';
@@ -44,13 +37,9 @@ const valuesOf = (user: GetMyProfileQuery['me']): Values => ({
 
 export function MyProfilePage() {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { data, loading, error } = useGetMyProfileQuery({ fetchPolicy: 'network-only' });
   const [saveProfile] = useUpdateMyProfileMutation();
-  const [deleteMyAccount, { loading: deletingAccount }] = useDeleteMyAccountMutation();
   const [editing, setEditing] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [selectedAvatar, setSelectedAvatar] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -131,7 +120,8 @@ export function MyProfilePage() {
     try {
       const { data: result } = await saveProfile({
         variables: {
-          ...values,
+          fullName: values.fullName,
+          email: profile.email,
           phone: values.phone || null,
           avatarUrl: nextAvatarUrl,
         },
@@ -150,19 +140,6 @@ export function MyProfilePage() {
       setError('root.server', {
         message: failure instanceof Error ? failure.message : 'Unable to save your profile.',
       });
-    }
-  }
-
-  async function onDeleteProfile() {
-    setDeleteError(null);
-    try {
-      const { data: result } = await deleteMyAccount();
-      if (!result?.deleteMyAccount) throw new Error('Unable to delete your profile.');
-      dispatch(clearSession());
-      void apolloClient.clearStore();
-      navigate('/login', { replace: true });
-    } catch (failure) {
-      setDeleteError(failure instanceof Error ? failure.message : 'Unable to delete your profile.');
     }
   }
 
@@ -224,6 +201,7 @@ export function MyProfilePage() {
                   id={name}
                   type={type}
                   {...register(name)}
+                  readOnly={name === 'email'}
                   error={Boolean(errors[name])}
                   aria-invalid={Boolean(errors[name])}
                 />
@@ -275,43 +253,28 @@ export function MyProfilePage() {
             </div>
           </dl>
         )}
-        <div className="mt-8 flex justify-end border-t border-slate-200 pt-5">
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={deletingAccount || isSubmitting}
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            Delete Profile
-          </Button>
-        </div>
-      </section>
-      <ConfirmDialog
-        isOpen={deleteDialogOpen}
-        onClose={() => {
-          if (!deletingAccount) setDeleteDialogOpen(false);
-        }}
-        onConfirm={() => {
-          void onDeleteProfile();
-        }}
-        title="Delete Profile"
-        confirmLabel="Delete Profile"
-        pendingLabel="Deleting…"
-        isPending={deletingAccount}
-      >
-        {deleteError && (
-          <p role="alert" className="mb-3 text-sm text-red-700">
-            {deleteError}
-          </p>
+        {profile.role === 'VOLUNTEER' && (
+          <section className="mt-8 border-t border-slate-200 pt-5" aria-labelledby="profile-skills">
+            <h2 id="profile-skills" className="mb-3 font-semibold">
+              Registered Skills
+            </h2>
+            {(data?.myVolunteerSkills.length ?? 0) > 0 ? (
+              <ul className="flex flex-wrap gap-2">
+                {data?.myVolunteerSkills.map((skill) => (
+                  <li
+                    key={skill.id}
+                    className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700"
+                  >
+                    {skill.name}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">No registered skills.</p>
+            )}
+          </section>
         )}
-        <p>
-          This permanently deletes your account. Accounts with events, schedules, or skills cannot
-          be deleted until those records are handled separately.
-        </p>
-      </ConfirmDialog>
+      </section>
     </main>
   );
 }
