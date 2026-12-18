@@ -37,20 +37,25 @@ enum AttendanceStatus {
 }
 
 model User {
-  id          Int         @id @default(autoincrement()) @map("user_id")
-  status      UserStatus  @default(ACTIVE)
-  fullName    String      @map("full_name") @db.VarChar(100)
-  dateOfBirth DateTime?   @map("date_of_birth") @db.Date
-  email       String      @unique @db.VarChar(254)
-  password    String      @map("password_hash") @db.VarChar(255)
-  phone       String?     @db.VarChar(20)
-  role        UserRole
-  gender      UserGender?
-  location    String?     @db.VarChar(150)
-  isAvailable Boolean?    @map("is_available")
-  joinedDate  DateTime    @default(dbgenerated("CURRENT_DATE")) @map("joined_date") @db.Date
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at")
+  id                   Int         @id @default(autoincrement()) @map("user_id")
+  status               UserStatus  @default(ACTIVE)
+  fullName             String      @map("full_name") @db.VarChar(100)
+  dateOfBirth          DateTime?   @map("date_of_birth") @db.Date
+  email                String      @unique @db.VarChar(254)
+  password             String      @map("password_hash") @db.VarChar(255)
+  phone                String?     @db.VarChar(20)
+  role                 UserRole
+  gender               UserGender?
+  location             String?     @db.VarChar(150)
+  isAvailable          Boolean?    @map("is_available")
+  isEmailVerified      Boolean     @default(false) @map("is_email_verified")
+  emailVerifyToken     String?     @unique @map("email_verify_token") @db.VarChar(255)
+  emailVerifyExpiresAt DateTime?   @map("email_verify_expires_at")
+  resetPasswordToken   String?     @unique @map("reset_password_token") @db.VarChar(255)
+  resetPasswordExpires DateTime?   @map("reset_password_expires_at")
+  joinedDate           DateTime    @default(dbgenerated("CURRENT_DATE")) @map("joined_date") @db.Date
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at")
 
   coordinatedEvents Event[]          @relation("EventCoordinator")
   schedules         Schedule[]

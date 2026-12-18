@@ -1,29 +1,47 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
+
 import { LandingPage } from '../pages/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
 import { EventDetailPage } from '../pages/EventDetailPage';
 import { LoginPage } from '../pages/LoginPage';
+import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/ResetPasswordPage';
 import { RegisterPage } from '../pages/RegisterPage';
+import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
+// import { VolunteerLandingPage } from '../pages/VolunteerLandingPage';
+
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 
 export const router = createBrowserRouter([
-  // Login page: không sử dụng AppLayout
+  // Các trang xác thực không dùng AppLayout
   { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/verify-email', element: <VerifyEmailPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
 
-  // Các trang còn lại vẫn sử dụng AppLayout
+  // Các trang chính dùng AppLayout
   {
     element: <AppLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
+
+      // Trang đầu tiên sau khi Volunteer đăng nhập
+      // { path: '/volunteer', element: <VolunteerLandingPage /> },
+
+      // Trang Volunteer xem danh sách sự kiện
       { path: '/events', element: <EventsPage /> },
       // { path: '/events/:id', element: <PublicEventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+
+      // Chỉ các trang Coordinator mới nằm trong CoordinatorRoute
       {
         element: <CoordinatorRoute />,
         children: [
@@ -34,10 +52,12 @@ export const router = createBrowserRouter([
             path: '/coordinator/events/:id/shifts',
             element: <EventDetailPage />,
           },
+          { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
+          { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/attendance', element: <AttendancePage /> },
         ],
       },
-      { path: '/register', element: <RegisterPage /> },
+
       { path: '*', element: <NotFoundPage /> },
     ],
   },

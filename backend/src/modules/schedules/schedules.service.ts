@@ -22,7 +22,7 @@ export interface UpdateScheduleDto {
 
 const scheduleReadInclude = {
   volunteer: {
-    select: { id: true, email: true, fullName: true, role: true },
+    select: { id: true, email: true, fullName: true, role: true, isEmailVerified: true },
   },
   shift: {
     select: {
@@ -151,7 +151,6 @@ export function createSchedulesService(prisma: PrismaClient) {
         });
       }
 
-      // Nếu chuyển từ false -> true thì check lại quota của ca
       if (
         input.isAssigned === true &&
         !existing.isAssigned &&
