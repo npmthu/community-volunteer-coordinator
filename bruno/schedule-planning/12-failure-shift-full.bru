@@ -1,0 +1,31 @@
+meta {
+  name: 12 - Failure - shift over quota
+  type: graphql
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation OverfillShift {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [
+      { volunteerId: {{volunteer1Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer2Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer3Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer4Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer5Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer6Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer7Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+    ]) { changes { to } }
+  }
+}
+
+tests {
+  test("Confirmation beyond quota is rejected", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("SHIFT_FULL");
+  });
+}

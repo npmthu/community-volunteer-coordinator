@@ -1,0 +1,23 @@
+meta {
+  name: 10 - Failure - confirmed schedule locked
+  type: graphql
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation ChangeLockedConfirmation {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [{ volunteerId: {{volunteer6Id}}, shiftId: {{changedRequirementShiftId}}, from: CONFIRMED, to: CANCELLED }]) { changes { to } }
+  }
+}
+
+tests {
+  test("Existing confirmed schedule cannot be changed by the planner", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("LOCKED_CONFIRMED");
+  });
+}
