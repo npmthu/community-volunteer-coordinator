@@ -36,26 +36,44 @@ enum AttendanceStatus {
   ABSENT
 }
 
-model User {
-  id          Int         @id @default(autoincrement()) @map("user_id")
-  status      UserStatus  @default(ACTIVE)
-  fullName    String      @map("full_name") @db.VarChar(100)
-  dateOfBirth DateTime?   @map("date_of_birth") @db.Date
-  email       String      @unique @db.VarChar(254)
-  password    String      @map("password_hash") @db.VarChar(255)
-  phone       String?     @db.VarChar(20)
-  avatarUrl   String?     @map("avatar_url") @db.VarChar(2048)
-  role        UserRole
-  gender      UserGender?
-  location    String?     @db.VarChar(150)
-  isAvailable Boolean?    @map("is_available")
-  joinedDate  DateTime    @default(dbgenerated("CURRENT_DATE")) @map("joined_date") @db.Date
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at")
+enum NotificationType {
+  BEFORE_EVENT
+  THANK_YOU
+}
 
-  coordinatedEvents Event[]          @relation("EventCoordinator")
-  schedules         Schedule[]
-  volunteerSkills   VolunteerSkill[]
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id                   Int         @id @default(autoincrement()) @map("user_id")
+  status               UserStatus  @default(ACTIVE)
+  fullName             String      @map("full_name") @db.VarChar(100)
+  dateOfBirth          DateTime?   @map("date_of_birth") @db.Date
+  email                String      @unique @db.VarChar(254)
+  password             String      @map("password_hash") @db.VarChar(255)
+  phone                String?     @db.VarChar(20)
+  avatarUrl            String?     @map("avatar_url") @db.VarChar(2048)
+  role                 UserRole
+  gender               UserGender?
+  location             String?     @db.VarChar(150)
+  isAvailable          Boolean?    @map("is_available")
+  isEmailVerified      Boolean     @default(false) @map("is_email_verified")
+  emailVerifyToken     String?     @unique @map("email_verify_token") @db.VarChar(255)
+  emailVerifyExpiresAt DateTime?   @map("email_verify_expires_at")
+  resetPasswordToken   String?     @unique @map("reset_password_token") @db.VarChar(255)
+  resetPasswordExpires DateTime?   @map("reset_password_expires_at")
+  joinedDate           DateTime    @default(dbgenerated("CURRENT_DATE")) @map("joined_date") @db.Date
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at")
+
+  coordinatedEvents     Event[]                 @relation("EventCoordinator")
+  schedules             Schedule[]
+  volunteerSkills       VolunteerSkill[]
+  sentNotifications     Notification[]          @relation("NotificationCoordinator")
+  receivedNotifications NotificationRecipient[] @relation("NotificationVolunteer")
 
   @@map("users")
 }
@@ -104,9 +122,10 @@ model Event {
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at")
 
-  coordinator User          @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
-  category    EventCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  shifts      Shift[]
+  coordinator   User           @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  category      EventCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shifts        Shift[]
+  notifications Notification[]
 
   @@index([coordinatorId])
   @@index([categoryId])
@@ -170,6 +189,40 @@ model Attendance {
   status      AttendanceStatus @default(PENDING)
 
   schedule Schedule @relation(fields: [volunteerId, shiftId], references: [volunteerId, shiftId], onDelete: Cascade)
+
   @@id([volunteerId, shiftId])
   @@map("attendances")
+}
+
+model Notification {
+  id            Int              @id @default(autoincrement()) @map("notification_id")
+  coordinatorId Int              @map("coordinator_id")
+  eventId       Int              @map("event_id")
+  subject       String           @db.VarChar(150)
+  message       String           @db.Text
+  type          NotificationType
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  coordinator User                    @relation("NotificationCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  event       Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  recipients  NotificationRecipient[]
+
+  @@index([coordinatorId])
+  @@index([eventId])
+  @@map("notifications")
+}
+
+model NotificationRecipient {
+  notificationId Int            @map("notification_id")
+  volunteerId    Int            @map("volunteer_id")
+  deliveryStatus DeliveryStatus @default(PENDING) @map("delivery_status")
+  sentAt         DateTime?      @map("sent_at")
+  failureReason  String?        @map("failure_reason") @db.Text
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  volunteer    User         @relation("NotificationVolunteer", fields: [volunteerId], references: [id], onDelete: Restrict)
+
+  @@id([notificationId, volunteerId])
+  @@index([volunteerId])
+  @@map("notification_recipients")
 }

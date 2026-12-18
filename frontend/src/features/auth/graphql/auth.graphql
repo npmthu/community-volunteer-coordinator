@@ -14,3 +14,25 @@ query AuthMe {
     avatarUrl
   }
 }
+
+mutation ForgotPassword($email: String!) {
+  forgotPassword(email: $email)
+}
+
+mutation Register($email: String!, $password: String!, $fullName: String!, $role: UserRole!) {
+  register(email: $email, password: $password, fullName: $fullName, role: $role) {
+    id
+    email
+    fullName
+    role
+    isEmailVerified
+  }
+}
+
+mutation VerifyEmail($token: String!) {
+  verifyEmail(token: $token)
+}
+
+mutation ResetPassword($token: String!, $newPassword: String!) {
+  resetPassword(token: $token, newPassword: $newPassword)
+}
