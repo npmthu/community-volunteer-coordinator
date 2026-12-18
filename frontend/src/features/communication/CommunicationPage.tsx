@@ -1,66 +1,139 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, CheckCircle2, ChevronDown, MessageCircle, Send } from 'lucide-react';
-import logo from '@/assets/logo.svg';
+import { gql, useMutation, useQuery } from '@apollo/client';
+import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { useGetEventsQuery, useGetShiftsQuery } from '@/generated/graphql';
-import { UserAvatar } from '@/shared/components/UserAvatar';
-import {
-  countWords,
-  MAX_MESSAGE_WORDS,
-  MESSAGE_TEMPLATES,
-  type MessageTemplateId,
-} from './communication.types';
-import { useCommunication } from './hooks/useCommunication';
+import { useGetEventsQuery } from '@/generated/graphql';
+import { CoordinatorHeader } from '@/shared/components/CoordinatorHeader';
+import { countWords, MAX_MESSAGE_WORDS } from './communication.types';
+
+type NotificationType = 'BEFORE_EVENT' | 'THANK_YOU';
+
+interface RecipientPreview {
+  volunteerId: number;
+  fullName: string;
+  email: string;
+}
+
+interface CommunicationRecipientLog {
+  volunteerId: number;
+  fullName: string;
+  email: string;
+  deliveryStatus: 'PENDING' | 'SENT' | 'FAILED';
+  sentAt?: string | null;
+  failureReason?: string | null;
+}
+
+interface CommunicationLogItem {
+  id: number;
+  eventId: number;
+  subject: string;
+  message: string;
+  type: NotificationType;
+  createdAt: string;
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  recipients: CommunicationRecipientLog[];
+}
+
+const EVENT_COMMUNICATION_RECIPIENTS = gql`
+  query EventCommunicationRecipients($eventId: Int!, $type: NotificationType!) {
+    eventCommunicationRecipients(eventId: $eventId, type: $type) {
+      volunteerId
+      fullName
+      email
+    }
+  }
+`;
+
+const EVENT_COMMUNICATIONS = gql`
+  query EventCommunications($eventId: Int!) {
+    eventCommunications(eventId: $eventId) {
+      id
+      eventId
+      subject
+      message
+      type
+      createdAt
+      totalRecipients
+      sentCount
+      failedCount
+      recipients {
+        volunteerId
+        fullName
+        email
+        deliveryStatus
+        sentAt
+        failureReason
+      }
+    }
+  }
+`;
+
+const SEND_EVENT_EMAIL = gql`
+  mutation SendEventEmail($input: SendEventEmailInput!) {
+    sendEventEmail(input: $input) {
+      id
+      eventId
+      subject
+      message
+      type
+      createdAt
+      totalRecipients
+      sentCount
+      failedCount
+      recipients {
+        volunteerId
+        fullName
+        email
+        deliveryStatus
+        sentAt
+        failureReason
+      }
+    }
+  }
+`;
+
+const TEMPLATE_OPTIONS: Array<{
+  value: NotificationType;
+  label: string;
+  audienceHint: string;
+  subject: (title: string) => string;
+  message: (title: string, date: string) => string;
+}> = [
+  {
+    value: 'BEFORE_EVENT',
+    label: 'Reminder email (Assigned volunteers)',
+    audienceHint: 'Auto-loaded from assigned volunteers',
+    subject: (title) => `Reminder: ${title}`,
+    message: (title, date) =>
+      `This is a reminder that you are scheduled to volunteer for "${title}"${date ? ` on ${date}` : ''}. \n\nPlease arrive on time and check in with the coordinator upon arrival. \n\nWe look forward to seeing you there!\n\nBest regards,\nCoordinator`,
+  },
+  {
+    value: 'THANK_YOU',
+    label: 'Thank you email (Present volunteers)',
+    audienceHint: 'Auto-loaded from present volunteers',
+    subject: (title) => `Thank you for joining ${title}`,
+    message: (title, date) =>
+      `We sincerely appreciate your participation and support for "${title}"${date ? ` on ${date}` : ''}. \n\nThank you for bringing such energy and reliability to the team.\n\nBest regards,\nCoordinator`,
+  },
+];
 
 export function CommunicationPage() {
   const { data: eventsData, loading: eventsLoading } = useGetEventsQuery();
   const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
 
-  const { sentMessages, isSending, sendMessage } = useCommunication();
-
-  const [featuresOpen, setFeaturesOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedEventId, setSelectedEventId] = useState<string>('');
-  const [recipientGroup, setRecipientGroup] = useState('all-volunteers');
-  const [sendToAll, setSendToAll] = useState(true);
-  const [templateId, setTemplateId] = useState<MessageTemplateId>('reminder-before-event');
-  const selectedEvent = useMemo(
-    () => events.find((ev) => String(ev.id) === selectedEventId),
-    [events, selectedEventId],
-  );
+  const [templateType, setTemplateType] = useState<NotificationType>('BEFORE_EVENT');
 
-  const selectedTemplate = useMemo(
-    () => MESSAGE_TEMPLATES.find((t) => t.id === templateId) ?? MESSAGE_TEMPLATES[0],
-    [templateId],
-  );
-
-  const eventTitleLabel = selectedEvent?.title ?? '[Event Name]';
-  const eventDateLabel = selectedDate || '[Event Date]';
-
-  const subject = useMemo(
-    () => selectedTemplate.subject.replace(/\{\{eventTitle\}\}/g, eventTitleLabel),
-    [selectedTemplate.subject, eventTitleLabel],
-  );
-
-  const message = useMemo(
-    () =>
-      selectedTemplate.body
-        .replace(/\{\{eventTitle\}\}/g, eventTitleLabel)
-        .replace(/\{\{eventDate\}\}/g, eventDateLabel),
-    [selectedTemplate.body, eventTitleLabel, eventDateLabel],
-  );
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [isDraftDirty, setIsDraftDirty] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
-
-  const parsedEventId = selectedEventId ? Number(selectedEventId) : null;
-
-  const { data: shiftsData } = useGetShiftsQuery({
-    variables: { eventId: parsedEventId ?? 0 },
-    skip: !parsedEventId,
-  });
-  const shifts = shiftsData?.shifts ?? [];
 
   const filteredEvents = useMemo(() => {
     if (!selectedDate) return events;
@@ -77,19 +150,89 @@ export function CommunicationPage() {
     }
   }, [filteredEvents, selectedEventId]);
 
+  const selectedEvent = useMemo(
+    () => events.find((ev) => String(ev.id) === selectedEventId),
+    [events, selectedEventId],
+  );
+
+  const selectedTemplate = useMemo(
+    () => TEMPLATE_OPTIONS.find((t) => t.value === templateType) ?? TEMPLATE_OPTIONS[0],
+    [templateType],
+  );
+
+  const parsedEventId = selectedEvent ? Number(selectedEvent.id) : null;
+  const eventTitleLabel = selectedEvent?.title ?? 'Event';
+  const eventDateLabel = selectedDate || selectedEvent?.startDate?.slice(0, 10) || '';
+
+  const applyTemplateDraft = (nextTemplate: NotificationType, title: string, date: string) => {
+    const tpl = TEMPLATE_OPTIONS.find((t) => t.value === nextTemplate) ?? TEMPLATE_OPTIONS[0];
+    setSubject(tpl.subject(title));
+    setMessage(tpl.message(title, date));
+    setIsDraftDirty(false);
+  };
+
+  useEffect(() => {
+    if (!selectedEvent || isDraftDirty) return;
+    applyTemplateDraft(templateType, eventTitleLabel, eventDateLabel);
+  }, [selectedEvent, templateType, eventTitleLabel, eventDateLabel, isDraftDirty]);
+
+  const {
+    data: recipientsData,
+    loading: recipientsLoading,
+    error: recipientsError,
+  } = useQuery<{ eventCommunicationRecipients: RecipientPreview[] }>(
+    EVENT_COMMUNICATION_RECIPIENTS,
+    {
+      variables: {
+        eventId: parsedEventId ?? 0,
+        type: templateType,
+      },
+      skip: !parsedEventId,
+      fetchPolicy: 'network-only',
+    },
+  );
+
+  const recipients = recipientsData?.eventCommunicationRecipients ?? [];
+
+  const { data: logsData, refetch: refetchLogs } = useQuery<{
+    eventCommunications: CommunicationLogItem[];
+  }>(EVENT_COMMUNICATIONS, {
+    variables: { eventId: parsedEventId ?? 0 },
+    skip: !parsedEventId,
+    fetchPolicy: 'cache-and-network',
+  });
+
+  const logs = logsData?.eventCommunications ?? [];
+
+  const [sendEventEmail, { loading: isSending }] = useMutation<{
+    sendEventEmail: CommunicationLogItem;
+  }>(SEND_EVENT_EMAIL);
+
   const wordCount = countWords(message);
   const isOverLimit = wordCount > MAX_MESSAGE_WORDS;
 
-  const handleTemplateChange = (nextId: MessageTemplateId) => {
-    setTemplateId(nextId);
-    setSuccessNotice(null);
-  };
+  const canSend =
+    Boolean(parsedEventId) &&
+    !recipientsLoading &&
+    recipients.length > 0 &&
+    subject.trim().length > 0 &&
+    message.trim().length > 0 &&
+    !isOverLimit &&
+    !isSending;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setSuccessNotice(null);
 
+    if (!parsedEventId) {
+      setFormError('Please select an event.');
+      return;
+    }
+    if (recipients.length === 0) {
+      setFormError('No eligible volunteers found for this template.');
+      return;
+    }
     if (!subject.trim()) {
       setFormError('Please enter a subject.');
       return;
@@ -103,20 +246,31 @@ export function CommunicationPage() {
       return;
     }
 
-    const selectedEvent = events.find((ev) => String(ev.id) === selectedEventId);
-    await sendMessage({
-      eventId: selectedEvent ? selectedEvent.id : null,
-      eventTitle: selectedEvent?.title ?? 'All events',
-      eventDate: selectedDate || selectedEvent?.startDate?.slice(0, 10) || '—',
-      recipientGroup,
-      sendToAll,
-      templateId,
-      subject: subject.trim(),
-      body: message.trim(),
-      wordCount,
-    });
+    try {
+      const res = await sendEventEmail({
+        variables: {
+          input: {
+            eventId: parsedEventId,
+            type: templateType,
+            subject: subject.trim(),
+            message: message.trim(),
+          },
+        },
+      });
 
-    setSuccessNotice('Message saved to local history (backend endpoint pending).');
+      const sentLog = res.data?.sendEventEmail;
+      setSuccessNotice(
+        sentLog
+          ? `Sent: ${sentLog.sentCount}/${sentLog.totalRecipients} delivered${
+              sentLog.failedCount > 0 ? `, ${sentLog.failedCount} failed` : ''
+            }.`
+          : 'Email sent.',
+      );
+
+      await refetchLogs();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to send email.');
+    }
   };
 
   return (
@@ -124,124 +278,33 @@ export function CommunicationPage() {
       className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-      {/* Hero Banner + Floating Navbar */}
+      <CoordinatorHeader
+        user={{
+          fullName: 'Coordinator',
+          email: null,
+          avatarUrl: null,
+          role: 'COORDINATOR',
+        }}
+      />
+
       <div
-        className="relative h-56 w-full bg-cover bg-center"
+        className="relative h-44 w-full bg-cover bg-center"
         style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
       >
         <div className="absolute inset-0 bg-black/55" />
-
-        <div className="relative z-10 flex h-full flex-col justify-between pb-8">
-          <header className="pointer-events-auto fixed inset-x-0 top-3 z-30 mx-auto w-full max-w-6xl px-4">
-            <nav
-              aria-label="Top navigation"
-              className="grid h-14 grid-cols-[auto_1fr_auto] items-center gap-4 rounded-full border border-[#e5e9e2] bg-white/95 px-6 text-[#263522] shadow-sm backdrop-blur"
-            >
-              {/* Trái: Logo */}
-              <Link
-                to="/"
-                className="flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-[#263522]"
-                style={{ fontFamily: "'Lora', Georgia, serif" }}
-              >
-                <img src={logo} alt="CoordiNet logo" className="h-8 w-8 object-contain" />
-                <span>CoordiNet</span>
-              </Link>
-
-              {/* Giữa: Home + Features */}
-              <div className="hidden items-center justify-center gap-8 text-xs font-medium sm:flex">
-                <Link to="/" className="transition-colors hover:text-[#3d5a36]">
-                  Home
-                </Link>
-
-                <div
-                  className="relative"
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
-                      setFeaturesOpen(false);
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      setFeaturesOpen(false);
-                    }
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={featuresOpen}
-                    onClick={() => setFeaturesOpen((open) => !open)}
-                    className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[#263522] transition-colors hover:bg-[#f3f6f0]"
-                  >
-                    Features
-                    <ChevronDown className="h-3 w-3" />
-                  </button>
-
-                  {featuresOpen && (
-                    <div className="absolute left-1/2 top-full mt-2 w-48 -translate-x-1/2 rounded-xl border border-[#e5e9e2] bg-white p-1 text-[#263522] shadow-md">
-                      <Link
-                        to="/coordinator/events"
-                        onClick={() => setFeaturesOpen(false)}
-                        className="block rounded-lg px-3 py-2 text-xs hover:bg-[#f3f6f0]"
-                      >
-                        Manage Events
-                      </Link>
-                      <Link
-                        to="/events"
-                        onClick={() => setFeaturesOpen(false)}
-                        className="block rounded-lg px-3 py-2 text-xs hover:bg-[#f3f6f0]"
-                      >
-                        Explore Events
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Phải: Chat + Bell + User */}
-              <div className="flex items-center gap-4 text-xs">
-                <button
-                  type="button"
-                  aria-label="Messages"
-                  aria-current="page"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#3d5a36] text-white transition-colors"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="Notifications"
-                  className="text-[#3d5a36] transition-colors hover:text-[#263522]"
-                >
-                  <Bell className="h-4 w-4" />
-                </button>
-
-                <div className="flex items-center gap-2 border-l border-[#e5e9e2] pl-4">
-                  <span className="hidden font-medium md:inline">Hello, Coordinator</span>
-                  <div className="flex items-center gap-1">
-                    <UserAvatar name="Coordinator" size="xs" />
-                    <ChevronDown className="h-3 w-3 text-[#64715e]" />
-                  </div>
-                </div>
-              </div>
-            </nav>
-          </header>
-
-          <div className="mx-auto max-w-4xl px-4 pt-20 text-center text-white">
-            <h1
-              className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-              style={{ fontFamily: "'Lora', Georgia, serif" }}
-            >
-              COMMUNICATION
-            </h1>
-            <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-              Send updates, reminders and announcements to volunteers
-            </p>
-          </div>
+        <div className="relative z-10 flex h-full flex-col justify-center px-4 text-center text-white">
+          <h1
+            className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
+            style={{ fontFamily: "'Lora', Georgia, serif" }}
+          >
+            COMMUNICATION
+          </h1>
+          <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
+            Send updates, reminders and announcements to volunteers
+          </p>
         </div>
       </div>
 
-      {/* Main container */}
       <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6 lg:px-8">
         <div className="mb-5">
           <Link
@@ -258,8 +321,8 @@ export function CommunicationPage() {
         >
           <h2 className="mb-6 text-lg font-semibold text-[#243026]">New message</h2>
 
-          <div className="grid gap-y-5 sm:grid-cols-[120px_1fr] sm:items-center sm:gap-x-4">
-            <label htmlFor="comm-date" className="text-sm font-medium text-[#243026]">
+          <div className="grid gap-y-5 sm:grid-cols-[120px_1fr] sm:items-start sm:gap-x-4">
+            <label htmlFor="comm-date" className="pt-2 text-sm font-medium text-[#243026]">
               Event
             </label>
             <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
@@ -270,6 +333,7 @@ export function CommunicationPage() {
                 onChange={(e) => {
                   setSelectedDate(e.target.value);
                   setSelectedEventId('');
+                  setSuccessNotice(null);
                 }}
                 aria-label="Filter events by date"
                 className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
@@ -279,7 +343,8 @@ export function CommunicationPage() {
                 value={selectedEventId}
                 onChange={(e) => {
                   setSelectedEventId(e.target.value);
-                  setRecipientGroup('all-volunteers');
+                  setIsDraftDirty(false);
+                  setSuccessNotice(null);
                 }}
                 aria-label="Select event"
                 className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
@@ -299,65 +364,90 @@ export function CommunicationPage() {
               </select>
             </div>
 
-            <label htmlFor="comm-recipients" className="text-sm font-medium text-[#243026]">
-              Send to
-            </label>
-            <div className="flex flex-wrap items-center gap-4">
-              <select
-                id="comm-recipients"
-                value={recipientGroup}
-                disabled={sendToAll}
-                onChange={(e) => setRecipientGroup(e.target.value)}
-                className="h-10 min-w-[220px] flex-1 rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20 disabled:opacity-60"
-              >
-                <option value="all-volunteers">Volunteers</option>
-                {shifts.map((shift) => (
-                  <option key={shift.id} value={`shift-${shift.id}`}>
-                    Shift: {shift.shiftName} ({shift.signedUpCount ?? 0} signed up)
-                  </option>
-                ))}
-              </select>
-
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[#243026]">
-                <span>All</span>
-                <input
-                  type="checkbox"
-                  checked={sendToAll}
-                  onChange={(e) => setSendToAll(e.target.checked)}
-                  className="size-4 rounded border-[#c6d1c9] accent-[#3f5139]"
-                />
-              </label>
-            </div>
-
-            <label htmlFor="comm-template" className="text-sm font-medium text-[#243026]">
+            <label htmlFor="comm-template" className="pt-2 text-sm font-medium text-[#243026]">
               Template
             </label>
             <select
               id="comm-template"
-              value={templateId}
-              onChange={(e) => handleTemplateChange(e.target.value as MessageTemplateId)}
+              value={templateType}
+              onChange={(e) => {
+                setTemplateType(e.target.value as NotificationType);
+                setIsDraftDirty(false);
+                setSuccessNotice(null);
+              }}
               className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             >
-              {MESSAGE_TEMPLATES.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
+              {TEMPLATE_OPTIONS.map((tpl) => (
+                <option key={tpl.value} value={tpl.value}>
                   {tpl.label}
                 </option>
               ))}
             </select>
 
-            <label htmlFor="comm-subject" className="text-sm font-medium text-[#243026]">
-              Subject
-            </label>
+            <div className="pt-2 text-sm font-medium text-[#243026]">Recipients</div>
+            <div className="rounded-xl border border-[#c6d1c9] bg-[#f4f7f4] p-3.5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#243026]">
+                  {recipientsLoading ? 'Loading...' : `${recipients.length} recipient(s)`}
+                </span>
+                <span className="text-[#5a685d]">{selectedTemplate.audienceHint}</span>
+              </div>
+
+              {!parsedEventId ? (
+                <p className="text-sm text-[#5a685d]">Select an event to load recipients.</p>
+              ) : recipientsLoading ? (
+                <p className="text-sm text-[#5a685d]">Loading eligible volunteers...</p>
+              ) : recipientsError ? (
+                <p className="text-sm text-[#b94a48]">
+                  Failed to load recipients: {recipientsError.message}
+                </p>
+              ) : recipients.length === 0 ? (
+                <p className="text-sm text-[#5a685d]">
+                  No eligible volunteers found for this template.
+                </p>
+              ) : (
+                <ul className="max-h-48 divide-y divide-[#d8e0da] overflow-y-auto text-sm">
+                  {recipients.map((r) => (
+                    <li
+                      key={r.volunteerId}
+                      className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                    >
+                      <span className="font-medium text-[#243026]">{r.fullName}</span>
+                      <span className="text-xs text-[#5a685d]">{r.email}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 sm:block">
+              <label htmlFor="comm-subject" className="text-sm font-medium text-[#243026]">
+                Subject
+              </label>
+              {isDraftDirty && selectedEvent && (
+                <button
+                  type="button"
+                  onClick={() => applyTemplateDraft(templateType, eventTitleLabel, eventDateLabel)}
+                  className="mt-1 inline-flex items-center gap-1 text-xs text-[#3f5139] underline"
+                >
+                  <RotateCcw className="size-3" />
+                  Reset template
+                </button>
+              )}
+            </div>
             <input
               id="comm-subject"
               type="text"
               value={subject}
-              readOnly
-              placeholder="Type here"
+              onChange={(e) => {
+                setSubject(e.target.value);
+                setIsDraftDirty(true);
+              }}
+              placeholder="Auto-filled from template"
               className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             />
 
-            <div className="sm:self-start sm:pt-2">
+            <div className="pt-2">
               <label htmlFor="comm-message" className="block text-sm font-medium text-[#243026]">
                 Message
               </label>
@@ -373,17 +463,14 @@ export function CommunicationPage() {
               id="comm-message"
               rows={6}
               value={message}
-              readOnly
-              placeholder="Type here"
+              onChange={(e) => {
+                setMessage(e.target.value);
+                setIsDraftDirty(true);
+              }}
+              placeholder="Auto-filled from template"
               className="w-full resize-y rounded-xl border border-[#c6d1c9] bg-[#e5eae6] p-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             />
           </div>
-
-          {isSending && (
-            <p className="mt-4 rounded-xl border border-[#3f5139]/30 bg-[#e5eae6] px-3 py-2 text-sm text-[#3f5139]">
-              Sending message...
-            </p>
-          )}
 
           {formError && (
             <p className="mt-4 rounded-xl border border-[#b94a48]/30 bg-[#f5e3dd] px-3 py-2 text-sm text-[#b94a48]">
@@ -401,7 +488,7 @@ export function CommunicationPage() {
           <div className="mt-6 flex justify-center">
             <button
               type="submit"
-              disabled={isOverLimit || isSending}
+              disabled={!canSend}
               className="inline-flex h-11 items-center gap-2 rounded-full bg-[#3f5139] px-8 text-sm font-semibold text-white hover:bg-[#33422e] disabled:opacity-60"
             >
               <Send className="size-4" />
@@ -410,25 +497,23 @@ export function CommunicationPage() {
           </div>
         </form>
 
-        {sentMessages.length > 0 && (
+        {logs.length > 0 && (
           <section className="mt-8 rounded-2xl border border-[#c6d1c9] bg-white/90 p-5 shadow-sm">
-            <h3 className="text-sm font-semibold text-[#243026]">
-              Recent sent messages ({sentMessages.length})
-            </h3>
+            <h3 className="text-sm font-semibold text-[#243026]">Sent history ({logs.length})</h3>
             <div className="mt-3 divide-y divide-[#c6d1c9]/60">
-              {sentMessages.map((item) => (
+              {logs.map((item) => (
                 <div key={item.id} className="py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[#243026]">{item.subject}</span>
                     <span className="text-xs text-[#5a685d]">
-                      {new Date(item.sentAt).toLocaleString()}
+                      {new Date(item.createdAt).toLocaleString()}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-[#5a685d]">
-                    {item.eventTitle} • {item.sendToAll ? 'All volunteers' : item.recipientGroup} •{' '}
-                    {item.wordCount} words
+                    {item.type} • {item.sentCount}/{item.totalRecipients} sent
+                    {item.failedCount > 0 ? ` • ${item.failedCount} failed` : ''}
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line text-[#243026]/85">{item.body}</p>
+                  <p className="mt-1.5 whitespace-pre-line text-[#243026]/85">{item.message}</p>
                 </div>
               ))}
             </div>
