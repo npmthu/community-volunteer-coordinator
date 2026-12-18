@@ -141,9 +141,11 @@ export function createSchedulePlanningService(
       from: decision.from,
       to: decision.to,
       reasonCode:
-        decision.from === 'WAITLISTED' && decision.to === 'CONFIRMED'
-          ? ('PROMOTED_FROM_WAITLIST' as const)
-          : ('FIRST_COME' as const),
+        decision.to === 'CANCELLED'
+          ? ('COORDINATOR_REVIEW' as const)
+          : decision.from === 'WAITLISTED' && decision.to === 'CONFIRMED'
+            ? ('PROMOTED_FROM_WAITLIST' as const)
+            : ('FIRST_COME' as const),
     }));
 
     return {
@@ -165,6 +167,9 @@ export function createSchedulePlanningService(
       ]),
     );
     const reportedChanges = changes.map((change) => {
+      if (change.to === 'CANCELLED') {
+        return { ...change, reasonCode: 'COORDINATOR_REVIEW' as const };
+      }
       if (change.to !== 'WAITLISTED') return change;
 
       const planned = plannedReasons.get(`${change.volunteerId}:${change.shiftId}`);

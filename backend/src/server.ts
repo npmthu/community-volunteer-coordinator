@@ -19,6 +19,7 @@ const typeDefs = [
   readFileSync(fileURLToPath(new URL('shift.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('auth.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('schedules.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('schedule-planning.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('attendance.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('dashboard.graphql', schemaDirectory)), 'utf8'),
 ];

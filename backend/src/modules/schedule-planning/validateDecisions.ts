@@ -118,7 +118,9 @@ export function validateDecisions(input: PlanInput, decisions: PlanChange[]): De
       continue;
     }
     if (
-      (decision.to !== 'CONFIRMED' && decision.to !== 'WAITLISTED') ||
+      (decision.to !== 'CONFIRMED' &&
+        decision.to !== 'WAITLISTED' &&
+        decision.to !== 'CANCELLED') ||
       decision.to === decision.from
     ) {
       violations.push({

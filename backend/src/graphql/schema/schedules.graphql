@@ -55,7 +55,7 @@ input UpdateScheduleInput {
 }
 
 extend type Query {
-  schedules(shiftId: Int, volunteerId: Int, status: ScheduleStatus): [Schedule!]!
+  schedules(shiftId: Int, volunteerId: Int, eventId: Int, status: ScheduleStatus): [Schedule!]!
   schedule(volunteerId: Int!, shiftId: Int!): Schedule
   mySchedules: [Schedule!]!
   myShifts(when: MyShiftsFilter = UPCOMING): [Schedule!]!

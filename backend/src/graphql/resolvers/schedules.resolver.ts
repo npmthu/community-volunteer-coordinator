@@ -33,6 +33,7 @@ export const schedulesResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
       return createSchedulesService(context.prisma).list({
         shiftId: args.shiftId,
         volunteerId: args.volunteerId,
+        eventId: args.eventId,
         status: toDbStatus(args.status),
       });
     },

@@ -6,6 +6,7 @@ import { ACTIVE_SCHEDULE_STATUSES } from './schedules.constants.js';
 export interface ScheduleFilter {
   shiftId?: number | null;
   volunteerId?: number | null;
+  eventId?: number | null;
   status?: ScheduleStatus | null;
 }
 
@@ -47,6 +48,7 @@ export function createSchedulesService(prisma: PrismaClient) {
         where: {
           ...(filter?.shiftId != null ? { shiftId: filter.shiftId } : {}),
           ...(filter?.volunteerId != null ? { volunteerId: filter.volunteerId } : {}),
+          ...(filter?.eventId != null ? { shift: { eventId: filter.eventId } } : {}),
           ...(filter?.status != null ? { status: filter.status } : {}),
         },
         include: scheduleReadInclude,
