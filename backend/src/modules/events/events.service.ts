@@ -1,9 +1,17 @@
-import type { EventStatus, PrismaClient } from '@prisma/client';
-import type { EventStatus as GraphQLEventStatus } from '../../generated/resolver-types.js';
+import { ApplicationMode, type EventStatus, type PrismaClient } from '@prisma/client';
+import {
+  ApplicationMode as GraphQLApplicationMode,
+  EventStatus as GraphQLEventStatus,
+} from '../../generated/resolver-types.js';
 import { badUserInput, forbidden, notFound } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validation.js';
 import { createEventsRepository, type EventFilterInput } from './events.repository.js';
 import { eventSearchSchema } from './events.validation.js';
+
+const applicationModeMap: Record<ApplicationMode, GraphQLApplicationMode> = {
+  INSTANT: GraphQLApplicationMode.Instant,
+  REVIEW: GraphQLApplicationMode.Review,
+};
 
 export interface EventActor {
   userId: number;
@@ -36,6 +44,7 @@ export interface CreateEventServiceInput {
   startDate: string;
   endDate: string;
   status?: EventStatus | null;
+  applicationMode?: ApplicationMode | null;
 }
 
 export interface UpdateEventServiceInput {
@@ -48,6 +57,7 @@ export interface UpdateEventServiceInput {
   startDate?: string | null;
   endDate?: string | null;
   status?: EventStatus | null;
+  applicationMode?: ApplicationMode | null;
 }
 
 function parseDateValue(value: string, fieldName: string): Date {
@@ -71,6 +81,7 @@ function ensureDateRange(startDate: Date, endDate: Date) {
 function serializeEvent<
   T extends {
     status: EventStatus;
+    applicationMode: ApplicationMode;
     startDate: Date;
     endDate: Date;
     createdAt: Date;
@@ -78,8 +89,9 @@ function serializeEvent<
   },
 >(
   event: T,
-): Omit<T, 'status' | 'startDate' | 'endDate' | 'createdAt' | 'updatedAt'> & {
+): Omit<T, 'status' | 'applicationMode' | 'startDate' | 'endDate' | 'createdAt' | 'updatedAt'> & {
   status: GraphQLEventStatus;
+  applicationMode: GraphQLApplicationMode;
   startDate: string;
   endDate: string;
   createdAt: string;
@@ -88,6 +100,7 @@ function serializeEvent<
   return {
     ...event,
     status: event.status as unknown as GraphQLEventStatus,
+    applicationMode: applicationModeMap[event.applicationMode],
     startDate: event.startDate.toISOString(),
     endDate: event.endDate.toISOString(),
     createdAt: event.createdAt.toISOString(),
@@ -207,6 +220,7 @@ export function createEventsService(prisma: PrismaClient) {
         startDate,
         endDate,
         status: input.status ?? 'DRAFT',
+        applicationMode: input.applicationMode ?? ApplicationMode.INSTANT,
       });
 
       return serializeEvent(created);
@@ -254,7 +268,7 @@ export function createEventsService(prisma: PrismaClient) {
 
       ensureDateRange(nextStartDate, nextEndDate);
 
-      const updated = await repository.update(id, {
+      const data: Parameters<typeof repository.update>[1] = {
         ...(input.categoryId !== undefined && input.categoryId !== null
           ? { categoryId: input.categoryId }
           : {}),
@@ -267,6 +281,28 @@ export function createEventsService(prisma: PrismaClient) {
           : {}),
         ...(input.endDate !== undefined && input.endDate !== null ? { endDate: nextEndDate } : {}),
         ...(input.status !== undefined && input.status !== null ? { status: input.status } : {}),
+        ...(input.applicationMode !== undefined && input.applicationMode !== null
+          ? { applicationMode: input.applicationMode }
+          : {}),
+      };
+
+      const updated = await prisma.$transaction(async (tx) => {
+        await repository.lockEvent(tx, id);
+        const fresh = await repository.findByIdInTransaction(tx, id);
+        if (!fresh) throw notFound(`Event with id ${id} was not found.`);
+        ensureOwner(fresh.coordinatorId, actor, 'update');
+
+        if (
+          data.applicationMode !== undefined &&
+          data.applicationMode !== fresh.applicationMode &&
+          (await repository.countSchedulesForEventInTransaction(tx, id)) > 0
+        ) {
+          throw badUserInput(
+            'Application mode cannot change after schedules exist for this event.',
+            'MODE_LOCKED',
+          );
+        }
+        return repository.updateInTransaction(tx, id, data);
       });
 
       return serializeEvent(updated);

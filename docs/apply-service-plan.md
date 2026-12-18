@@ -13,9 +13,10 @@ record the decisions, scope, and acceptance criteria used.
   `deleteSchedule`, and `mySchedules`. Its create path rejects an existing
   schedule, and its update path checks quota only. It does not enforce
   application overlap, start-time, event-lifecycle, or user-status rules.
-- `Schedule` already has a composite `(volunteerId, shiftId)` primary key,
-  `isAssigned`, and `notes`; `Attendance` is keyed to that schedule. A cancelled
-  signup can therefore be reactivated without creating a duplicate row.
+- `Schedule` has a composite `(volunteerId, shiftId)` primary key, a
+  `ScheduleStatus` (`PENDING`, `CONFIRMED`, `WAITLISTED`, `CANCELLED`), an
+  `appliedAt` timestamp, and `notes`; `Attendance` is keyed to that schedule. A
+  cancelled signup can therefore be reactivated without creating a duplicate row.
 - Events have `DRAFT`, `UPCOMING`, `IN_PROGRESS`, `COMPLETED`, and `CANCELLED`
   statuses. Shifts have no status field. The current shift docs call stored
   dates/times UTC; the database stores `@db.Date` and `@db.Time` separately.

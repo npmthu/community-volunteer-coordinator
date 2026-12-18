@@ -2,7 +2,7 @@ import type { DashboardOperationsShiftRecord } from './dashboard.types.js';
 
 import type { DashboardRankingRecord } from './dashboard.types.js';
 
-import type { PrismaClient } from '@prisma/client';
+import { ScheduleStatus, type PrismaClient } from '@prisma/client';
 
 import type {
   DashboardDateRange,
@@ -58,7 +58,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
         by: ['status'],
         where: {
           schedule: {
-            isAssigned: true,
+            status: ScheduleStatus.CONFIRMED,
             volunteer: {
               role: 'VOLUNTEER',
             },
@@ -99,7 +99,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
       const records = await prisma.schedule.groupBy({
         by: ['volunteerId'],
         where: {
-          isAssigned: true,
+          status: ScheduleStatus.CONFIRMED,
           volunteer: {
             role: 'VOLUNTEER',
           },
@@ -130,7 +130,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
         where: {
           status: 'PRESENT',
           schedule: {
-            isAssigned: true,
+            status: ScheduleStatus.CONFIRMED,
             volunteer: {
               role: 'VOLUNTEER',
             },
@@ -161,7 +161,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
     ): Promise<DashboardVolunteerTrendRecord[]> {
       const records = await prisma.schedule.findMany({
         where: {
-          isAssigned: true,
+          status: ScheduleStatus.CONFIRMED,
           volunteer: {
             role: 'VOLUNTEER',
           },
@@ -202,7 +202,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
         where: {
           status: 'PRESENT',
           schedule: {
-            isAssigned: true,
+            status: ScheduleStatus.CONFIRMED,
             volunteer: {
               role: 'VOLUNTEER',
             },
@@ -290,7 +290,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
     ): Promise<DashboardRankingRecord[]> {
       const records = await prisma.schedule.findMany({
         where: {
-          isAssigned: true,
+          status: ScheduleStatus.CONFIRMED,
           volunteer: {
             role: 'VOLUNTEER',
             status: 'ACTIVE',
@@ -379,7 +379,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
             select: {
               schedules: {
                 where: {
-                  isAssigned: true,
+                  status: ScheduleStatus.CONFIRMED,
                   volunteer: {
                     role: 'VOLUNTEER',
                   },
@@ -470,7 +470,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
       const records = await prisma.attendance.findMany({
         where: {
           schedule: {
-            isAssigned: true,
+            status: ScheduleStatus.CONFIRMED,
             volunteer: {
               role: 'VOLUNTEER',
             },
@@ -631,7 +631,7 @@ export function createDashboardRepository(prisma: PrismaClient) {
                 select: {
                   schedules: {
                     where: {
-                      isAssigned: true,
+                      status: ScheduleStatus.CONFIRMED,
                       volunteer: {
                         role: 'VOLUNTEER',
                       },

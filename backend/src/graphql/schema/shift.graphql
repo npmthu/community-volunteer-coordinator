@@ -10,6 +10,8 @@ type Shift {
   expRequired: Boolean!
   requiredSkills: [Skill!]!
   signedUpCount: Int!
+  pendingCount: Int!
+  waitlistedCount: Int!
   slotsLeft: Int!
   viewerSignedUp: Boolean!
 }

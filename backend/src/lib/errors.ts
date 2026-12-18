@@ -1,23 +1,33 @@
 import { GraphQLError } from 'graphql';
 
-export function unauthenticated(message = 'Authentication required.') {
-  return new GraphQLError(message, { extensions: { code: 'UNAUTHENTICATED' } });
+export type ErrorCode =
+  'UNAUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'BAD_USER_INPUT' | 'CONFLICT';
+
+function graphError(message: string, code: ErrorCode, reason?: string) {
+  return new GraphQLError(message, {
+    extensions: { code, reason: reason ?? code } as Record<string, string>,
+  });
 }
 
-export function forbidden(message = 'You do not have permission to perform this action.') {
-  return new GraphQLError(message, { extensions: { code: 'FORBIDDEN' } });
+export function unauthenticated(message = 'Authentication required.', reason?: string) {
+  return graphError(message, 'UNAUTHENTICATED', reason);
 }
 
-export function notFound(message = 'Resource not found.') {
-  return new GraphQLError(message, { extensions: { code: 'NOT_FOUND' } });
+export function forbidden(
+  message = 'You do not have permission to perform this action.',
+  reason?: string,
+) {
+  return graphError(message, 'FORBIDDEN', reason);
 }
 
-export function badUserInput(message: string) {
-  return new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+export function notFound(message = 'Resource not found.', reason?: string) {
+  return graphError(message, 'NOT_FOUND', reason);
+}
+
+export function badUserInput(message: string, reason?: string) {
+  return graphError(message, 'BAD_USER_INPUT', reason);
 }
 
 export function conflict(message: string, reason?: string) {
-  return new GraphQLError(message, {
-    extensions: { code: 'CONFLICT', ...(reason ? { reason } : {}) },
-  });
+  return graphError(message, 'CONFLICT', reason);
 }

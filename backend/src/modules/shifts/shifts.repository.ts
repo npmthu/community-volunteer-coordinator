@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import { ScheduleStatus, type PrismaClient } from '@prisma/client';
 import { badUserInput } from '../../lib/errors.js';
 
 export interface CreateShiftData {
@@ -48,7 +48,7 @@ export function createShiftsRepository(prisma: PrismaClient) {
         await tx.$queryRaw`SELECT "shift_id" FROM "shifts" WHERE "shift_id" = ${id} FOR UPDATE`;
         if (data.quota !== undefined) {
           const activeSignups = await tx.schedule.count({
-            where: { shiftId: id, isAssigned: true },
+            where: { shiftId: id, status: ScheduleStatus.CONFIRMED },
           });
           if (data.quota < activeSignups) {
             throw badUserInput(`Quota cannot be lower than the ${activeSignups} active sign-ups.`);
@@ -66,7 +66,7 @@ export function createShiftsRepository(prisma: PrismaClient) {
     },
     countActiveSignups(shiftId: number) {
       return prisma.schedule.count({
-        where: { shiftId, isAssigned: true },
+        where: { shiftId, status: ScheduleStatus.CONFIRMED },
       });
     },
     countSchedules(shiftId: number) {
@@ -76,7 +76,7 @@ export function createShiftsRepository(prisma: PrismaClient) {
       if (ids.length === 0) return Promise.resolve([]);
       return prisma.schedule.groupBy({
         by: ['shiftId'],
-        where: { shiftId: { in: ids }, isAssigned: true },
+        where: { shiftId: { in: ids }, status: ScheduleStatus.CONFIRMED },
         _count: { _all: true },
       });
     },

@@ -1,5 +1,12 @@
 import 'dotenv/config';
-import { AttendanceStatus, EventStatus, UserRole, UserStatus, UserGender } from '@prisma/client';
+import {
+  AttendanceStatus,
+  EventStatus,
+  ScheduleStatus,
+  UserRole,
+  UserStatus,
+  UserGender,
+} from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
 
@@ -491,7 +498,7 @@ async function main(): Promise<void> {
             create: {
               volunteerId,
               shiftId,
-              isAssigned: fixture.assigned,
+              status: fixture.assigned ? ScheduleStatus.CONFIRMED : ScheduleStatus.CANCELLED,
               notes: fixture.assigned ? null : 'Demo cancelled assignment',
             },
           });
@@ -511,7 +518,7 @@ async function main(): Promise<void> {
           where: { volunteerId_shiftId: { volunteerId, shiftId } },
         });
         if (existingAttendance) continue;
-        if (!schedule.isAssigned) {
+        if (schedule.status !== ScheduleStatus.CONFIRMED) {
           throw new Error(
             `Cannot seed attendance for cancelled schedule: ${volunteer}/${shiftKey}`,
           );
