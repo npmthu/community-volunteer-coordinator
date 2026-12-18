@@ -1,4 +1,4 @@
-import { ApplicationMode, EventStatus, UserRole } from '@prisma/client';
+import { ApplicationMode, EventStatus, UserRole, UserStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toDbDate, toDbTime } from '../shifts/shifts.time.js';
 import {
@@ -47,8 +47,8 @@ function makePrisma() {
     },
     user: {
       findMany: vi.fn().mockResolvedValue([
-        { id: 1, volunteerSkills: [] },
-        { id: 2, volunteerSkills: [] },
+        { id: 1, status: UserStatus.ACTIVE, volunteerSkills: [] },
+        { id: 2, status: UserStatus.ACTIVE, volunteerSkills: [] },
       ]),
     },
     attendance: { groupBy: vi.fn().mockResolvedValue([]) },
