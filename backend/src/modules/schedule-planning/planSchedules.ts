@@ -25,6 +25,7 @@ function sortIntervals(intervals: PlanInterval[]): PlanInterval[] {
 }
 
 function formatEligibilityIssue(issue: EligibilityIssue): string {
+  if (issue.code === 'INACTIVE_VOLUNTEER') return 'volunteer is inactive';
   if (issue.code === 'MISSING_SKILLS') {
     return `missing skills: ${issue.skillIds.join(', ')}`;
   }

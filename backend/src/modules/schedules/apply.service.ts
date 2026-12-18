@@ -85,7 +85,12 @@ export function createApplyService(
   ) {
     const eligibility = await repository.loadEligibility(client, userId, shift.id);
     const issues = checkEligibility(
-      { id: userId, skillIds: eligibility.skillIds, attendedCount: eligibility.attendedCount },
+      {
+        id: userId,
+        active: true,
+        skillIds: eligibility.skillIds,
+        attendedCount: eligibility.attendedCount,
+      },
       toPlanShift(shift, eligibility.requiredSkillIds),
     );
     if (issues.length > 0) {

@@ -2,6 +2,7 @@ import {
   ApplicationMode,
   EventStatus,
   UserRole,
+  UserStatus,
   type Prisma,
   type PrismaClient,
   type ScheduleStatus as DbScheduleStatus,
@@ -90,7 +91,7 @@ export function createSchedulePlanningService(
 
     const users = await client.user.findMany({
       where: { role: UserRole.VOLUNTEER },
-      select: { id: true, volunteerSkills: { select: { skillId: true } } },
+      select: { id: true, status: true, volunteerSkills: { select: { skillId: true } } },
       orderBy: { id: 'asc' },
     });
     const presentCounts = await client.attendance.groupBy({
@@ -103,6 +104,7 @@ export function createSchedulePlanningService(
     );
     const volunteers: PlanVolunteer[] = users.map((user) => ({
       id: user.id,
+      active: user.status === UserStatus.ACTIVE,
       skillIds: user.volunteerSkills.map((skill) => skill.skillId).sort((a, b) => a - b),
       attendedCount: presentByVolunteer.get(user.id) ?? 0,
     }));

@@ -49,6 +49,7 @@ const volunteerArb = fc
   .map((details): PlanVolunteer[] =>
     details.map((detail, index) => ({
       id: index + 1,
+      active: true,
       skillIds: detail.skillIds,
       attendedCount: detail.attendedCount,
     })),

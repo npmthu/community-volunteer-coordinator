@@ -1,7 +1,9 @@
 import type { PlanShift, PlanVolunteer } from './planning.types.js';
 
 export type EligibilityIssue =
-  { code: 'MISSING_SKILLS'; skillIds: number[] } | { code: 'NO_EXPERIENCE' };
+  | { code: 'INACTIVE_VOLUNTEER' }
+  | { code: 'MISSING_SKILLS'; skillIds: number[] }
+  | { code: 'NO_EXPERIENCE' };
 
 /**
  * Pure hard-rule check. An empty list means the volunteer is eligible.
@@ -9,6 +11,9 @@ export type EligibilityIssue =
  */
 export function checkEligibility(volunteer: PlanVolunteer, shift: PlanShift): EligibilityIssue[] {
   const issues: EligibilityIssue[] = [];
+  if (!volunteer.active) {
+    issues.push({ code: 'INACTIVE_VOLUNTEER' });
+  }
   const volunteerSkills = new Set(volunteer.skillIds);
   const missingSkills = shift.requiredSkillIds
     .filter((skillId) => !volunteerSkills.has(skillId))

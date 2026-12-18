@@ -23,6 +23,7 @@ function overlaps(a: PlanInterval, b: PlanInterval): boolean {
 }
 
 function formatEligibilityIssue(issue: EligibilityIssue): string {
+  if (issue.code === 'INACTIVE_VOLUNTEER') return 'volunteer is inactive';
   return issue.code === 'MISSING_SKILLS'
     ? `missing skills: ${issue.skillIds.join(', ')}`
     : 'no PRESENT attendance';

@@ -25,7 +25,7 @@ function shift(id: number, overrides: Partial<PlanShift> = {}): PlanShift {
 }
 
 function volunteer(id: number, overrides: Partial<PlanVolunteer> = {}): PlanVolunteer {
-  return { id, skillIds: [], attendedCount: 1, ...overrides };
+  return { id, active: true, skillIds: [], attendedCount: 1, ...overrides };
 }
 
 function input(overrides: Partial<PlanInput> = {}): PlanInput {
