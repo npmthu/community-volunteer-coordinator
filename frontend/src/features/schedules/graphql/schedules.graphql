@@ -54,6 +54,34 @@ query GetMySchedules {
   }
 }
 
+query GetMyShifts {
+  myShifts(when: ALL) {
+    volunteerId
+    shiftId
+    status
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+    }
+  }
+}
+
+mutation SignUpForShift($shiftId: Int!) {
+  signUpForShift(shiftId: $shiftId) {
+    volunteerId
+    shiftId
+    status
+    shift {
+      id
+      eventId
+    }
+  }
+}
+
 query GetScheduleFormOptions {
   events {
     id
