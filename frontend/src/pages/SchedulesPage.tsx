@@ -368,10 +368,10 @@ export function SchedulesPage() {
           {/* Top navigation */}
           <div className="pt-6 pb-2">
             <Link
-              to="/coordinator/events"
+              to="/coordinator/homepage"
               className="inline-flex items-center text-sm font-semibold text-slate-800 hover:text-emerald-800"
             >
-              ← Back to Events
+              ← Back to Home
             </Link>
           </div>
 
