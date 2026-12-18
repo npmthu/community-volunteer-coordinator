@@ -152,7 +152,7 @@ describe('createSchedulePlanningService', () => {
         shiftId: 1,
         from: 'PENDING',
         to: 'WAITLISTED',
-        reasonCode: 'FIRST_COME',
+        reasonCode: 'SHIFT_FULL',
       },
     ]);
     expect(result.issues).toEqual([]);
