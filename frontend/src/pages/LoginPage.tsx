@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { apolloClient } from '../lib/apollo-client';
 import {
@@ -17,21 +17,15 @@ import { GoogleIcon } from '@/shared/components/GoogleIcon';
 import logo from '../assets/logo.svg';
 import loginShape from '../assets/login-shape.svg';
 
-type LocationState = { from?: { pathname?: string; search?: string; hash?: string } };
-
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return 'Unable to sign in. Please try again.';
 }
 
-function getPostLoginPath(role: string, fromPath: string | null): string {
-  const normalizedRole = role.trim().toUpperCase();
-
-  if (normalizedRole === 'COORDINATOR') {
-    return fromPath?.startsWith('/coordinator/') ? fromPath : '/coordinator/events';
-  }
-
-  return '/volunteer/homepage';
+function getPostLoginPath(role: string): string {
+  return role.trim().toUpperCase() === 'COORDINATOR'
+    ? '/coordinator/homepage'
+    : '/volunteer/homepage';
 }
 
 export function LoginPage() {
@@ -43,11 +37,7 @@ export function LoginPage() {
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
   const { token, user, status } = useSelector(selectAuth);
-
-  const from = (location.state as LocationState | null)?.from;
-  const fromPath = from?.pathname ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}` : null;
 
   if (token && status === 'hydrating') {
     return (
@@ -60,7 +50,7 @@ export function LoginPage() {
   }
 
   if (token && user) {
-    return <Navigate to={getPostLoginPath(user.role, fromPath)} replace />;
+    return <Navigate to={getPostLoginPath(user.role)} replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +97,7 @@ export function LoginPage() {
         }),
       );
 
-      navigate(getPostLoginPath(me.role, fromPath), { replace: true });
+      navigate(getPostLoginPath(me.role), { replace: true });
     } catch (error) {
       dispatch(clearSession());
       await apolloClient.clearStore().catch(() => undefined);
