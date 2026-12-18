@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -227,11 +226,10 @@ export function EventsManagementPage() {
         <div className="flex flex-col justify-between gap-4 border-b border-[#C6D1C9] pb-0 sm:flex-row sm:items-end">
           <div>
             <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E3A30] transition hover:text-[#3F5139]"
+              to="/coordinator/homepage"
+              className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Home
+              ← Back to Home
             </Link>
 
             <div className="mt-3 flex items-center gap-2 sm:gap-5">

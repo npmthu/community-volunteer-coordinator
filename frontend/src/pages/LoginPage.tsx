@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { apolloClient } from '../lib/apollo-client';
 import {
@@ -59,8 +59,6 @@ interface LoginWithGoogleResult {
   };
 }
 
-type LocationState = { from?: { pathname?: string; search?: string; hash?: string } };
-
 const GOOGLE_GSI_SCRIPT_ID = 'google-gsi-client-script';
 const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
@@ -69,17 +67,10 @@ function getErrorMessage(error: unknown): string {
   return 'Unable to sign in. Please try again.';
 }
 
-function getPostLoginPath(role: string, fromPath: string | null): string {
-  const normalizedRole = role.trim().toUpperCase();
-
-  const isCoordinatorPath = fromPath?.startsWith('/coordinator/');
-  const isCoordinator = normalizedRole === 'COORDINATOR';
-
-  if (fromPath && isCoordinatorPath === isCoordinator) {
-    return fromPath;
-  }
-
-  return isCoordinator ? '/coordinator/events' : '/volunteer';
+function getPostLoginPath(role: string): string {
+  return role.trim().toUpperCase() === 'COORDINATOR'
+    ? '/coordinator/homepage'
+    : '/volunteer/homepage';
 }
 
 export function LoginPage() {
@@ -94,12 +85,8 @@ export function LoginPage() {
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
   const { token, user, status } = useSelector(selectAuth);
-
-  const from = (location.state as LocationState | null)?.from;
-  const fromPath = from?.pathname ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}` : null;
 
   const handleGoogleCredentialRef = useRef<(credential: string) => Promise<void>>(async () => {});
 
@@ -129,7 +116,7 @@ export function LoginPage() {
         }),
       );
 
-      navigate(getPostLoginPath(payload.user.role, fromPath), { replace: true });
+      navigate(getPostLoginPath(payload.user.role), { replace: true });
     } catch (error) {
       setAuthError(getErrorMessage(error));
     } finally {
@@ -209,7 +196,7 @@ export function LoginPage() {
   }
 
   if (token && user) {
-    return <Navigate to={getPostLoginPath(user.role, fromPath)} replace />;
+    return <Navigate to={getPostLoginPath(user.role)} replace />;
   }
 
   const busy = isSubmitting || googleSubmitting;
@@ -259,7 +246,7 @@ export function LoginPage() {
         }),
       );
 
-      navigate(getPostLoginPath(me.role, fromPath), { replace: true });
+      navigate(getPostLoginPath(me.role), { replace: true });
     } catch (error) {
       dispatch(clearSession());
       await apolloClient.clearStore().catch(() => undefined);
@@ -406,7 +393,7 @@ export function LoginPage() {
           <image href={loginShape} width="825" height="1025" preserveAspectRatio="none" />
 
           <defs>
-            <path id="coordiNetCurve" d="M 55 445 C 90 265 21065 500 95" />
+            <path id="coordiNetCurve" d="M 55 445 C 90 265 210 65 500 95" />
           </defs>
 
           <g transform="translate(50 44) scale(1.25)">
