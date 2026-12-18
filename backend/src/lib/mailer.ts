@@ -65,3 +65,39 @@ export async function sendResetPasswordEmail(email: string, rawToken: string, fu
     `,
   });
 }
+
+export interface SendNotificationEmailInput {
+  to: string;
+  fullName?: string;
+  subject: string;
+  message: string;
+}
+
+export async function sendNotificationEmail({
+  to,
+  fullName = '',
+  subject,
+  message,
+}: SendNotificationEmailInput) {
+  const greeting = fullName.trim() ? `Hello ${fullName.trim()},` : 'Hello,';
+  const safeMessage = message
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br />');
+
+  await getTransporter().sendMail({
+    from: env.MAIL_FROM,
+    to,
+    subject,
+    text: `${greeting}\n\n${message}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
+        <p>${greeting}</p>
+        <p>${safeMessage}</p>
+        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+        <p style="font-size: 12px; color: #6b7280;">CoordiNet Community Volunteer Coordinator</p>
+      </div>
+    `,
+  });
+}
