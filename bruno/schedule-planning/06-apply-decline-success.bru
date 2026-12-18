@@ -1,0 +1,28 @@
+meta {
+  name: 06 - Decline an applicant - success
+  type: graphql
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation DeclineApplicant {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [{
+      volunteerId: {{volunteer10Id}}
+      shiftId: {{morningShiftId}}
+      from: PENDING
+      to: CANCELLED
+    }]) { changes { volunteerId shiftId from to } }
+  }
+}
+
+tests {
+  test("Pending application is declined", function() {
+    expect(res.getBody().data.applySchedulePlan.changes[0].to).to.equal("CANCELLED");
+  });
+}

@@ -10,6 +10,8 @@ query GetShifts($eventId: Int!) {
     description
     expRequired
     signedUpCount
+    pendingCount
+    waitlistedCount
     slotsLeft
     requiredSkills {
       id
@@ -30,6 +32,8 @@ mutation CreateShift($input: CreateShiftInput!) {
     description
     expRequired
     signedUpCount
+    pendingCount
+    waitlistedCount
     slotsLeft
   }
 }
@@ -46,6 +50,8 @@ mutation UpdateShift($id: Int!, $input: UpdateShiftInput!) {
     description
     expRequired
     signedUpCount
+    pendingCount
+    waitlistedCount
     slotsLeft
   }
 }

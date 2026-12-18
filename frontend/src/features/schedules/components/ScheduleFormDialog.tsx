@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  type ScheduleStatus,
   useCreateScheduleMutation,
   useGetShiftsQuery,
   useUpdateScheduleMutation,
@@ -21,7 +22,7 @@ export interface EditableSchedule {
   volunteerName: string;
   shiftId: number;
   shiftName: string;
-  isAssigned: boolean;
+  status: ScheduleStatus;
   notes?: string | null;
 }
 
@@ -94,8 +95,8 @@ export function ScheduleFormDialog({
   });
   const [volunteerIdInput, setVolunteerIdInput] = useState('');
   const [shiftIdInput, setShiftIdInput] = useState('');
-  const [isAssigned, setIsAssigned] = useState(() =>
-    dialogState.mode === 'edit' ? dialogState.schedule.isAssigned : true,
+  const [status, setStatus] = useState<ScheduleStatus>(() =>
+    dialogState.mode === 'edit' ? dialogState.schedule.status : 'CONFIRMED',
   );
   const [notes, setNotes] = useState(() =>
     dialogState.mode === 'edit' ? (dialogState.schedule.notes ?? '') : '',
@@ -182,7 +183,7 @@ export function ScheduleFormDialog({
             volunteerId: dialogState.schedule.volunteerId,
             shiftId: dialogState.schedule.shiftId,
             input: {
-              isAssigned,
+              status,
               notes: notes.trim() ? notes.trim() : null,
             },
           },
@@ -216,7 +217,7 @@ export function ScheduleFormDialog({
           input: {
             volunteerId: parsedVolunteerId,
             shiftId: parsedShiftId,
-            isAssigned: true,
+            status: 'CONFIRMED',
             notes: notes.trim() ? notes.trim() : null,
           },
         },
@@ -358,14 +359,21 @@ export function ScheduleFormDialog({
         </div>
 
         {isEdit && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-800">
-            <input
-              type="checkbox"
-              checked={isAssigned}
-              onChange={(e) => setIsAssigned(e.target.checked)}
-            />
-            Assigned
-          </label>
+          <div className="space-y-1.5">
+            <Label>Status</Label>
+            <Select value={status} onValueChange={(value) => setStatus(value as ScheduleStatus)}>
+              <SelectTrigger className="h-11 rounded-xl">
+                <SelectValue placeholder="Select a status..." />
+              </SelectTrigger>
+              <SelectContent>
+                {(['CONFIRMED', 'PENDING', 'WAITLISTED', 'CANCELLED'] as const).map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
 
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">

@@ -207,7 +207,7 @@ describe('dashboard repository', () => {
       by: ['status'],
       where: {
         schedule: {
-          isAssigned: true,
+          status: 'CONFIRMED',
           volunteer: {
             role: 'VOLUNTEER',
           },
@@ -425,7 +425,7 @@ describe('dashboard trend repository', () => {
     expect(prisma.attendance.findMany).toHaveBeenCalledWith({
       where: {
         schedule: {
-          isAssigned: true,
+          status: 'CONFIRMED',
           volunteer: {
             role: 'VOLUNTEER',
           },
@@ -467,7 +467,7 @@ describe('dashboard trend repository', () => {
       expect.objectContaining({
         where: {
           schedule: expect.objectContaining({
-            isAssigned: true,
+            status: 'CONFIRMED',
             volunteer: {
               role: 'VOLUNTEER',
             },

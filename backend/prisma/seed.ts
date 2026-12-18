@@ -1,5 +1,13 @@
 import 'dotenv/config';
-import { AttendanceStatus, EventStatus, UserRole, UserStatus, UserGender } from '@prisma/client';
+import {
+  AttendanceStatus,
+  ApplicationMode,
+  EventStatus,
+  ScheduleStatus,
+  UserRole,
+  UserStatus,
+  UserGender,
+} from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
 
@@ -100,6 +108,18 @@ const eventFixtures = [
     location: 'HCMC',
     address: 'Demo relief center, HCMC',
     description: 'Collect donations and coordinate relief supplies.',
+  },
+  {
+    key: 'E6',
+    title: 'Schedule Planning Demo',
+    category: 'Environment',
+    coordinator: 'CO1',
+    status: EventStatus.UPCOMING,
+    start: 3,
+    end: 3,
+    location: 'Thu Duc',
+    address: 'Demo community park, Thu Duc, HCMC',
+    description: 'Review-mode scheduling demo with overlapping applications.',
   },
 ] as const;
 
@@ -215,6 +235,61 @@ const shiftFixtures = [
     exp: false,
     description: 'Coordinate relief supplies.',
   },
+  {
+    key: 'S11',
+    event: 'E6',
+    name: 'Morning clean-up',
+    dayOffset: 0,
+    start: '07:00',
+    end: '11:00',
+    quota: 6,
+    exp: false,
+    description: 'Morning clean-up applications.',
+  },
+  {
+    key: 'S12',
+    event: 'E6',
+    name: 'Afternoon clean-up',
+    dayOffset: 0,
+    start: '13:00',
+    end: '17:00',
+    quota: 6,
+    exp: false,
+    description: 'Afternoon clean-up applications.',
+  },
+  {
+    key: 'S13',
+    event: 'E6',
+    name: 'Medical tent',
+    dayOffset: 0,
+    start: '07:00',
+    end: '11:00',
+    quota: 3,
+    exp: false,
+    description: 'First aid volunteers required.',
+  },
+  {
+    key: 'S14',
+    event: 'E6',
+    name: 'Requirement change example',
+    dayOffset: 0,
+    start: '18:00',
+    end: '19:00',
+    quota: 1,
+    exp: false,
+    description: 'Confirmed before First Aid requirement was added.',
+  },
+  {
+    key: 'S15',
+    event: 'E6',
+    name: 'First Aid support',
+    dayOffset: 0,
+    start: '20:00',
+    end: '23:00',
+    quota: 5,
+    exp: false,
+    description: 'Three qualified applicants, two applicants missing First Aid.',
+  },
 ] as const;
 
 const volunteerSkillFixtures = [
@@ -227,7 +302,7 @@ const volunteerSkillFixtures = [
   ['V7', ['Teamwork', 'Logistics', 'Fundraising']],
   ['V8', ['Communication', 'First Aid', 'Event Management']],
   ['V9', ['Communication', 'Photography', 'Computer Skills']],
-  ['V10', ['Communication', 'Leadership', 'Fundraising']],
+  ['V10', ['Communication', 'Leadership', 'Fundraising', 'First Aid']],
 ] as const;
 
 const shiftSkillFixtures = [
@@ -241,6 +316,8 @@ const shiftSkillFixtures = [
   ['S8', ['First Aid', 'Event Management']],
   ['S9', ['Logistics', 'Fundraising']],
   ['S10', ['Leadership']],
+  ['S13', ['First Aid']],
+  ['S15', ['First Aid']],
 ] as const;
 
 const scheduleFixtures = [
@@ -395,7 +472,7 @@ async function main(): Promise<void> {
         skillIds.set(skillName, skill.id);
       }
 
-      // 4. Events (5). Keep the original seed date on reruns.
+      // 4. Events. Keep legacy fixture dates, refresh the planning demo relative to today.
       const anchor = await tx.event.findMany({
         where: { description: { startsWith: marker('E1') } },
         take: 2,
@@ -409,21 +486,24 @@ async function main(): Promise<void> {
           take: 2,
         });
         if (found.length > 1) throw new Error(`Duplicate seed marker: ${fixture.key}`);
-        const event =
-          found[0] ??
-          (await tx.event.create({
-            data: {
-              title: fixture.title,
-              coordinatorId: getRequired(userIds, fixture.coordinator),
-              categoryId: getRequired(categoryIds, fixture.category),
-              description: `${marker(fixture.key)} ${fixture.description}`,
-              location: fixture.location,
-              address: fixture.address,
-              startDate: addDays(baseDate, fixture.start),
-              endDate: addDays(baseDate, fixture.end),
-              status: fixture.status,
-            },
-          }));
+        const demoDate = addDays(todayInVietnam(), 3);
+        const eventData = {
+          title: fixture.title,
+          coordinatorId: getRequired(userIds, fixture.coordinator),
+          categoryId: getRequired(categoryIds, fixture.category),
+          description: `${marker(fixture.key)} ${fixture.description}`,
+          location: fixture.location,
+          address: fixture.address,
+          startDate: fixture.key === 'E6' ? demoDate : addDays(baseDate, fixture.start),
+          endDate: fixture.key === 'E6' ? demoDate : addDays(baseDate, fixture.end),
+          status: fixture.status,
+          ...(fixture.key === 'E6' ? { applicationMode: ApplicationMode.REVIEW } : {}),
+        };
+        const event = found[0]
+          ? fixture.key === 'E6'
+            ? await tx.event.update({ where: { id: found[0].id }, data: eventData })
+            : found[0]
+          : await tx.event.create({ data: eventData });
         events.set(fixture.key, event);
       }
 
@@ -440,7 +520,7 @@ async function main(): Promise<void> {
         }
       }
 
-      // 6. Shifts (10). Each shift uses the actual parent event ID.
+      // 6. Shifts. The planning demo's shift dates refresh with its event date.
       for (const fixture of shiftFixtures) {
         const event = getRequired(events, fixture.event);
         const found = await tx.shift.findMany({
@@ -448,26 +528,27 @@ async function main(): Promise<void> {
           take: 2,
         });
         if (found.length > 1) throw new Error(`Duplicate seed marker: ${fixture.key}`);
-        const shift =
-          found[0] ??
-          (await tx.shift.create({
-            data: {
-              eventId: event.id,
-              shiftName: fixture.name,
-              shiftDate: addDays(event.startDate, fixture.dayOffset),
-              startTime: timeOnly(fixture.start),
-              endTime: timeOnly(fixture.end),
-              quota: fixture.quota,
-              description: `${marker(fixture.key)} ${fixture.description}`,
-              expRequired: fixture.exp,
-              qrToken: null,
-              qrExpiresAt: null,
-            },
-          }));
+        const shiftData = {
+          eventId: event.id,
+          shiftName: fixture.name,
+          shiftDate: addDays(event.startDate, fixture.dayOffset),
+          startTime: timeOnly(fixture.start),
+          endTime: timeOnly(fixture.end),
+          quota: fixture.quota,
+          description: `${marker(fixture.key)} ${fixture.description}`,
+          expRequired: fixture.exp,
+          qrToken: null,
+          qrExpiresAt: null,
+        };
+        const shift = found[0]
+          ? fixture.event === 'E6'
+            ? await tx.shift.update({ where: { id: found[0].id }, data: shiftData })
+            : found[0]
+          : await tx.shift.create({ data: shiftData });
         shifts.set(fixture.key, shift);
       }
 
-      // 7. Required shift skills (15).
+      // 7. Required shift skills.
       for (const [shiftKey, names] of shiftSkillFixtures) {
         const shiftId = getRequired(shifts, shiftKey).id;
         for (const name of names) {
@@ -480,7 +561,7 @@ async function main(): Promise<void> {
         }
       }
 
-      // 8. Schedules (20): 19 assigned, 1 cancelled.
+      // 8. Legacy schedules (20): 19 assigned, 1 cancelled.
       for (const fixture of scheduleFixtures) {
         const shiftId = getRequired(shifts, fixture.shift).id;
         for (const volunteer of fixture.volunteers) {
@@ -491,12 +572,61 @@ async function main(): Promise<void> {
             create: {
               volunteerId,
               shiftId,
-              isAssigned: fixture.assigned,
+              status: fixture.assigned ? ScheduleStatus.CONFIRMED : ScheduleStatus.CANCELLED,
               notes: fixture.assigned ? null : 'Demo cancelled assignment',
             },
           });
         }
       }
+
+      // 8b. Review-mode planning demo: 10 morning, 4 afternoon, 3 medical applicants,
+      // and one existing confirmation that becomes ineligible after a requirement change.
+      const demoApplications: Array<{ shift: string; volunteer: string; status: ScheduleStatus }> =
+        [
+          ...['V3', 'V8', 'V1', 'V2', 'V4', 'V5', 'V6', 'V7', 'V9', 'V10'].map((volunteer) => ({
+            shift: 'S11',
+            volunteer,
+            status: ScheduleStatus.PENDING,
+          })),
+          ...['V1', 'V2', 'V3', 'V4'].map((volunteer) => ({
+            shift: 'S12',
+            volunteer,
+            status: ScheduleStatus.PENDING,
+          })),
+          ...['V3', 'V8', 'V5'].map((volunteer) => ({
+            shift: 'S13',
+            volunteer,
+            status: ScheduleStatus.PENDING,
+          })),
+          { shift: 'S14', volunteer: 'V6', status: ScheduleStatus.CONFIRMED },
+          ...['V3', 'V8', 'V10', 'V5', 'V2'].map((volunteer) => ({
+            shift: 'S15',
+            volunteer,
+            status: ScheduleStatus.PENDING,
+          })),
+        ];
+      for (const [index, fixture] of demoApplications.entries()) {
+        const shift = getRequired(shifts, fixture.shift);
+        const volunteerId = getRequired(userIds, fixture.volunteer);
+        const appliedAt = new Date(
+          shift.shiftDate.getTime() - 2 * 24 * 60 * 60 * 1000 + index * 60_000,
+        );
+        await tx.schedule.upsert({
+          where: { volunteerId_shiftId: { volunteerId, shiftId: shift.id } },
+          update: { status: fixture.status, appliedAt, notes: null },
+          create: { volunteerId, shiftId: shift.id, status: fixture.status, appliedAt },
+        });
+      }
+
+      // Model a newly added skill requirement: V6 was confirmed before First Aid was required.
+      const changedRequirementShift = getRequired(shifts, 'S14');
+      await tx.shiftSkillRequired.deleteMany({ where: { shiftId: changedRequirementShift.id } });
+      await tx.shiftSkillRequired.create({
+        data: {
+          shiftId: changedRequirementShift.id,
+          skillId: getRequired(skillIds, 'First Aid'),
+        },
+      });
 
       // 9. Attendances (10). A schedule must exist before its attendance.
       for (const [volunteer, shiftKey, status, clock] of attendanceFixtures) {
@@ -511,7 +641,7 @@ async function main(): Promise<void> {
           where: { volunteerId_shiftId: { volunteerId, shiftId } },
         });
         if (existingAttendance) continue;
-        if (!schedule.isAssigned) {
+        if (schedule.status !== ScheduleStatus.CONFIRMED) {
           throw new Error(
             `Cannot seed attendance for cancelled schedule: ${volunteer}/${shiftKey}`,
           );
@@ -535,14 +665,14 @@ async function main(): Promise<void> {
     users: 12,
     event_categories: 6,
     skills: 10,
-    events: 5,
-    shifts: 10,
-    volunteer_skills: 30,
-    shift_skills_required: 15,
-    schedules: 20,
+    events: 6,
+    shifts: 15,
+    volunteer_skills: 31,
+    shift_skills_required: 18,
+    schedules: 43,
     attendances: 10,
   });
-  console.log('Total: 118 fixture records on a clean database. Existing records were preserved.');
+  console.log('Total: 151 fixture records on a clean database. Existing records were preserved.');
 }
 
 main()

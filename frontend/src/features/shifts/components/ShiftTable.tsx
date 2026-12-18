@@ -1,5 +1,6 @@
 import { Button } from '@/shared/components/Button';
 import { Badge } from '@/shared/components/Badge';
+import type { ApplicationMode, ScheduleStatus } from '@/generated/graphql';
 import {
   Table,
   TableBody,
@@ -17,6 +18,12 @@ type Props = {
   hasError: boolean;
   onEdit: (shift: Shift) => void;
   onDelete: (shift: Shift) => void;
+  canManage?: boolean;
+  canApply?: boolean;
+  applicationMode?: ApplicationMode;
+  viewerStatusByShift?: ReadonlyMap<number, ScheduleStatus>;
+  applyingShiftId?: number | null;
+  onApply?: (shiftId: number) => void;
 };
 
 const columns = ['Shift', 'Date', 'Time', 'Volunteers', 'Experience', 'Actions'];
@@ -42,7 +49,17 @@ function emptyState({ totalCount, loading, hasError }: Props) {
 }
 
 export function ShiftTable(props: Props) {
-  const { shifts, onEdit, onDelete } = props;
+  const {
+    shifts,
+    onEdit,
+    onDelete,
+    canManage = true,
+    canApply = false,
+    applicationMode = 'INSTANT',
+    viewerStatusByShift = new Map(),
+    applyingShiftId = null,
+    onApply,
+  } = props;
   const [title, hint] = emptyState(props);
 
   return (
@@ -52,7 +69,7 @@ export function ShiftTable(props: Props) {
           <TableRow className="bg-[#d8d9d8] hover:bg-[#d8d9d8]">
             {columns.map((column) => (
               <TableHead key={column} className="px-5 py-4 text-center font-bold text-slate-900">
-                {column}
+                {column === 'Actions' && canApply && !canManage ? 'Your status' : column}
               </TableHead>
             ))}
           </TableRow>
@@ -85,7 +102,8 @@ export function ShiftTable(props: Props) {
                 </TableCell>
                 <TableCell className="text-center">
                   <span className="font-semibold text-slate-800">
-                    {shift.signedUpCount}/{shift.quota}
+                    {shift.signedUpCount} confirmed · {shift.pendingCount} pending ·{' '}
+                    {shift.waitlistedCount} waitlisted
                   </span>
                   <p className="mt-1 text-xs text-slate-500">{shift.slotsLeft} slots left</p>
                 </TableCell>
@@ -96,30 +114,64 @@ export function ShiftTable(props: Props) {
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onEdit(shift)}
-                      aria-label={`Edit ${shift.shiftName}`}
-                    >
-                      Edit
-                    </Button>
-                    {/* span giữ tooltip khi nút bị disable */}
-                    <span
-                      title={
-                        shift.signedUpCount > 0 ? 'Cannot delete a shift with sign-ups' : undefined
-                      }
-                    >
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        disabled={shift.signedUpCount > 0}
-                        onClick={() => onDelete(shift)}
-                        aria-label={`Delete ${shift.shiftName}`}
-                      >
-                        Delete
-                      </Button>
-                    </span>
+                    {canManage && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onEdit(shift)}
+                          aria-label={`Edit ${shift.shiftName}`}
+                        >
+                          Edit
+                        </Button>
+                        <span
+                          title={
+                            shift.signedUpCount + shift.pendingCount + shift.waitlistedCount > 0
+                              ? 'Cannot delete a shift with active applications'
+                              : undefined
+                          }
+                        >
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={
+                              shift.signedUpCount + shift.pendingCount + shift.waitlistedCount > 0
+                            }
+                            onClick={() => onDelete(shift)}
+                            aria-label={`Delete ${shift.shiftName}`}
+                          >
+                            Delete
+                          </Button>
+                        </span>
+                      </>
+                    )}
+                    {canApply && (
+                      <div className="flex flex-col items-center gap-1">
+                        {viewerStatusByShift.has(shift.id) ? (
+                          <Badge
+                            variant={
+                              viewerStatusByShift.get(shift.id) === 'CONFIRMED'
+                                ? 'success'
+                                : 'warning'
+                            }
+                          >
+                            {viewerStatusLabel(viewerStatusByShift.get(shift.id)!)}
+                          </Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            disabled={applyingShiftId === shift.id}
+                            onClick={() => onApply?.(shift.id)}
+                          >
+                            {applyingShiftId === shift.id
+                              ? 'Applying…'
+                              : applicationMode === 'REVIEW'
+                                ? 'Apply'
+                                : 'Sign up'}
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -129,4 +181,11 @@ export function ShiftTable(props: Props) {
       </Table>
     </div>
   );
+}
+
+function viewerStatusLabel(status: ScheduleStatus) {
+  if (status === 'PENDING') return 'Pending review';
+  if (status === 'WAITLISTED') return 'Waitlisted';
+  if (status === 'CANCELLED') return 'Cancelled';
+  return 'Confirmed';
 }

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const envSchema = z.object({
+export const envSchema = z.object({
   DATABASE_URL: z.string().url(),
 
   BACKEND_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -23,6 +23,14 @@ const envSchema = z.object({
   MAIL_FROM: z.string().default('CoordiNet <ngminhthu3001@gmail.com>'),
 
   APP_URL: z.string().url().default('http://localhost:5173'),
+
+  LLM_PROVIDER: z.string().min(1).default('fake'),
+  LLM_MODEL: z.string().min(1).default('fake-advisor-v1'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(100).max(120000).default(30000),
+  ADVISOR_MODE: z.enum(['LIVE', 'DEMO_CACHE']).default('LIVE'),
+  ADVISOR_SIGNING_SECRET: z.string().min(32).optional(),
+  ADVISOR_LOG_PROMPTS: z.enum(['true', 'false']).default('false'),
 });
 
 const result = envSchema.safeParse(process.env);

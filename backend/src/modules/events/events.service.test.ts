@@ -104,6 +104,44 @@ describe('events search & visibility', () => {
     ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
   });
 
+  it('deletes dependent plan runs, schedules, and shifts before the event', async () => {
+    const order: string[] = [];
+    const tx = {
+      schedulePlanRun: {
+        deleteMany: vi.fn(async () => {
+          order.push('planRuns');
+        }),
+      },
+      schedule: {
+        deleteMany: vi.fn(async () => {
+          order.push('schedules');
+        }),
+      },
+      shift: {
+        deleteMany: vi.fn(async () => {
+          order.push('shifts');
+        }),
+      },
+      event: {
+        delete: vi.fn(async () => {
+          order.push('event');
+        }),
+      },
+    };
+    const prisma = {
+      event: { findUnique: vi.fn().mockResolvedValue(makeEventRecord()) },
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+
+    const service = createEventsService(prisma);
+    await expect(service.delete(1, { userId: 10, role: 'COORDINATOR' })).resolves.toBe(true);
+
+    expect(order).toEqual(['planRuns', 'schedules', 'shifts', 'event']);
+    expect(tx.schedulePlanRun.deleteMany).toHaveBeenCalledWith({ where: { eventId: 1 } });
+    expect(tx.schedule.deleteMany).toHaveBeenCalledWith({ where: { shift: { eventId: 1 } } });
+    expect(tx.shift.deleteMany).toHaveBeenCalledWith({ where: { eventId: 1 } });
+  });
+
   it('hides other coordinators DRAFT events in list and getById', async () => {
     const ownDraft = makeEventRecord({ id: 1, coordinatorId: 10, status: 'DRAFT' });
     const otherDraft = makeEventRecord({ id: 2, coordinatorId: 99, status: 'DRAFT' });

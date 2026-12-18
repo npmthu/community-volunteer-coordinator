@@ -1,0 +1,23 @@
+meta {
+  name: 11 - Failure - ineligible confirmation
+  type: graphql
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation ConfirmWithoutRequiredSkill {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [{ volunteerId: {{volunteer5Id}}, shiftId: {{medicalShiftId}}, from: PENDING, to: CONFIRMED }]) { changes { to } }
+  }
+}
+
+tests {
+  test("Medical application without First Aid cannot be confirmed", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("INELIGIBLE_CONFIRMATION");
+  });
+}

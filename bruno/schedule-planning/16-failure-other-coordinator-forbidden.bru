@@ -1,0 +1,27 @@
+meta {
+  name: 16 - Failure - other coordinator forbidden
+  type: graphql
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherCoordinatorToken}}
+}
+
+body:graphql {
+  query PlanAnotherCoordinatorsEvent {
+    planEventSchedule(eventId: {{planningEventId}}) { metrics { confirmed } }
+  }
+}
+
+tests {
+  test("Only the event owner can plan", function() {
+    expect(res.getBody().errors[0].extensions.code).to.equal("FORBIDDEN");
+  });
+}

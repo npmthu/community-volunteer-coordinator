@@ -1,7 +1,7 @@
-import type { PrismaClient } from '@prisma/client';
+import { ScheduleStatus, type PrismaClient } from '@prisma/client';
 import DataLoader from 'dataloader';
 import type { Request } from 'express';
-import { prisma } from '../lib/prisma.js'; // import đúng instance prisma
+import { prisma } from '../lib/prisma.js';
 import { getUserFromToken, type AuthUser } from '../middleware/auth.js';
 
 export type CurrentUser = AuthUser | null;
@@ -11,6 +11,8 @@ export interface GraphQLContext {
   currentUser: CurrentUser;
   req: Request;
   signedUpCountLoader: DataLoader<number, number>;
+  pendingCountLoader: DataLoader<number, number>;
+  waitlistedCountLoader: DataLoader<number, number>;
   viewerSignedUpLoader: DataLoader<number, boolean>;
   requiredSkillsLoader: DataLoader<number, Array<{ id: number; name: string }>>;
 }
@@ -25,7 +27,7 @@ export function createViewerSignedUpLoader(
       where: {
         volunteerId: currentUser.userId,
         shiftId: { in: [...ids] },
-        isAssigned: true,
+        status: ScheduleStatus.CONFIRMED,
       },
       select: { shiftId: true },
     });
@@ -34,17 +36,26 @@ export function createViewerSignedUpLoader(
   });
 }
 
-export const createContext = ({ req }: { req: Request }): GraphQLContext => {
-  const currentUser = getUserFromToken(req);
-  const signedUpCountLoader = new DataLoader<number, number>(async (ids) => {
-    const counts = await prisma.schedule.groupBy({
+function createScheduleCountLoader(
+  prismaClient: Pick<PrismaClient, 'schedule'>,
+  status: ScheduleStatus,
+): DataLoader<number, number> {
+  return new DataLoader<number, number>(async (ids) => {
+    const counts = await prismaClient.schedule.groupBy({
       by: ['shiftId'],
-      where: { shiftId: { in: [...ids] }, isAssigned: true },
+      where: { shiftId: { in: [...ids] }, status },
       _count: { _all: true },
     });
     const countsById = new Map(counts.map((count) => [count.shiftId, count._count._all]));
     return ids.map((id) => countsById.get(id) ?? 0);
   });
+}
+
+export const createContext = ({ req }: { req: Request }): GraphQLContext => {
+  const currentUser = getUserFromToken(req);
+  const signedUpCountLoader = createScheduleCountLoader(prisma, ScheduleStatus.CONFIRMED);
+  const pendingCountLoader = createScheduleCountLoader(prisma, ScheduleStatus.PENDING);
+  const waitlistedCountLoader = createScheduleCountLoader(prisma, ScheduleStatus.WAITLISTED);
   const viewerSignedUpLoader = createViewerSignedUpLoader(prisma, currentUser);
   const requiredSkillsLoader = new DataLoader<number, Array<{ id: number; name: string }>>(
     async (ids) => {
@@ -67,6 +78,8 @@ export const createContext = ({ req }: { req: Request }): GraphQLContext => {
     currentUser,
     req,
     signedUpCountLoader,
+    pendingCountLoader,
+    waitlistedCountLoader,
     viewerSignedUpLoader,
     requiredSkillsLoader,
   };

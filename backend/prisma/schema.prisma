@@ -36,9 +36,22 @@ enum AttendanceStatus {
   ABSENT
 }
 
+enum ScheduleStatus {
+  PENDING
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
+enum ApplicationMode {
+  INSTANT
+  REVIEW
+}
+
 enum NotificationType {
   BEFORE_EVENT
   THANK_YOU
+  SCHEDULE_UPDATE
 }
 
 enum DeliveryStatus {
@@ -108,23 +121,25 @@ model EventCategory {
 }
 
 model Event {
-  id            Int         @id @default(autoincrement()) @map("event_id")
-  coordinatorId Int         @map("coordinator_id")
-  categoryId    Int         @map("category_id")
-  title         String      @db.VarChar(150)
-  description   String?     @db.Text
-  location      String      @db.VarChar(150)
-  address       String      @db.VarChar(255)
-  startDate     DateTime    @map("start_date") @db.Date
-  endDate       DateTime    @map("end_date") @db.Date
-  status        EventStatus @default(DRAFT)
-  createdAt     DateTime    @default(now()) @map("created_at")
-  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at")
+  id              Int             @id @default(autoincrement()) @map("event_id")
+  coordinatorId   Int             @map("coordinator_id")
+  categoryId      Int             @map("category_id")
+  title           String          @db.VarChar(150)
+  description     String?         @db.Text
+  location        String          @db.VarChar(150)
+  address         String          @db.VarChar(255)
+  startDate       DateTime        @map("start_date") @db.Date
+  endDate         DateTime        @map("end_date") @db.Date
+  status          EventStatus     @default(DRAFT)
+  applicationMode ApplicationMode @default(INSTANT) @map("application_mode")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at")
 
-  coordinator   User           @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
-  category      EventCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  coordinator   User                 @relation("EventCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  category      EventCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   shifts        Shift[]
   notifications Notification[]
+  planRuns      SchedulePlanRun[]
 
   @@index([coordinatorId])
   @@index([categoryId])
@@ -146,7 +161,7 @@ model Shift {
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
 
-  event       Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event       Event                @relation(fields: [eventId], references: [id], onDelete: Restrict)
   schedules   Schedule[]
   shiftSkills ShiftSkillRequired[]
 
@@ -166,19 +181,34 @@ model ShiftSkillRequired {
 }
 
 model Schedule {
-  volunteerId Int      @map("volunteer_id")
-  shiftId     Int      @map("shift_id")
-  isAssigned  Boolean  @default(true) @map("is_assigned")
-  notes       String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  volunteerId Int            @map("volunteer_id")
+  shiftId     Int            @map("shift_id")
+  status      ScheduleStatus @default(CONFIRMED)
+  appliedAt   DateTime       @default(now()) @map("applied_at")
+  notes       String?        @db.Text
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at")
 
   volunteer  User        @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
-  shift      Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  shift      Shift       @relation(fields: [shiftId], references: [id], onDelete: Restrict)
   attendance Attendance?
 
   @@id([volunteerId, shiftId])
+  @@index([shiftId, status])
+  @@index([volunteerId, status])
   @@map("schedules")
+}
+
+model SchedulePlanRun {
+  id            Int      @id @default(autoincrement())
+  eventId       Int      @map("event_id")
+  coordinatorId Int      @map("coordinator_id")
+  changes       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@map("schedule_plan_runs")
 }
 
 model Attendance {

@@ -1,0 +1,26 @@
+meta {
+  name: 13 - Failure - overlapping confirmations
+  type: graphql
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation ConfirmOverlappingShifts {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [
+      { volunteerId: {{volunteer3Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CONFIRMED }
+      { volunteerId: {{volunteer3Id}}, shiftId: {{medicalShiftId}}, from: PENDING, to: CONFIRMED }
+    ]) { changes { to } }
+  }
+}
+
+tests {
+  test("Same volunteer cannot be confirmed for simultaneous shifts", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("OVERLAP_WITH_CONFIRMED");
+  });
+}

@@ -39,7 +39,7 @@ lifecycle coverage; not every fixture event is `UPCOMING`.
 mutation SignUp($shiftId: Int!) {
   signUpForShift(shiftId: $shiftId) {
     shiftId
-    isAssigned
+    status
     attendanceStatus
   }
 }
@@ -49,12 +49,16 @@ mutation SignUp($shiftId: Int!) {
 mutation CancelSignup($shiftId: Int!, $note: String) {
   cancelSignup(shiftId: $shiftId, note: $note) {
     shiftId
-    isAssigned
+    status
     notes
   }
 }
 ```
 
 Expected conflict errors include `extensions.code = CONFLICT` and a `reason`:
-`SHIFT_FULL`, `TIME_OVERLAP`, `SHIFT_STARTED`, `TOO_LATE_TO_CANCEL`, or
-`HAS_ATTENDANCE`.
+`SHIFT_FULL`, `TIME_OVERLAP`, `SHIFT_STARTED`, `INELIGIBLE`,
+`MAX_ACTIVE_SCHEDULES`, `TOO_LATE_TO_CANCEL`, or `HAS_ATTENDANCE`.
+
+`INSTANT` events confirm eligible applications immediately. `REVIEW` events
+record applications as `PENDING` (skipping quota and overlap checks) and cap
+each volunteer at five active schedules per event.
