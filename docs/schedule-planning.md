@@ -71,6 +71,8 @@ mutation ApplySchedulePlan($eventId: Int!, $decisions: [PlanDecisionInput!]!) {
 }
 ```
 
+The mutation response contains only the decisions that were submitted and
+applied; it does not re-run the preview and report unsubmitted recommendations.
 Each decision must include the `from` status shown by the preview. The server
 locks the involved users and shifts (ascending id order), reloads the current
 snapshot, and revalidates every decision before writing. A changed status,
