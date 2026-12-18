@@ -37,6 +37,7 @@ export interface ScheduleRecordInput {
     email: string;
     fullName: string;
     role: UserRole;
+    isEmailVerified?: boolean;
   } | null;
   shift?: {
     id: number;
@@ -68,6 +69,7 @@ export function formatScheduleRecord(record: ScheduleRecordInput) {
           volunteer: {
             ...record.volunteer,
             role: userRoleMap[record.volunteer.role],
+            isEmailVerified: record.volunteer.isEmailVerified ?? false,
           },
         }
       : {}),

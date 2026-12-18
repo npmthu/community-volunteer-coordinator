@@ -12,6 +12,7 @@ type User {
   email: String!
   role: UserRole!
   fullName: String!
+  isEmailVerified: Boolean!
 }
 
 extend type Query {
@@ -20,6 +21,9 @@ extend type Query {
 
 type Mutation {
   login(email: String!, password: String!): AuthPayload!
-  register(email: String!, password: String!, fullName: String!): User!
+  register(email: String!, password: String!, fullName: String!, role: UserRole!): User!
   logout: Boolean!
+  verifyEmail(token: String!): Boolean!
+  forgotPassword(email: String!): Boolean!
+  resetPassword(token: String!, newPassword: String!): Boolean!
 }
