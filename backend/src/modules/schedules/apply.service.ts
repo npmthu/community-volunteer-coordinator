@@ -69,6 +69,7 @@ export function createApplyService(
   ): PlanShift {
     return {
       id: shift.id,
+      eventId: shift.eventId,
       startsAt: shiftStartInstant(shift),
       endsAt: shiftEndInstant(shift),
       quota: shift.quota,
