@@ -18,6 +18,15 @@ interface TrackedInterval extends PlanInterval {
   shiftIds: number[];
 }
 
+export const MAX_WAIVED_SKILLS_PER_SCHEDULE = 1;
+
+export interface ExceptionAllowance {
+  volunteerId: number;
+  shiftId: number;
+  waivedSkillIds?: number[];
+  waiveExperience?: boolean;
+}
+
 function overlaps(a: PlanInterval, b: PlanInterval): boolean {
   return a.startsAt < b.endsAt && b.startsAt < a.endsAt;
 }
@@ -33,7 +42,11 @@ function formatEligibilityIssue(issue: EligibilityIssue): string {
  * Revalidates a submitted decision set against the current database snapshot.
  * It rejects stale, locked, ineligible, over-quota, and overlapping plans.
  */
-export function validateDecisions(input: PlanInput, decisions: PlanChange[]): DecisionValidation {
+export function validateDecisions(
+  input: PlanInput,
+  decisions: PlanChange[],
+  exceptionAllowances: ExceptionAllowance[] = [],
+): DecisionValidation {
   const violations: DecisionViolation[] = [];
   const shiftById = new Map(input.shifts.map((shift) => [shift.id, shift]));
   const volunteerById = new Map(input.volunteers.map((volunteer) => [volunteer.id, volunteer]));
@@ -42,6 +55,9 @@ export function validateDecisions(input: PlanInput, decisions: PlanChange[]): De
   );
   const consideredShiftIds = new Set(
     input.shifts.filter((shift) => shift.startsAt > input.now).map((shift) => shift.id),
+  );
+  const allowanceByKey = new Map(
+    exceptionAllowances.map((allowance) => [scheduleKey(allowance), allowance]),
   );
 
   const seenKeys = new Set<string>();
@@ -158,7 +174,16 @@ export function validateDecisions(input: PlanInput, decisions: PlanChange[]): De
     const volunteer = volunteerById.get(change.volunteerId);
     const shift = shiftById.get(change.shiftId);
     if (!volunteer || !shift) continue;
-    const eligibilityIssues = checkEligibility(volunteer, shift);
+    const allowance = allowanceByKey.get(scheduleKey(change));
+    const eligibilityIssues = checkEligibility(volunteer, shift).flatMap((issue) => {
+      if (!allowance || issue.code === 'INACTIVE_VOLUNTEER') return [issue];
+      if (issue.code === 'NO_EXPERIENCE') return allowance.waiveExperience ? [] : [issue];
+      if (issue.code !== 'MISSING_SKILLS') return [issue];
+      const waived = new Set(allowance.waivedSkillIds ?? []);
+      if ((allowance.waivedSkillIds?.length ?? 0) > MAX_WAIVED_SKILLS_PER_SCHEDULE) return [issue];
+      const remaining = issue.skillIds.filter((id) => !waived.has(id));
+      return remaining.length ? [{ code: 'MISSING_SKILLS' as const, skillIds: remaining }] : [];
+    });
     if (eligibilityIssues.length > 0) {
       violations.push({
         code: 'INELIGIBLE_CONFIRMATION',
