@@ -24,7 +24,7 @@ export const envSchema = z.object({
 
   APP_URL: z.string().url().default('http://localhost:5173'),
 
-  LLM_PROVIDER: z.string().min(1).default('fake'),
+  LLM_PROVIDER: z.string().min(1).default('gemini'),
   LLM_MODEL: z.string().min(1).default('fake-advisor-v1'),
   LLM_API_KEY: z.string().optional(),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(100).max(120000).default(30000),

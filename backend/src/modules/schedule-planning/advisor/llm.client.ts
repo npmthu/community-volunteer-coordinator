@@ -1,4 +1,7 @@
 import type { ZodType } from 'zod';
+import { z } from 'zod';
+import { GoogleGenAI } from '@google/genai';
+import { readFileSync } from 'node:fs';
 
 export interface LlmUsage {
   inputTokens: number;
@@ -39,13 +42,64 @@ export class FakeLlmClient implements LlmClient {
 }
 
 export function createDemoCacheClient(): LlmClient {
-  return new FakeLlmClient([
-    {
-      strategies: [],
-      recommendedStrategyId: null,
-      rationale: 'Demo advice fixture.',
-      noSolution: true,
-      needs: 'Add eligible applicants.',
-    },
-  ]);
+  const fixture = JSON.parse(
+    readFileSync(new URL('./__fixtures__/demo-advice.json', import.meta.url), 'utf8'),
+  ) as unknown;
+  return new FakeLlmClient([fixture]);
+}
+
+export class GeminiLlmClient implements LlmClient {
+  private readonly client: GoogleGenAI;
+  constructor(
+    apiKey: string,
+    private readonly model: string,
+  ) {
+    this.client = new GoogleGenAI({ apiKey });
+  }
+
+  async generateJson(request: GenerateJsonRequest) {
+    const started = Date.now();
+    const response = await this.client.models.generateContent({
+      model: this.model,
+      contents: request.user,
+      config: {
+        systemInstruction: request.system,
+        responseMimeType: 'application/json',
+        responseJsonSchema: z.toJSONSchema(request.schema),
+        maxOutputTokens: request.maxOutputTokens,
+        abortSignal: AbortSignal.timeout(request.timeoutMs),
+      },
+    });
+    if (!response.text) throw new Error('Gemini returned an empty response.');
+    return {
+      data: JSON.parse(response.text) as unknown,
+      usage: {
+        inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+        latencyMs: Date.now() - started,
+      },
+    };
+  }
+}
+
+export function createLlmClient(config: {
+  provider: string;
+  model: string;
+  apiKey?: string;
+}): LlmClient | null {
+  if (config.provider === 'fake') return new FakeLlmClient([]);
+  if (config.provider === 'gemini') {
+    if (!config.apiKey) return null;
+    return new GeminiLlmClient(config.apiKey, config.model);
+  }
+  throw new Error(`Unsupported LLM_PROVIDER: ${config.provider}`);
+}
+
+export function createAdvisorLlmClient(config: {
+  mode: string;
+  provider: string;
+  model: string;
+  apiKey?: string;
+}): LlmClient | null {
+  return config.mode === 'DEMO_CACHE' ? createDemoCacheClient() : createLlmClient(config);
 }
