@@ -1,0 +1,23 @@
+meta {
+  name: 17 - Failure - non-REVIEW event
+  type: graphql
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  query PlanInstantEvent {
+    planEventSchedule(eventId: {{instantEventId}}) { metrics { confirmed } }
+  }
+}
+
+tests {
+  test("Planning is unavailable for INSTANT events", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("PLANNING_UNAVAILABLE");
+  });
+}
