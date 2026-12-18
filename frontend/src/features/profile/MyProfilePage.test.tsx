@@ -158,8 +158,10 @@ describe('My Profile role behavior', () => {
     const saveButton = [...(container?.querySelectorAll('button') ?? [])].find(
       (button) => button.textContent?.trim() === 'Save Changes',
     );
+    if (!skillsSection) throw new Error('Missing Registered Skills section.');
+    if (!saveButton) throw new Error('Missing Save Changes button.');
     expect(
-      skillsSection?.compareDocumentPosition(saveButton!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      skillsSection.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(saveButton?.getAttribute('form')).toBe('profile-edit-form');
 
