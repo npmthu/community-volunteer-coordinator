@@ -81,7 +81,10 @@ export interface ScheduleRecordInput {
 /**
  * Formats a Prisma schedule record into the GraphQL Schedule representation.
  */
-export function formatScheduleRecord(record: ScheduleRecordInput) {
+export function formatScheduleRecord(
+  record: ScheduleRecordInput,
+  eligibilityWarnings: string[] = [],
+) {
   return {
     volunteerId: record.volunteerId,
     shiftId: record.shiftId,
@@ -91,6 +94,7 @@ export function formatScheduleRecord(record: ScheduleRecordInput) {
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     attendanceStatus: record.attendance ? attendanceStatusMap[record.attendance.status] : null,
+    eligibilityWarnings,
     ...(record.volunteer
       ? {
           volunteer: {
