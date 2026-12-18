@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run db:generate && npm run codegen && npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:planner": "npm run test:planner --workspace @volunteer-event/backend",
     "codegen": "graphql-codegen --config codegen.ts",
     "db:up": "docker compose -f docker/docker-compose.yml up -d postgres",
     "db:down": "docker compose -f docker/docker-compose.yml down",

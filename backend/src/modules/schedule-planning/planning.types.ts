@@ -2,6 +2,7 @@ export type ScheduleStatus = 'PENDING' | 'CONFIRMED' | 'WAITLISTED' | 'CANCELLED
 
 export interface PlanShift {
   id: number;
+  eventId: number;
   startsAt: Date;
   endsAt: Date;
   quota: number;
@@ -68,4 +69,27 @@ export interface PlanResult {
   changes: PlanChange[];
   issues: PlanIssue[];
   metrics: PlanMetrics;
+}
+
+export type DecisionViolationCode =
+  | 'UNKNOWN_SCHEDULE'
+  | 'DUPLICATE_CHANGE'
+  | 'LOCKED_CONFIRMED'
+  | 'STARTED_SHIFT'
+  | 'STALE_PLAN'
+  | 'INVALID_TRANSITION'
+  | 'INELIGIBLE_CONFIRMATION'
+  | 'SHIFT_FULL'
+  | 'OVERLAP_WITH_CONFIRMED';
+
+export interface DecisionViolation {
+  code: DecisionViolationCode;
+  shiftIds: number[];
+  volunteerIds: number[];
+  facts: string[];
+}
+
+export interface DecisionValidation {
+  valid: boolean;
+  violations: DecisionViolation[];
 }
