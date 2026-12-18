@@ -1,0 +1,57 @@
+enum PlanReasonCode {
+  FIRST_COME
+  SHIFT_FULL
+  OVERLAP_WITH_CONFIRMED
+  PROMOTED_FROM_WAITLIST
+}
+
+enum PlanIssueType {
+  SHORTAGE
+  NO_ELIGIBLE_APPLICANTS
+  CONTENTION
+  INELIGIBLE
+}
+
+type ScheduleChange {
+  volunteerId: Int!
+  shiftId: Int!
+  from: ScheduleStatus!
+  to: ScheduleStatus!
+  reasonCode: PlanReasonCode!
+}
+
+type PlanIssue {
+  type: PlanIssueType!
+  shiftIds: [Int!]!
+  volunteerIds: [Int!]!
+  facts: [String!]!
+}
+
+type PlanMetrics {
+  shiftsConsidered: Int!
+  confirmed: Int!
+  waitlisted: Int!
+  undecided: Int!
+  issues: Int!
+}
+
+type SchedulePlan {
+  changes: [ScheduleChange!]!
+  issues: [PlanIssue!]!
+  metrics: PlanMetrics!
+}
+
+input PlanDecisionInput {
+  volunteerId: Int!
+  shiftId: Int!
+  from: ScheduleStatus!
+  to: ScheduleStatus!
+}
+
+extend type Query {
+  planEventSchedule(eventId: Int!): SchedulePlan!
+}
+
+extend type Mutation {
+  applySchedulePlan(eventId: Int!, decisions: [PlanDecisionInput!]!): SchedulePlan!
+}

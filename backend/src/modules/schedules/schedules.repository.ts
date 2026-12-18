@@ -129,6 +129,19 @@ export function createSchedulesRepository(prisma: PrismaClient) {
       });
     },
 
+    setPlanningStatus(
+      tx: Prisma.TransactionClient,
+      volunteerId: number,
+      shiftId: number,
+      status: ScheduleStatus,
+    ) {
+      return tx.schedule.update({
+        where: { volunteerId_shiftId: { volunteerId, shiftId } },
+        data: { status },
+        include: scheduleInclude,
+      });
+    },
+
     async hasAttendanceInTransaction(
       tx: Prisma.TransactionClient,
       volunteerId: number,
