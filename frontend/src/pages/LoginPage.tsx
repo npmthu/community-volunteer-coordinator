@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -12,12 +12,57 @@ import {
   type AuthMeQueryVariables,
 } from '../generated/graphql';
 import { clearSession, selectAuth, sessionEstablished } from '../app/store';
-import { GoogleIcon } from '@/shared/components/GoogleIcon';
-
+import { LOGIN_WITH_GOOGLE_MUTATION } from '../features/auth/graphql/auth.operations';
+import { GoogleIcon } from '../shared/components/GoogleIcon';
 import logo from '../assets/logo.svg';
 import loginShape from '../assets/login-shape.svg';
 
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleAccountsId {
+  initialize: (config: {
+    client_id: string;
+    callback: (response: GoogleCredentialResponse) => void;
+  }) => void;
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      type?: 'standard' | 'icon';
+      theme?: 'outline' | 'filled_blue' | 'filled_black';
+      size?: 'large' | 'medium' | 'small';
+      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+    },
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: GoogleAccountsId;
+      };
+    };
+  }
+}
+
+interface LoginWithGoogleResult {
+  loginWithGoogle: {
+    token: string;
+    user: {
+      id: number;
+      email: string;
+      fullName: string;
+      role: string;
+    };
+  };
+}
+
 type LocationState = { from?: { pathname?: string; search?: string; hash?: string } };
+
+const GOOGLE_GSI_SCRIPT_ID = 'google-gsi-client-script';
+const GOOGLE_GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -42,15 +87,116 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const googleButtonContainerRef = useRef<HTMLDivElement | null>(null);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
   const { token, user, status } = useSelector(selectAuth);
 
   const from = (location.state as LocationState | null)?.from;
   const fromPath = from?.pathname ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}` : null;
+
+  const handleGoogleCredentialRef = useRef<(credential: string) => Promise<void>>(async () => {});
+
+  handleGoogleCredentialRef.current = async (credential: string) => {
+    setAuthError(null);
+    setSubmitError(null);
+    setGoogleSubmitting(true);
+
+    try {
+      const result = await apolloClient.mutate<LoginWithGoogleResult, { idToken: string }>({
+        mutation: LOGIN_WITH_GOOGLE_MUTATION,
+        variables: { idToken: credential },
+      });
+
+      const payload = result.data?.loginWithGoogle;
+      if (!payload?.token || !payload.user) {
+        setAuthError('Google sign-in failed. Missing session data.');
+        return;
+      }
+
+      await apolloClient.clearStore().catch(() => undefined);
+
+      dispatch(
+        sessionEstablished({
+          token: payload.token,
+          user: payload.user,
+        }),
+      );
+
+      navigate(getPostLoginPath(payload.user.role, fromPath), { replace: true });
+    } catch (error) {
+      setAuthError(getErrorMessage(error));
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!googleClientId) {
+      setAuthError('Google Sign-In is not configured (missing VITE_GOOGLE_CLIENT_ID).');
+      return;
+    }
+
+    const initGoogleClient = () => {
+      const idApi = window.google?.accounts?.id;
+      const container = googleButtonContainerRef.current;
+      if (!idApi || !container) return;
+
+      idApi.initialize({
+        client_id: googleClientId,
+        callback: (response) => {
+          if (!response.credential) {
+            setAuthError('Google did not return a valid credential.');
+            return;
+          }
+          void handleGoogleCredentialRef.current(response.credential);
+        },
+      });
+
+      container.innerHTML = '';
+      idApi.renderButton(container, {
+        type: 'icon',
+        theme: 'outline',
+        size: 'large',
+        shape: 'circle',
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      initGoogleClient();
+      return;
+    }
+
+    const existingScript = document.getElementById(
+      GOOGLE_GSI_SCRIPT_ID,
+    ) as HTMLScriptElement | null;
+
+    if (existingScript) {
+      existingScript.addEventListener('load', initGoogleClient, { once: true });
+      return () => {
+        existingScript.removeEventListener('load', initGoogleClient);
+      };
+    }
+
+    const script = document.createElement('script');
+    script.id = GOOGLE_GSI_SCRIPT_ID;
+    script.src = GOOGLE_GSI_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.onload = initGoogleClient;
+    script.onerror = () => {
+      setAuthError('Failed to load Google Sign-In script.');
+    };
+
+    document.body.appendChild(script);
+    return undefined;
+  }, [googleClientId]);
 
   if (token && status === 'hydrating') {
     return (
@@ -66,9 +212,11 @@ export function LoginPage() {
     return <Navigate to={getPostLoginPath(user.role, fromPath)} replace />;
   }
 
+  const busy = isSubmitting || googleSubmitting;
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (busy) return;
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
@@ -78,6 +226,7 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     setSubmitError(null);
+    setAuthError(null);
 
     try {
       const loginResult = await apolloClient.mutate<LoginMutation, LoginMutationVariables>({
@@ -147,8 +296,8 @@ export function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
-                disabled={isSubmitting}
-                className="h-14 w-full rounded-xl border border-slate-200 px-4 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                disabled={busy}
+                className="h-14 w-full rounded-xl border border-slate-200 px-4 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 disabled:opacity-70"
               />
             </div>
 
@@ -166,14 +315,14 @@ export function LoginPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
-                  disabled={isSubmitting}
-                  className="w-full outline-none"
+                  disabled={busy}
+                  className="w-full bg-transparent outline-none disabled:opacity-70"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
-                  disabled={isSubmitting}
+                  disabled={busy}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
@@ -187,7 +336,7 @@ export function LoginPage() {
 
             <div className="flex items-center justify-between text-sm">
               <label className="flex items-center gap-2 text-slate-600">
-                <input type="checkbox" className="h-4 w-4 accent-blue-600" />
+                <input type="checkbox" className="h-4 w-4 accent-blue-600" disabled={busy} />
                 Remember me
               </label>
 
@@ -201,11 +350,17 @@ export function LoginPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={busy}
               className="h-14 w-full rounded-xl bg-[#3D552C] font-semibold text-white transition hover:bg-[#2F4224] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? 'Logging in...' : 'Log In'}
             </button>
+
+            {authError && (
+              <p role="alert" className="text-center text-sm font-medium text-red-700">
+                {authError}
+              </p>
+            )}
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-600">
@@ -224,13 +379,20 @@ export function LoginPage() {
             <div className="h-px flex-1 bg-slate-200" />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSubmitError('Google sign-in is not available yet.')}
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border bg-white"
-          >
-            <GoogleIcon />
-          </button>
+          <div className="flex justify-center">
+            <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-[#B5B5B5] bg-white transition hover:bg-[#F7F8F6]">
+              <GoogleIcon className="pointer-events-none h-5 w-5" />
+              <div
+                ref={googleButtonContainerRef}
+                aria-label="Continue with Google"
+                className={
+                  busy
+                    ? 'pointer-events-none absolute inset-0 overflow-hidden rounded-full opacity-0'
+                    : 'absolute inset-0 overflow-hidden rounded-full opacity-0'
+                }
+              />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -244,7 +406,7 @@ export function LoginPage() {
           <image href={loginShape} width="825" height="1025" preserveAspectRatio="none" />
 
           <defs>
-            <path id="coordiNetCurve" d="M 55 445 C 90 265 210 65 500 95" />
+            <path id="coordiNetCurve" d="M 55 445 C 90 265 21065 500 95" />
           </defs>
 
           <g transform="translate(50 44) scale(1.25)">
