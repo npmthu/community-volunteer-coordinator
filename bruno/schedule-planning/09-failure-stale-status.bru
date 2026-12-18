@@ -1,0 +1,23 @@
+meta {
+  name: 09 - Failure - stale source status
+  type: graphql
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation StaleSourceStatus {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [{ volunteerId: {{volunteer10Id}}, shiftId: {{morningShiftId}}, from: WAITLISTED, to: CONFIRMED }]) { changes { to } }
+  }
+}
+
+tests {
+  test("Outdated source status is rejected", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("STALE_PLAN");
+  });
+}

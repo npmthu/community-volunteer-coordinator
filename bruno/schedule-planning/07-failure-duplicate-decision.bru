@@ -1,0 +1,26 @@
+meta {
+  name: 07 - Failure - duplicate decision
+  type: graphql
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+body:graphql {
+  mutation DuplicateDecision {
+    applySchedulePlan(eventId: {{planningEventId}}, decisions: [
+      { volunteerId: {{volunteer10Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: WAITLISTED }
+      { volunteerId: {{volunteer10Id}}, shiftId: {{morningShiftId}}, from: PENDING, to: CANCELLED }
+    ]) { changes { to } }
+  }
+}
+
+tests {
+  test("Duplicate volunteer and shift decision is rejected", function() {
+    expect(res.getBody().errors[0].extensions.reason).to.equal("DUPLICATE_CHANGE");
+  });
+}
