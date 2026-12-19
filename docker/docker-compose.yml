@@ -16,5 +16,59 @@ services:
       timeout: 5s
       retries: 10
 
+  migrate:
+    image: volunteer-event-migrate
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: migrate
+    restart: 'no'
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: 'postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}?schema=public'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    image: volunteer-event-backend
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: runtime
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      BACKEND_PORT: '3000'
+      DATABASE_URL: 'postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}?schema=public'
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    expose:
+      - '3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    image: volunteer-event-frontend
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+      target: runtime
+      args:
+        VITE_GRAPHQL_URL: /graphql
+        VITE_UPLOAD_URL: /upload
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-5173}:80'
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres_data:
