@@ -138,6 +138,15 @@ export function EventFormPage() {
 
   const titleValue = watch('title') ?? '';
   const startDateValue = watch('startDate') ?? '';
+  const endDateValue = watch('endDate') ?? '';
+
+  const invalidPendingShifts = pendingShifts.filter(
+    (shift) =>
+      !startDateValue ||
+      !endDateValue ||
+      shift.shiftDate < startDateValue ||
+      shift.shiftDate > endDateValue,
+  );
 
   const fieldClass =
     'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -145,6 +154,15 @@ export function EventFormPage() {
 
   async function onSubmit(values: EventFormValues) {
     setSubmitError(null);
+
+    if (!existing && invalidPendingShifts.length > 0) {
+      setSubmitError(
+        `These shifts are outside the event date range: ${invalidPendingShifts
+          .map((shift) => shift.shiftName)
+          .join(', ')}. Please update or remove them.`,
+      );
+      return;
+    }
 
     if (existing && !eventId) {
       setSubmitError('Unable to update this event because its ID is invalid.');
@@ -224,12 +242,13 @@ export function EventFormPage() {
       }
 
       if (failedShifts.length > 0) {
-        setSubmitError(
-          `Event was created, but these shifts failed to save: ${failedShifts.join(', ')}. Please add them from the Event detail page.`,
-        );
+        navigate(`/coordinator/events/${createdEventId}/shifts`, {
+          state: {
+            warning: `Event was created, but these shifts failed to save: ${failedShifts.join(', ')}. Please add them manually: ${failedShifts.join(', ')}.`,
+          },
+        });
         return;
       }
-
       navigate('/coordinator/events');
     } catch (error) {
       console.error(existing ? 'Failed to update event:' : 'Failed to create event:', error);
@@ -460,13 +479,22 @@ export function EventFormPage() {
         </div>
 
         {!existing && (
-          <PendingShiftCalendar
-            shifts={pendingShifts}
-            eventStartDate={startDateValue}
-            eventEndDate={watch('endDate') ?? ''}
-            onChange={setPendingShifts}
-            disabled={isSubmitting}
-          />
+          <>
+            <PendingShiftCalendar
+              shifts={pendingShifts}
+              eventStartDate={startDateValue}
+              eventEndDate={endDateValue}
+              onChange={setPendingShifts}
+              disabled={isSubmitting}
+            />
+
+            {invalidPendingShifts.length > 0 && (
+              <p className="text-sm font-medium text-red-600" role="alert">
+                Some shifts are outside the event date range. Please update or remove:{' '}
+                {invalidPendingShifts.map((shift) => shift.shiftName).join(', ')}.
+              </p>
+            )}
+          </>
         )}
 
         <div>

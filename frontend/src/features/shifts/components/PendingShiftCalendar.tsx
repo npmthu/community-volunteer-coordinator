@@ -91,7 +91,12 @@ export function PendingShiftCalendar({
 
   function removeShift(index: number) {
     onChange(shifts.filter((_, i) => i !== index));
-    if (editingIndex === index) resetForm();
+
+    if (editingIndex === index) {
+      resetForm();
+    } else if (editingIndex !== null && index < editingIndex) {
+      setEditingIndex(editingIndex - 1);
+    }
   }
 
   return (
