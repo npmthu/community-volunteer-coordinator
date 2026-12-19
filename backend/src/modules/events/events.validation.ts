@@ -17,6 +17,8 @@ export const eventSearchSchema = z
     location: optionalSearchTextSchema,
     startDateFrom: dateSchema.optional(),
     startDateTo: dateSchema.optional(),
+    endDateFrom: dateSchema.optional(),
+    endDateTo: dateSchema.optional(),
     page: z.number().int().positive().default(1),
     limit: z.number().int().positive().max(100).default(20),
     sortField: z.enum(['TITLE', 'START_DATE', 'CREATED_AT']).default('START_DATE'),
@@ -28,6 +30,13 @@ export const eventSearchSchema = z
       value.startDateTo === undefined ||
       value.startDateFrom <= value.startDateTo,
     { message: 'startDateFrom must be on or before startDateTo.', path: ['startDateFrom'] },
+  )
+  .refine(
+    (value) =>
+      value.endDateFrom === undefined ||
+      value.endDateTo === undefined ||
+      value.endDateFrom <= value.endDateTo,
+    { message: 'endDateFrom must be on or before endDateTo.', path: ['endDateFrom'] },
   );
 
 export type EventSearch = z.infer<typeof eventSearchSchema>;

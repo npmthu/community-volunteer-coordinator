@@ -29,7 +29,6 @@ export const resolvers: Resolvers = {
     ...schedulesResolver.Mutation,
     ...shiftResolvers.Mutation,
     ...eventsResolver.Mutation,
-    ...attendanceResolver.Mutation,
     ...qrResolver.Mutation,
   },
 
