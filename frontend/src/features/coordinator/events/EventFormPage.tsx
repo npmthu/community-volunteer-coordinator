@@ -18,7 +18,13 @@ import {
   useGetCurrentUserQuery,
   useCreateEventMutation,
   useUpdateEventMutation,
+  useCreateShiftMutation,
 } from '@/generated/graphql';
+
+import {
+  PendingShiftCalendar,
+  type PendingShift,
+} from '@/features/shifts/components/PendingShiftCalendar';
 
 const EVENT_STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Draft' },
@@ -89,8 +95,10 @@ export function EventFormPage() {
 
   const [createEventMutation, { loading: isCreating }] = useCreateEventMutation();
   const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
+  const [createShiftMutation] = useCreateShiftMutation();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingShifts, setPendingShifts] = useState<PendingShift[]>([]);
 
   const {
     register,
@@ -166,23 +174,60 @@ export function EventFormPage() {
         await updateEventMutation({
           variables: { id: eventId, input },
         });
-      } else {
-        const coordinatorId = currentUserData?.me?.id;
-        if (!coordinatorId) {
-          setSubmitError(
-            'Unable to create an event because your coordinator account could not be found.',
-          );
-          return;
-        }
 
-        await createEventMutation({
-          variables: {
-            input: {
-              ...input,
-              coordinatorId,
-            },
+        navigate('/coordinator/events');
+        return;
+      }
+
+      const coordinatorId = currentUserData?.me?.id;
+
+      if (!coordinatorId) {
+        setSubmitError(
+          'Unable to create an event because your coordinator account could not be found.',
+        );
+        return;
+      }
+
+      // Step 1: Create Event first
+      const eventResult = await createEventMutation({
+        variables: {
+          input: {
+            ...input,
+            coordinatorId,
           },
-        });
+        },
+      });
+
+      const createdEventId = eventResult.data?.createEvent.id;
+
+      if (!createdEventId) {
+        throw new Error('Event was created but its ID could not be retrieved.');
+      }
+
+      // Step 2: Create all pending Shifts under the new Event
+      const failedShifts: string[] = [];
+
+      for (const shift of pendingShifts) {
+        try {
+          await createShiftMutation({
+            variables: {
+              input: {
+                ...shift,
+                eventId: createdEventId,
+              },
+            },
+          });
+        } catch (error) {
+          console.error(`Failed to create shift "${shift.shiftName}":`, error);
+          failedShifts.push(shift.shiftName);
+        }
+      }
+
+      if (failedShifts.length > 0) {
+        setSubmitError(
+          `Event was created, but these shifts failed to save: ${failedShifts.join(', ')}. Please add them from the Event detail page.`,
+        );
+        return;
       }
 
       navigate('/coordinator/events');
@@ -413,6 +458,16 @@ export function EventFormPage() {
             )}
           </div>
         </div>
+
+        {!existing && (
+          <PendingShiftCalendar
+            shifts={pendingShifts}
+            eventStartDate={startDateValue}
+            eventEndDate={watch('endDate') ?? ''}
+            onChange={setPendingShifts}
+            disabled={isSubmitting}
+          />
+        )}
 
         <div>
           <label className={labelClass} htmlFor="event-status">
