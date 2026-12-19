@@ -35,6 +35,8 @@ ENV NODE_ENV=production
 WORKDIR /app/backend
 
 COPY --from=production-dependencies /app/node_modules /app/node_modules
+# npm keeps some workspace dependencies under backend/node_modules instead of hoisting them.
+COPY --from=production-dependencies /app/backend/node_modules ./node_modules
 # Prisma Client is generated in the build stage and is omitted from production installs.
 COPY --from=build /app/node_modules/.prisma /app/node_modules/.prisma
 COPY --from=build /app/backend/package.json ./package.json
