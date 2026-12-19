@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/shared/components/Table';
 import type { Shift } from './ShiftFormDialog';
+import { formatShiftDate, normalizeTime } from '../utils/dateTime';
 
 type Props = {
   shifts: Shift[];
@@ -24,17 +25,6 @@ type Props = {
 const PAGE_SIZE = 8;
 
 const columns = ['Shift details', 'Date', 'Time', 'Volunteer capacity', 'Experience', 'Actions'];
-
-function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
-}
 
 function emptyState({ totalCount, loading, hasError }: Props) {
   if (loading && totalCount === 0) {
@@ -138,13 +128,13 @@ export function ShiftTable(props: Props) {
                     </TableCell>
 
                     <TableCell className="whitespace-nowrap text-center text-sm text-slate-700">
-                      {formatDate(shift.shiftDate)}
+                      {formatShiftDate(shift.shiftDate)}
                     </TableCell>
 
                     <TableCell className="whitespace-nowrap text-center text-sm text-slate-700">
-                      {shift.startTime.slice(0, 5)}
+                      {normalizeTime(shift.startTime)}
                       <span className="mx-1 text-slate-400">–</span>
-                      {shift.endTime.slice(0, 5)}
+                      {normalizeTime(shift.endTime)}
                     </TableCell>
 
                     <TableCell className="min-w-36 text-center">

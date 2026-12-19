@@ -8,6 +8,7 @@ import { Button } from '@/shared/components/Button';
 import { Input } from '@/shared/components/Input';
 import { Dialog } from '@/shared/components/Dialog';
 import { getErrorMessage } from '../utils/shiftErrors';
+import { normalizeDate, normalizeTime } from '../utils/dateTime';
 
 export type Shift = GetShiftsQuery['shifts'][number];
 
@@ -41,9 +42,9 @@ function formatDate(value: string) {
 function toForm(shift: Shift | null) {
   return {
     shiftName: shift?.shiftName ?? '',
-    shiftDate: shift?.shiftDate ?? '',
-    startTime: shift?.startTime.slice(0, 5) ?? '',
-    endTime: shift?.endTime.slice(0, 5) ?? '',
+    shiftDate: normalizeDate(shift?.shiftDate),
+    startTime: normalizeTime(shift?.startTime),
+    endTime: normalizeTime(shift?.endTime),
     quota: String(shift?.quota ?? 1),
     description: shift?.description ?? '',
     expRequired: shift?.expRequired ?? false,
