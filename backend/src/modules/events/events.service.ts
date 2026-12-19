@@ -18,6 +18,8 @@ export interface EventSearchInput {
     location?: string | null;
     startDateFrom?: string | null;
     startDateTo?: string | null;
+    endDateFrom?: string | null;
+    endDateTo?: string | null;
   } | null;
   page?: { page?: number | null; limit?: number | null } | null;
   sort?: {
@@ -149,6 +151,8 @@ export function createEventsService(prisma: PrismaClient) {
           location: input.filter?.location ?? undefined,
           startDateFrom: input.filter?.startDateFrom ?? undefined,
           startDateTo: input.filter?.startDateTo ?? undefined,
+          endDateFrom: input.filter?.endDateFrom ?? undefined,
+          endDateTo: input.filter?.endDateTo ?? undefined,
           page: input.page?.page ?? undefined,
           limit: input.page?.limit ?? undefined,
           sortField: input.sort?.field ?? undefined,

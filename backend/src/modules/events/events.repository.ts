@@ -82,24 +82,46 @@ export function createEventsRepository(prisma: PrismaClient) {
             { description: { contains: input.search, mode: 'insensitive' } },
             { location: { contains: input.search, mode: 'insensitive' } },
             { address: { contains: input.search, mode: 'insensitive' } },
+            {
+              category: {
+                is: { categoryName: { contains: input.search, mode: 'insensitive' } },
+              },
+            },
           ],
         });
       }
+
+      const startDateToExclusive = input.startDateTo
+        ? new Date(`${input.startDateTo}T00:00:00.000Z`)
+        : undefined;
+      startDateToExclusive?.setUTCDate(startDateToExclusive.getUTCDate() + 1);
+      const endDateToExclusive = input.endDateTo
+        ? new Date(`${input.endDateTo}T00:00:00.000Z`)
+        : undefined;
+      endDateToExclusive?.setUTCDate(endDateToExclusive.getUTCDate() + 1);
 
       const where: Prisma.EventWhereInput = {
         AND: andClauses,
         ...(input.status ? { status: input.status } : {}),
         ...(input.categoryId ? { categoryId: input.categoryId } : {}),
         ...(input.location ? { location: { contains: input.location, mode: 'insensitive' } } : {}),
-        ...(input.startDateFrom || input.startDateTo
+        ...(input.startDateFrom || startDateToExclusive
           ? {
               startDate: {
                 ...(input.startDateFrom
                   ? { gte: new Date(`${input.startDateFrom}T00:00:00.000Z`) }
                   : {}),
-                ...(input.startDateTo
-                  ? { lte: new Date(`${input.startDateTo}T00:00:00.000Z`) }
+                ...(startDateToExclusive ? { lt: startDateToExclusive } : {}),
+              },
+            }
+          : {}),
+        ...(input.endDateFrom || endDateToExclusive
+          ? {
+              endDate: {
+                ...(input.endDateFrom
+                  ? { gte: new Date(`${input.endDateFrom}T00:00:00.000Z`) }
                   : {}),
+                ...(endDateToExclusive ? { lt: endDateToExclusive } : {}),
               },
             }
           : {}),
