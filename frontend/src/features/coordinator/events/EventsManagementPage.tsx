@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -26,6 +25,7 @@ import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import {
   useGetEventsQuery,
   useGetEventCategoriesQuery,
+  useSearchEventsQuery,
   useDeleteEventMutation,
   type EventStatus,
 } from '@/generated/graphql';
@@ -51,6 +51,22 @@ function getTodayIsoDate(): string {
   return `${year}-${month}-${day}`;
 }
 
+function shiftIsoDate(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function minIsoDate(...values: Array<string | undefined>): string | undefined {
+  const dates = values.filter((value): value is string => value !== undefined);
+  return dates.length > 0 ? dates.sort()[0] : undefined;
+}
+
+function maxIsoDate(...values: Array<string | undefined>): string | undefined {
+  const dates = values.filter((value): value is string => value !== undefined);
+  return dates.length > 0 ? dates.sort().at(-1) : undefined;
+}
+
 function formatEventDate(value: string): string {
   if (!value) return '—';
 
@@ -67,12 +83,7 @@ function formatEventDate(value: string): string {
 
 export function EventsManagementPage() {
   // Lấy danh sách Events từ GraphQL
-  const {
-    data: eventsData,
-    loading: eventsLoading,
-    error: eventsError,
-    refetch,
-  } = useGetEventsQuery({
+  const { data: locationsData, refetch: refetchLocations } = useGetEventsQuery({
     fetchPolicy: 'cache-and-network',
   });
 
@@ -81,11 +92,13 @@ export function EventsManagementPage() {
     fetchPolicy: 'cache-and-network',
   });
 
-  // Chuẩn bị dữ liệu để sử dụng trong giao diện
-  const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
   const categories = useMemo(
     () => categoriesData?.eventCategories ?? [],
     [categoriesData?.eventCategories],
+  );
+  const locations = useMemo(
+    () => [...new Set((locationsData?.events ?? []).map((event) => event.location))].sort(),
+    [locationsData?.events],
   );
 
   // Mutation xóa Event
@@ -100,17 +113,66 @@ export function EventsManagementPage() {
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
 
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const today = useMemo(() => getTodayIsoDate(), []);
+
+  const filter = useMemo(() => {
+    let startDateFrom: string | undefined;
+    let startDateTo = toDate || undefined;
+    let endDateFrom = fromDate || undefined;
+    let endDateTo: string | undefined;
+
+    if (activeTab === 'PAST') {
+      endDateTo = shiftIsoDate(today, -1);
+    } else if (activeTab === 'PRESENT') {
+      startDateTo = minIsoDate(startDateTo, today);
+      endDateFrom = maxIsoDate(endDateFrom, today);
+    } else if (activeTab === 'UPCOMING') {
+      startDateFrom = maxIsoDate(startDateFrom, shiftIsoDate(today, 1));
+    }
+
+    return {
+      search: debouncedSearch || undefined,
+      location: location && location !== 'ALL' ? location : undefined,
+      categoryId: category && category !== 'ALL' ? Number(category) : undefined,
+      startDateFrom,
+      startDateTo,
+      endDateFrom,
+      endDateTo,
+    };
+  }, [activeTab, category, debouncedSearch, fromDate, location, toDate, today]);
+
+  const hasImpossibleDateRange =
+    (filter.startDateFrom !== undefined &&
+      filter.startDateTo !== undefined &&
+      filter.startDateFrom > filter.startDateTo) ||
+    (filter.endDateFrom !== undefined &&
+      filter.endDateTo !== undefined &&
+      filter.endDateFrom > filter.endDateTo);
+
+  const {
+    data: searchData,
+    loading: eventsLoading,
+    error: eventsError,
+    refetch,
+  } = useSearchEventsQuery({
+    variables: {
+      filter,
+      page: { page, limit: PAGE_SIZE },
+      sort: { field: 'CREATED_AT', direction: 'DESC' },
+    },
+    skip: hasImpossibleDateRange,
+    fetchPolicy: 'cache-and-network',
+    notifyOnNetworkStatusChange: true,
+  });
+
+  const searchResult = searchData?.searchEvents;
+  const events = hasImpossibleDateRange ? [] : (searchResult?.items ?? []);
+  const totalCount = hasImpossibleDateRange ? 0 : (searchResult?.totalCount ?? 0);
+
   // Event đang được chọn để xóa
   const [deleteTarget, setDeleteTarget] = useState<(typeof events)[number] | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 250);
-  const today = useMemo(() => getTodayIsoDate(), []);
-
-  const locations = useMemo(
-    () => [...new Set(events.map((event) => event.location))].sort(),
-    [events],
-  );
 
   const hasActiveFilter =
     search.trim().length > 0 ||
@@ -119,51 +181,17 @@ export function EventsManagementPage() {
     Boolean(toDate) ||
     (category !== '' && category !== 'ALL');
 
-  const filtered = useMemo(() => {
-    return events.filter((event) => {
-      const eventStartDate = event.startDate.slice(0, 10);
-      const eventEndDate = event.endDate.slice(0, 10);
-
-      const matchesTab =
-        activeTab === 'ALL' ||
-        (activeTab === 'PAST' && eventEndDate < today) ||
-        (activeTab === 'PRESENT' && eventStartDate <= today && eventEndDate >= today) ||
-        (activeTab === 'UPCOMING' && eventStartDate > today);
-
-      const categoryName = event.category?.categoryName ?? '';
-      const matchesSearch =
-        !debouncedSearch ||
-        `${event.title} ${event.location} ${event.address} ${categoryName}`
-          .toLowerCase()
-          .includes(debouncedSearch);
-
-      const matchesLocation = !location || location === 'ALL' || event.location === location;
-      const matchesCategory =
-        !category ||
-        category === 'ALL' ||
-        String(event.categoryId) === category ||
-        categoryName === category;
-      const matchesFromDate = !fromDate || eventEndDate >= fromDate;
-      const matchesToDate = !toDate || eventStartDate <= toDate;
-
-      return (
-        matchesTab &&
-        matchesSearch &&
-        matchesLocation &&
-        matchesCategory &&
-        matchesFromDate &&
-        matchesToDate
-      );
-    });
-  }, [events, activeTab, debouncedSearch, location, category, fromDate, toDate, today]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const currentPage = page;
   const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const paginatedEvents = filtered.slice(startIndex, startIndex + PAGE_SIZE);
+  const paginatedEvents = events;
 
-  const showingFrom = filtered.length === 0 ? 0 : startIndex + 1;
-  const showingTo = Math.min(startIndex + PAGE_SIZE, filtered.length);
+  const showingFrom = totalCount === 0 ? 0 : startIndex + 1;
+  const showingTo = Math.min(startIndex + paginatedEvents.length, totalCount);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   function resetPage() {
     setPage(1);
@@ -193,7 +221,7 @@ export function EventsManagementPage() {
       setDeleteTarget(null);
 
       try {
-        await refetch();
+        await Promise.all([refetch(), refetchLocations()]);
       } catch (error) {
         console.error('Failed to refresh events:', error);
       }
@@ -227,11 +255,10 @@ export function EventsManagementPage() {
         <div className="flex flex-col justify-between gap-4 border-b border-[#C6D1C9] pb-0 sm:flex-row sm:items-end">
           <div>
             <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E3A30] transition hover:text-[#3F5139]"
+              to="/coordinator/homepage"
+              className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Home
+              ← Back to Home
             </Link>
 
             <div className="mt-3 flex items-center gap-2 sm:gap-5">
@@ -415,11 +442,11 @@ export function EventsManagementPage() {
         </div>
 
         <div className="mt-3 space-y-2.5">
-          {eventsLoading && !eventsData ? (
+          {eventsLoading && !searchResult ? (
             <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
               <p className="text-sm text-[#5A685D]">Loading events...</p>
             </div>
-          ) : eventsError && !eventsData ? (
+          ) : eventsError && !searchResult ? (
             <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
               <h2 className="font-semibold text-[#243026]">Unable to load events</h2>
               <p className="mt-1 text-sm text-[#5A685D]" role="alert">
@@ -514,7 +541,7 @@ export function EventsManagementPage() {
           <p>
             Showing <span className="font-bold text-[#243026]">{showingFrom}</span> to{' '}
             <span className="font-bold text-[#243026]">{showingTo}</span> of{' '}
-            <span className="font-bold text-[#243026]">{filtered.length}</span> events
+            <span className="font-bold text-[#243026]">{totalCount}</span> events
           </p>
 
           <div className="flex items-center gap-1.5">

@@ -1,8 +1,6 @@
-import { ChevronDown, LogOut, User } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import logo from '../../assets/logo.svg';
-import { UserAvatar } from '@/shared/components/UserAvatar';
+import { CoordinatorHeader } from './CoordinatorHeader';
+import { VolunteerHeader } from './VolunteerHeader';
+import { PublicHeader } from './PublicHeader';
 
 export interface HeaderUser {
   fullName?: string | null;
@@ -18,120 +16,17 @@ export interface HeaderProps {
 }
 
 export function Header({ user, onSignOut, isSigningOut = false }: HeaderProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const role = user?.role?.trim().toUpperCase();
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside);
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
-  function handleLogout() {
-    setIsOpen(false);
-
-    if (onSignOut) {
-      onSignOut();
-      return;
-    }
-
-    localStorage.removeItem('token');
-    localStorage.removeItem('accessToken');
-    navigate('/login');
+  if (!user) {
+    return <PublicHeader />;
   }
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm backdrop-blur">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-        <NavLink to="/" className="flex items-center gap-2.5 text-lg font-bold text-slate-950">
-          <img src={logo} alt="CoordiNet logo" className="h-8 w-8 object-contain" />
-          <span>CoordiNet</span>
-        </NavLink>
+  if (role === 'COORDINATOR') {
+    return <CoordinatorHeader user={user} onSignOut={onSignOut} isSigningOut={isSigningOut} />;
+  }
 
-        <div className="flex items-center">
-          {user ? (
-            <div className="relative" ref={dropdownRef}>
-              <button
-                type="button"
-                onClick={() => setIsOpen((value) => !value)}
-                aria-expanded={isOpen}
-                aria-haspopup="menu"
-                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3 text-sm font-semibold text-slate-700 transition hover:border-[#3d523e]/40 hover:text-[#3d523e]"
-              >
-                <UserAvatar name={user.fullName} avatarUrl={user.avatarUrl} size="xs" />
-
-                <span className="hidden max-w-36 truncate sm:inline">
-                  {user.fullName || 'Account'}
-                </span>
-
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
-              {isOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl"
-                >
-                  <div className="rounded-xl bg-slate-50 px-3 py-2">
-                    <p className="truncate text-sm font-bold text-slate-800">
-                      {user.fullName || 'Account'}
-                    </p>
-
-                    {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
-
-                    {user.role && (
-                      <p className="mt-1 text-xs font-semibold uppercase text-[#3d523e]">
-                        {user.role}
-                      </p>
-                    )}
-                  </div>
-
-                  <Link
-                    to="/profile"
-                    role="menuitem"
-                    onClick={() => setIsOpen(false)}
-                    className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-[#3d523e]"
-                  >
-                    <User className="h-4 w-4" />
-                    Profile
-                  </Link>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleLogout}
-                    disabled={isSigningOut}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    {isSigningOut ? 'Logging out...' : 'Logout'}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <Link
-              to="/login"
-              className="rounded-full bg-[#3d523e] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#2f4030]"
-            >
-              Login
-            </Link>
-          )}
-        </div>
-      </nav>
-    </header>
-  );
+  return <VolunteerHeader user={user} onSignOut={onSignOut} isSigningOut={isSigningOut} />;
 }
 
 export default Header;

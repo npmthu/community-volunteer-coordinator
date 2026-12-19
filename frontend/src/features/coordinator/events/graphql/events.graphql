@@ -1,20 +1,31 @@
 ﻿query GetEvents {
   events {
-    id
-    coordinatorId
-    categoryId
-    title
-    description
     location
-    address
-    startDate
-    endDate
-    status
-    applicationMode
-    category {
+  }
+}
+
+query SearchEvents($filter: EventFilter, $page: PageInput, $sort: EventSort) {
+  searchEvents(filter: $filter, page: $page, sort: $sort) {
+    items {
       id
-      categoryName
+      coordinatorId
+      categoryId
+      title
+      description
+      location
+      address
+      startDate
+      endDate
+      status
+      category {
+        id
+        categoryName
+      }
     }
+    totalCount
+    page
+    limit
+    hasMore
   }
 }
 

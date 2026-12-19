@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
+import { VolunteerRoute } from './VolunteerRoute';
 
 import { LandingPage } from '../pages/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
@@ -14,43 +15,53 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
-// import { VolunteerLandingPage } from '../pages/VolunteerLandingPage';
+import { VolunteerHomePage } from '../pages/VolunteerHomePage';
+import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
 
 export const router = createBrowserRouter([
-  // Các trang xác thực không dùng AppLayout
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
 
-  // Các trang chính dùng AppLayout
   {
     element: <AppLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
 
-      // Trang đầu tiên sau khi Volunteer đăng nhập
-      // { path: '/volunteer', element: <VolunteerLandingPage /> },
+      {
+        element: <VolunteerRoute />,
+        children: [
+          {
+            path: '/volunteer/homepage',
+            element: <VolunteerHomePage />,
+          },
+        ],
+      },
 
-      // Trang Volunteer xem danh sách sự kiện
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
 
-      // Chỉ các trang Coordinator mới nằm trong CoordinatorRoute
       {
         element: <CoordinatorRoute />,
         children: [
+          {
+            path: '/coordinator/homepage',
+            element: <CoordinatorHomePage />,
+          },
           { path: '/coordinator/events', element: <EventsManagementPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
-          { path: '/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/dashboard', element: <DashboardPage /> },
         ],
       },
 

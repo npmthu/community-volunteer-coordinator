@@ -59,7 +59,7 @@ describe('events search & visibility', () => {
           location: { contains: 'Thu Duc', mode: 'insensitive' },
           startDate: {
             gte: new Date('2026-12-01T00:00:00.000Z'),
-            lte: new Date('2026-12-31T00:00:00.000Z'),
+            lt: new Date('2027-01-01T00:00:00.000Z'),
           },
         }),
         orderBy: [{ startDate: 'desc' }, { id: 'asc' }],
