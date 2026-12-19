@@ -18,7 +18,13 @@ import {
   useGetCurrentUserQuery,
   useCreateEventMutation,
   useUpdateEventMutation,
+  useCreateShiftMutation,
 } from '@/generated/graphql';
+
+import {
+  PendingShiftCalendar,
+  type PendingShift,
+} from '@/features/shifts/components/PendingShiftCalendar';
 
 const EVENT_STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Draft' },
@@ -89,8 +95,10 @@ export function EventFormPage() {
 
   const [createEventMutation, { loading: isCreating }] = useCreateEventMutation();
   const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
+  const [createShiftMutation] = useCreateShiftMutation();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingShifts, setPendingShifts] = useState<PendingShift[]>([]);
 
   const {
     register,
@@ -130,6 +138,15 @@ export function EventFormPage() {
 
   const titleValue = watch('title') ?? '';
   const startDateValue = watch('startDate') ?? '';
+  const endDateValue = watch('endDate') ?? '';
+
+  const invalidPendingShifts = pendingShifts.filter(
+    (shift) =>
+      !startDateValue ||
+      !endDateValue ||
+      shift.shiftDate < startDateValue ||
+      shift.shiftDate > endDateValue,
+  );
 
   const fieldClass =
     'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -137,6 +154,15 @@ export function EventFormPage() {
 
   async function onSubmit(values: EventFormValues) {
     setSubmitError(null);
+
+    if (!existing && invalidPendingShifts.length > 0) {
+      setSubmitError(
+        `These shifts are outside the event date range: ${invalidPendingShifts
+          .map((shift) => shift.shiftName)
+          .join(', ')}. Please update or remove them.`,
+      );
+      return;
+    }
 
     if (existing && !eventId) {
       setSubmitError('Unable to update this event because its ID is invalid.');
@@ -166,25 +192,63 @@ export function EventFormPage() {
         await updateEventMutation({
           variables: { id: eventId, input },
         });
-      } else {
-        const coordinatorId = currentUserData?.me?.id;
-        if (!coordinatorId) {
-          setSubmitError(
-            'Unable to create an event because your coordinator account could not be found.',
-          );
-          return;
-        }
 
-        await createEventMutation({
-          variables: {
-            input: {
-              ...input,
-              coordinatorId,
-            },
-          },
-        });
+        navigate('/coordinator/events');
+        return;
       }
 
+      const coordinatorId = currentUserData?.me?.id;
+
+      if (!coordinatorId) {
+        setSubmitError(
+          'Unable to create an event because your coordinator account could not be found.',
+        );
+        return;
+      }
+
+      // Step 1: Create Event first
+      const eventResult = await createEventMutation({
+        variables: {
+          input: {
+            ...input,
+            coordinatorId,
+          },
+        },
+      });
+
+      const createdEventId = eventResult.data?.createEvent.id;
+
+      if (!createdEventId) {
+        throw new Error('Event was created but its ID could not be retrieved.');
+      }
+
+      // Step 2: Create all pending Shifts under the new Event
+      const failedShifts: string[] = [];
+
+      for (const shift of pendingShifts) {
+        try {
+          await createShiftMutation({
+            variables: {
+              input: {
+                ...shift,
+                eventId: createdEventId,
+              },
+            },
+          });
+        } catch (error) {
+          console.error(`Failed to create shift "${shift.shiftName}":`, error);
+          failedShifts.push(shift.shiftName);
+        }
+      }
+
+      if (failedShifts.length > 0) {
+        navigate(`/coordinator/events/${createdEventId}/shifts`, {
+          state: {
+            warning: `Event was created, but these shifts failed to save: ${failedShifts.join(', ')}. Please add them manually: ${failedShifts.join(', ')}.`,
+          },
+        });
+        return;
+      }
       navigate('/coordinator/events');
     } catch (error) {
       console.error(existing ? 'Failed to update event:' : 'Failed to create event:', error);
@@ -413,6 +477,25 @@ export function EventFormPage() {
             )}
           </div>
         </div>
+
+        {!existing && (
+          <>
+            <PendingShiftCalendar
+              shifts={pendingShifts}
+              eventStartDate={startDateValue}
+              eventEndDate={endDateValue}
+              onChange={setPendingShifts}
+              disabled={isSubmitting}
+            />
+
+            {invalidPendingShifts.length > 0 && (
+              <p className="text-sm font-medium text-red-600" role="alert">
+                Some shifts are outside the event date range. Please update or remove:{' '}
+                {invalidPendingShifts.map((shift) => shift.shiftName).join(', ')}.
+              </p>
+            )}
+          </>
+        )}
 
         <div>
           <label className={labelClass} htmlFor="event-status">
