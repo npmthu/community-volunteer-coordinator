@@ -21,6 +21,7 @@ import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -29,6 +30,10 @@ export const router = createBrowserRouter([
   { path: '/verify-email', element: <VerifyEmailPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
 
+  {
+    element: <CoordinatorRoute />,
+    children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
+  },
   {
     element: <AppLayout />,
     children: [
