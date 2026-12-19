@@ -121,7 +121,7 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
                 </div>
 
                 <Link
-                  to="/profile"
+                  to="/volunteer/profile"
                   onClick={() => setIsOpen(false)}
                   className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-100"
                 >

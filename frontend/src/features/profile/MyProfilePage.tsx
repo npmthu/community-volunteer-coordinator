@@ -1,26 +1,19 @@
-﻿import { useState } from 'react';
+﻿
 import { useSelector } from 'react-redux';
 
 import { selectAuth } from '../../app/store';
-import {
-  mockCoordinatorProfile,
-  mockVolunteerProfile,
-} from './data/profileMockData';
-import type { UserProfile } from './data/profileMockData';
 import { ProfileForm } from './components/ProfileForm';
 
 export function MyProfilePage() {
-  const { user } = useSelector(selectAuth);
+  const { user, status } = useSelector(selectAuth);
 
-  const [profile, setProfile] = useState<UserProfile>(() =>
-    user?.role?.trim().toUpperCase() === 'COORDINATOR'
-      ? mockCoordinatorProfile
-      : mockVolunteerProfile
-  );
+  if (status === 'hydrating') {
+    return <p className="p-8 text-center text-muted-foreground">Loading profile...</p>;
+  }
 
-  const handleSaveProfile = (updatedProfile: UserProfile) => {
-    setProfile(updatedProfile);
-  };
+  if (!user) {
+    return <p className="p-8 text-center text-muted-foreground">Please sign in to view your profile.</p>;
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -28,11 +21,15 @@ export function MyProfilePage() {
         <div>
           <h1 className="text-2xl font-bold">My Profile</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            View and manage your personal information.
+            View your account information.
           </p>
         </div>
 
-        <ProfileForm profile={profile} onSave={handleSaveProfile} />
+        <ProfileForm
+          fullName={user.fullName ?? ''}
+          email={user.email ?? ''}
+          role={user.role}
+        />
       </main>
     </div>
   );
