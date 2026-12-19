@@ -6,7 +6,7 @@ import { selectCurrentUser } from '@/app/store';
 import {
   GetShiftsDocument,
   useGetAttendanceRosterQuery,
-  useGetEventsQuery,
+  useGetAttendanceEventsQuery,
 } from '@/generated/graphql';
 import type { GetShiftsQuery, GetShiftsQueryVariables } from '@/generated/graphql';
 import type { AttendanceRecord, AttendanceStatus, ShiftOptionItem } from '../attendance.types';
@@ -47,7 +47,7 @@ export function useAttendance() {
   const [shiftsLoading, setShiftsLoading] = useState(false);
   const [shiftsError, setShiftsError] = useState<string | null>(null);
 
-  const eventsQuery = useGetEventsQuery({
+  const eventsQuery = useGetAttendanceEventsQuery({
     skip: !isCoordinator,
   });
 
