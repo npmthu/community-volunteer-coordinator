@@ -1,5 +1,12 @@
 # Build from the repository root so npm can resolve both workspaces.
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim AS node-base
+
+# Prisma's CLI and runtime require OpenSSL on Debian-based images.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM node-base AS build
 
 WORKDIR /app
 
@@ -28,7 +35,7 @@ FROM build AS production-dependencies
 
 RUN npm prune --omit=dev --ignore-scripts
 
-FROM node:24-bookworm-slim AS runtime
+FROM node-base AS runtime
 
 ENV NODE_ENV=production
 
