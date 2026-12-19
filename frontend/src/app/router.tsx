@@ -21,6 +21,7 @@ import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { MyProfilePage } from '../features/profile/MyProfilePage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -40,6 +41,10 @@ export const router = createBrowserRouter([
           {
             path: '/volunteer/homepage',
             element: <VolunteerHomePage />,
+          },
+          {
+            path: '/volunteer/profile',
+            element: <MyProfilePage />,
           },
         ],
       },
@@ -62,6 +67,7 @@ export const router = createBrowserRouter([
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
+          { path: '/coordinator/profile', element: <MyProfilePage /> },
         ],
       },
 
