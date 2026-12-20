@@ -1,3 +1,4 @@
+﻿import { Clock, Lock, QrCode } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import type { CoordinatorQRButtonState } from '../../attendance.types';
 
@@ -11,38 +12,72 @@ export function QRCheckInButton({ buttonState, allowedFromLabel, onClick }: QRCh
   const isDisabled =
     buttonState === 'NOT_SELECTED' || buttonState === 'NOT_AVAILABLE' || buttonState === 'EXPIRED';
 
-  const getLabel = () => {
-    if (buttonState === 'NOT_SELECTED') return 'QR Check in';
-    if (buttonState === 'NOT_AVAILABLE') {
-      return allowedFromLabel ? `Opens at ${allowedFromLabel}` : 'QR Check in';
+  const getConfig = () => {
+    switch (buttonState) {
+      case 'NOT_SELECTED':
+        return {
+          label: 'QR Check-in',
+          title: 'Select a shift to open QR check-in',
+          icon: QrCode,
+          style: 'bg-secondary text-secondary-foreground',
+        };
+
+      case 'NOT_AVAILABLE':
+        return {
+          label: allowedFromLabel ? `Opens at ${allowedFromLabel}` : 'QR Unavailable',
+          title: 'QR check-in is currently unavailable',
+          icon: Clock,
+          style: 'bg-warning text-foreground',
+        };
+
+      case 'NOT_OPENED':
+        return {
+          label: 'Generate QR Code',
+          title: 'Generate a QR code for this shift',
+          icon: QrCode,
+          style: 'bg-primary text-primary-foreground enabled:hover:bg-primary-hover',
+        };
+
+      case 'ACTIVE':
+        return {
+          label: 'View QR Code',
+          title: 'View the active QR check-in code',
+          icon: QrCode,
+          style: 'bg-success text-success-foreground enabled:hover:bg-success/90',
+        };
+
+      case 'EXPIRED':
+        return {
+          label: 'Check-in Closed',
+          title: 'The check-in period has ended',
+          icon: Lock,
+          style: 'bg-destructive text-destructive-foreground',
+        };
     }
-    if (buttonState === 'ACTIVE') return 'View QR';
-    if (buttonState === 'EXPIRED') return 'QR Expired';
-    return 'QR Check in';
   };
 
-  const getTitle = () => {
-    if (buttonState === 'NOT_SELECTED') {
-      return 'Chọn một Shift cụ thể để mở QR Check-in';
-    }
-    if (buttonState === 'NOT_AVAILABLE') {
-      return `Chưa đến khung giờ mở check-in (${allowedFromLabel ?? 'chưa khả dụng'})`;
-    }
-    if (buttonState === 'EXPIRED') {
-      return 'Đã hết hạn check-in cho ca này';
-    }
-    return 'Mở cửa sổ QR Check-in';
-  };
+  const config = getConfig();
+  const Icon = config.icon;
 
   return (
     <Button
       type="button"
+      variant={null}
       disabled={isDisabled}
-      title={getTitle()}
+      title={config.title}
       onClick={onClick}
-      className="h-10 rounded-lg bg-[#3d5a36] px-5 text-white hover:bg-[#31492b] disabled:cursor-not-allowed disabled:opacity-50"
+      className={`
+        coordinator-theme
+        h-10 w-[190px] shrink-0 gap-2 rounded-lg
+        px-4 text-sm font-semibold shadow-sm
+        disabled:pointer-events-none
+        disabled:opacity-100
+        [&_svg]:size-5
+        ${config.style}
+      `}
     >
-      {getLabel()}
+      <Icon aria-hidden="true" />
+      <span>{config.label}</span>
     </Button>
   );
 }
