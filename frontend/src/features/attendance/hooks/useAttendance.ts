@@ -19,19 +19,6 @@ function formatTimeHHmm(isoOrTime: string): string {
   return Number.isNaN(date.getTime()) ? isoOrTime : date.toISOString().slice(11, 16);
 }
 
-function minus30Minutes(hhmm: string): string {
-  const match = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  if (!match) return hhmm;
-
-  const minutesPerDay = 24 * 60;
-  const totalMinutes = Number(match[1]) * 60 + Number(match[2]) - 30;
-  const wrapped = ((totalMinutes % minutesPerDay) + minutesPerDay) % minutesPerDay;
-  const h = String(Math.floor(wrapped / 60)).padStart(2, '0');
-  const m = String(wrapped % 60).padStart(2, '0');
-
-  return `${h}:${m}`;
-}
-
 export function useAttendance() {
   const client = useApolloClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -153,7 +140,6 @@ export function useAttendance() {
         shiftDate: shift.shiftDate.slice(0, 10),
         startTime,
         endTime: formatTimeHHmm(shift.endTime),
-        allowedFromLabel: minus30Minutes(startTime),
         totalAssigned: assigned.length,
         totalCheckedIn: assigned.filter((record) => record.status === 'PRESENT').length,
       });

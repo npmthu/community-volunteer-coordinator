@@ -80,3 +80,23 @@ query GetMyAttendances {
     }
   }
 }
+
+query GetShiftQRStatus($shiftId: Int!) {
+  shiftQRStatus(shiftId: $shiftId) {
+    shiftId
+    status
+    opensAt
+    expiresAt
+    serverTime
+  }
+}
+
+mutation GenerateShiftQR($shiftId: Int!) {
+  generateShiftQR(shiftId: $shiftId) {
+    shiftId
+    token
+    opensAt
+    expiresAt
+    serverTime
+  }
+}

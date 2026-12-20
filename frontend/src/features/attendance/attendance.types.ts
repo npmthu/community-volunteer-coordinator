@@ -12,7 +12,6 @@ export interface ShiftOptionItem {
   shiftDate: string; // YYYY-MM-DD
   startTime: string; // HH:mm
   endTime: string; // HH:mm
-  allowedFromLabel: string;
   totalAssigned: number;
   totalCheckedIn: number;
 }
@@ -28,6 +27,7 @@ export interface QRCheckInSession {
   status: QRCheckInStatus;
   qrToken: string | null;
   checkInUrl: string | null;
+  opensAt: string | null;
   expiresAt: string | null;
   remainingSeconds: number;
   totalAssigned: number;
