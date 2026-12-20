@@ -6,6 +6,8 @@ import { createQRGenerationService } from '../../modules/attendance/qr/qr-genera
 
 import { createQRStatusService } from '../../modules/attendance/qr/qr-status.service.js';
 
+import { createQRCheckInService } from '../../modules/attendance/qr/qr-checkin.service.js';
+
 const QR_STATUS_MAP: Record<QRStatus, ShiftQrStatus> = {
   [QR_STATUS.NOT_AVAILABLE]: ShiftQrStatus.NotAvailable,
   [QR_STATUS.AVAILABLE]: ShiftQrStatus.Available,
@@ -44,6 +46,12 @@ export const qrResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
         expiresAt: session.expiresAt.toISOString(),
         serverTime: session.serverTime.toISOString(),
       };
+    },
+
+    checkInWithQR: async (_parent, args, context) => {
+      const service = createQRCheckInService(context.prisma);
+
+      return service.checkIn(args.token, context);
     },
   },
 };

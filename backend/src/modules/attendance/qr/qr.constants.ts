@@ -10,6 +10,7 @@ export const QR_VALIDITY_DURATION_MS =
 
 export const QR_TOKEN_BYTES = 32;
 export const QR_TOKEN_ENCODING = 'hex' as const;
+export const QR_TOKEN_LENGTH = QR_TOKEN_BYTES * 2;
 
 export const QR_ALLOWED_EVENT_STATUSES: ReadonlySet<EventStatus> = new Set([
   EventStatus.UPCOMING,
@@ -27,6 +28,13 @@ export const QR_ERROR_MESSAGES = {
   INVALID_QR_STATE: 'The stored QR state is inconsistent.',
   QR_SAVE_FAILED: 'Unable to save the QR session.',
   SHIFT_START_LOCKED: 'Shift start date and time cannot be changed after QR generation.',
+  VOLUNTEER_REQUIRED: 'Volunteer role required.',
+  ACTIVE_VOLUNTEER_REQUIRED: 'Active volunteer required.',
+  INVALID_QR_TOKEN: 'Invalid QR token.',
+  QR_TOKEN_NOT_FOUND: 'QR token not found.',
+  SCHEDULE_REQUIRED: 'You are not assigned to this shift.',
+  ALREADY_CHECKED_IN: 'Attendance has already been recorded.',
+  CHECK_IN_CONFLICT: 'Check-in could not be completed. Please try again.',
 } as const;
 
 export const QR_STATUS = {

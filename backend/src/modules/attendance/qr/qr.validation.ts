@@ -2,7 +2,7 @@ import { UserRole } from '@prisma/client';
 
 import { badUserInput, conflict, forbidden, unauthenticated } from '../../../lib/errors.js';
 
-import { QR_ALLOWED_EVENT_STATUSES, QR_ERROR_MESSAGES } from './qr.constants.js';
+import { QR_ALLOWED_EVENT_STATUSES, QR_ERROR_MESSAGES, QR_TOKEN_LENGTH } from './qr.constants.js';
 
 import type { QRShiftRecord } from './qr.repository.js';
 
@@ -27,6 +27,26 @@ export function requireQRCoordinator(ctx: QRServiceContext) {
   }
 
   return user;
+}
+
+export function requireQRVolunteer(ctx: QRServiceContext) {
+  const user = ctx.currentUser;
+
+  if (!user) {
+    throw unauthenticated();
+  }
+
+  if (user.role !== UserRole.VOLUNTEER) {
+    throw forbidden(QR_ERROR_MESSAGES.VOLUNTEER_REQUIRED);
+  }
+
+  return user;
+}
+
+export function validateQRToken(token: string): void {
+  if (typeof token !== 'string' || token.length !== QR_TOKEN_LENGTH || /[^0-9a-f]/.test(token)) {
+    throw badUserInput(QR_ERROR_MESSAGES.INVALID_QR_TOKEN);
+  }
 }
 
 export function validateQRShiftId(shiftId: number): void {
