@@ -22,6 +22,7 @@ const typeDefs = [
   readFileSync(fileURLToPath(new URL('schedule-planning.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('attendance.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('dashboard.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('communications.graphql', schemaDirectory)), 'utf8'),
 ];
 
 const apollo = new ApolloServer<GraphQLContext>({

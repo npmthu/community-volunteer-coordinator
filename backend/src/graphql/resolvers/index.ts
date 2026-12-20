@@ -8,6 +8,7 @@ import { schedulePlanningResolver } from './schedule-planning.resolver.js';
 import { eventsResolver } from './events.resolver.js';
 import { attendanceResolver } from './attendance.resolver.js';
 import { dashboardResolver } from './dashboard.resolver.js';
+import { communicationsResolver } from './communications.resolver.js';
 
 export const resolvers: Resolvers = {
   Query: {
@@ -22,6 +23,7 @@ export const resolvers: Resolvers = {
     ...schedulePlanningResolver.Query,
     ...attendanceResolver.Query,
     ...dashboardResolver.Query,
+    ...communicationsResolver.Query,
   },
 
   Mutation: {
@@ -30,7 +32,7 @@ export const resolvers: Resolvers = {
     ...schedulePlanningResolver.Mutation,
     ...shiftResolvers.Mutation,
     ...eventsResolver.Mutation,
-    ...attendanceResolver.Mutation,
+    ...communicationsResolver.Mutation,
   },
 
   Shift: shiftResolvers.Shift,
