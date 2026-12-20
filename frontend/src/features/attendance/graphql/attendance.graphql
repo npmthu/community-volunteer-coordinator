@@ -100,3 +100,20 @@ mutation GenerateShiftQR($shiftId: Int!) {
     serverTime
   }
 }
+
+mutation CheckInWithQR($token: String!) {
+  checkInWithQR(token: $token) {
+    volunteerId
+    shiftId
+    status
+    checkinTime
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+    }
+  }
+}

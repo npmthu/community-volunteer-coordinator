@@ -196,6 +196,13 @@ export type GenerateShiftQrMutationVariables = Exact<{
 
 export type GenerateShiftQrMutation = { generateShiftQR: { shiftId: number, token: string, opensAt: string, expiresAt: string, serverTime: string } };
 
+export type CheckInWithQrMutationVariables = Exact<{
+  token: string;
+}>;
+
+
+export type CheckInWithQrMutation = { checkInWithQR: { volunteerId: number, shiftId: number, status: AttendanceStatus, checkinTime: string | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string } | null } };
+
 export type LoginMutationVariables = Exact<{
   email: string;
   password: string;
@@ -746,6 +753,50 @@ export function useGenerateShiftQrMutation(baseOptions?: Apollo.MutationHookOpti
 export type GenerateShiftQrMutationHookResult = ReturnType<typeof useGenerateShiftQrMutation>;
 export type GenerateShiftQrMutationResult = Apollo.MutationResult<GenerateShiftQrMutation>;
 export type GenerateShiftQrMutationOptions = Apollo.BaseMutationOptions<GenerateShiftQrMutation, GenerateShiftQrMutationVariables>;
+export const CheckInWithQrDocument = gql`
+    mutation CheckInWithQR($token: String!) {
+  checkInWithQR(token: $token) {
+    volunteerId
+    shiftId
+    status
+    checkinTime
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+    }
+  }
+}
+    `;
+export type CheckInWithQrMutationFn = Apollo.MutationFunction<CheckInWithQrMutation, CheckInWithQrMutationVariables>;
+
+/**
+ * __useCheckInWithQrMutation__
+ *
+ * To run a mutation, you first call `useCheckInWithQrMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCheckInWithQrMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [checkInWithQrMutation, { data, loading, error }] = useCheckInWithQrMutation({
+ *   variables: {
+ *      token: // value for 'token'
+ *   },
+ * });
+ */
+export function useCheckInWithQrMutation(baseOptions?: Apollo.MutationHookOptions<CheckInWithQrMutation, CheckInWithQrMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<CheckInWithQrMutation, CheckInWithQrMutationVariables>(CheckInWithQrDocument, options);
+      }
+export type CheckInWithQrMutationHookResult = ReturnType<typeof useCheckInWithQrMutation>;
+export type CheckInWithQrMutationResult = Apollo.MutationResult<CheckInWithQrMutation>;
+export type CheckInWithQrMutationOptions = Apollo.BaseMutationOptions<CheckInWithQrMutation, CheckInWithQrMutationVariables>;
 export const LoginDocument = gql`
     mutation Login($email: String!, $password: String!) {
   login(email: $email, password: $password) {
