@@ -18,6 +18,7 @@ export interface ComboboxProps {
   onToggle: (id: number) => void;
   onSuggest?: (name: string) => void;
   placeholder?: string;
+  emptyMessage?: string;
   disabled?: boolean;
   error?: boolean;
   onBlur?: () => void;
@@ -29,6 +30,7 @@ export function Combobox({
   onToggle,
   onSuggest,
   placeholder = 'Select options...',
+  emptyMessage = 'No categories found.',
   disabled = false,
   error = false,
   onBlur,
@@ -105,6 +107,7 @@ export function Combobox({
             <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 ml-2" />
           </Button>
         </PopoverTrigger>
+
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
           <Command className="w-full">
             <CommandInput
@@ -113,10 +116,12 @@ export function Combobox({
               onValueChange={setSearch}
               className="flex h-10 w-full border-b border-border bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
             />
+
             <CommandList className="max-h-[200px] overflow-y-auto p-1">
               <CommandGroup>
                 {filteredOptions.map((option) => {
                   const isSelected = selectedIds.includes(option.id);
+
                   return (
                     <CommandItem
                       key={option.id}
@@ -137,8 +142,10 @@ export function Combobox({
                           isSelected ? 'opacity-100' : 'opacity-0',
                         )}
                       />
+
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{option.name}</span>
+
                         {option.description && (
                           <span
                             id={`category-description-${option.id}`}
@@ -154,9 +161,7 @@ export function Combobox({
               </CommandGroup>
 
               {filteredOptions.length === 0 && !showSuggest && (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  No categories found.
-                </div>
+                <div className="py-6 text-center text-sm text-muted-foreground">{emptyMessage}</div>
               )}
 
               {showSuggest && (
