@@ -25,14 +25,7 @@ import {
   PendingShiftCalendar,
   type PendingShift,
 } from '@/features/shifts/components/PendingShiftCalendar';
-
-const EVENT_STATUS_OPTIONS = [
-  { value: 'DRAFT', label: 'Draft' },
-  { value: 'UPCOMING', label: 'Upcoming' },
-  { value: 'IN_PROGRESS', label: 'In progress' },
-  { value: 'COMPLETED', label: 'Completed' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-] as const;
+import { EVENT_STATUS_OPTIONS, EVENT_CREATION_STATUS_OPTIONS } from '@/constants/events';
 
 const eventFormSchema = z
   .object({
@@ -92,6 +85,8 @@ export function EventFormPage() {
   });
 
   const existing = eventData?.event;
+
+  const statusOptions = existing ? EVENT_STATUS_OPTIONS : EVENT_CREATION_STATUS_OPTIONS;
 
   const [createEventMutation, { loading: isCreating }] = useCreateEventMutation();
   const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
@@ -154,6 +149,11 @@ export function EventFormPage() {
 
   async function onSubmit(values: EventFormValues) {
     setSubmitError(null);
+
+    if (!existing && (values.status === 'COMPLETED' || values.status === 'CANCELLED')) {
+      setSubmitError('New events cannot have a completed or cancelled status.');
+      return;
+    }
 
     if (!existing && invalidPendingShifts.length > 0) {
       setSubmitError(
@@ -242,13 +242,9 @@ export function EventFormPage() {
       }
 
       if (failedShifts.length > 0) {
-        navigate(`/coordinator/events/${createdEventId}/shifts`, {
-          state: {
-            warning: `Event was created, but these shifts failed to save: ${failedShifts.join(', ')}. Please add them manually: ${failedShifts.join(', ')}.`,
-          },
-        });
-        return;
+        console.error('Failed to create shifts:', failedShifts);
       }
+
       navigate('/coordinator/events');
     } catch (error) {
       console.error(existing ? 'Failed to update event:' : 'Failed to create event:', error);
@@ -513,7 +509,7 @@ export function EventFormPage() {
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                  {EVENT_STATUS_OPTIONS.map((option) => (
+                  {statusOptions.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>
