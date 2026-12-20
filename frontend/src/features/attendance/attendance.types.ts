@@ -46,4 +46,5 @@ export interface AttendanceRecord {
   shiftDate: string;
   status: AttendanceStatus;
   checkinTime: string | null;
+  hasAttendanceRecord?: boolean;
 }
