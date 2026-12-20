@@ -1,4 +1,4 @@
-﻿import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
+import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { Link } from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
@@ -24,7 +24,16 @@ export function AttendancePage() {
     updateFilter,
   } = useAttendance();
 
-  const { isModalOpen, buttonState, session, openModal, closeModal } = useQRCheckIn({
+  const {
+    isModalOpen,
+    buttonState,
+    allowedFromLabel,
+    isDisabled,
+    error: qrError,
+    session,
+    openModal,
+    closeModal,
+  } = useQRCheckIn({
     selectedShift,
   });
 
@@ -106,10 +115,17 @@ export function AttendancePage() {
 
             <QRCheckInButton
               buttonState={buttonState}
-              allowedFromLabel={selectedShift?.allowedFromLabel}
+              allowedFromLabel={allowedFromLabel}
+              disabled={isDisabled}
               onClick={openModal}
             />
           </SearchFilterBar>
+
+          {qrError && (
+            <p role="alert" className="coordinator-theme mt-2 text-sm text-destructive">
+              {qrError}
+            </p>
+          )}
         </div>
 
         {/* Attendance Statistics */}

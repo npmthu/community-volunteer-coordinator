@@ -1,26 +1,50 @@
+import { Timer } from 'lucide-react';
+
 interface QRCountdownProps {
   remainingSeconds: number;
+  expiresAt: string | null;
   isActive: boolean;
 }
 
-function formatSeconds(totalSec: number): string {
-  const safe = Math.max(0, totalSec);
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+function formatSeconds(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function QRCountdown({ remainingSeconds, isActive }: QRCountdownProps) {
+function formatExpiry(value: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(value));
+}
+
+export function QRCountdown({ remainingSeconds, expiresAt, isActive }: QRCountdownProps) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-      <div className="text-xs font-medium text-slate-500">Countdown</div>
-      <div
-        className={`mt-0.5 font-mono text-lg font-bold ${
-          isActive ? 'text-[#2e7d32]' : 'text-slate-500'
+    <div className="flex items-center justify-between gap-3 border-l-[3px] border-primary bg-muted px-3 py-3">
+      <div className="space-y-1">
+        <div className="flex items-center gap-1.5 text-primary">
+          <Timer className="size-4" aria-hidden="true" />
+
+          <span className="text-sm font-medium">Time remaining</span>
+        </div>
+
+        {expiresAt && (
+          <p className="text-xs text-muted-foreground">Expires at {formatExpiry(expiresAt)}</p>
+        )}
+      </div>
+
+      <span
+        className={`shrink-0 text-2xl font-semibold tabular-nums ${
+          isActive ? 'text-success' : 'text-muted-foreground'
         }`}
       >
-        {isActive ? formatSeconds(remainingSeconds) : '--:--'}
-      </div>
+        {isActive ? formatSeconds(remainingSeconds) : '00:00'}
+      </span>
     </div>
   );
 }
