@@ -30,6 +30,8 @@ On PowerShell, copy the example files with `Copy-Item .env.example .env`, `Copy-
 
 `npm run db:up` starts only PostgreSQL. The frontend and backend run as local Node processes. Stop them with Ctrl+C; stop the database with `npm run db:down`.
 
+To run the complete stack in Docker instead, use `npm run compose:up` and open <http://localhost:5173>. Use `npm run compose:logs` to follow container logs and `npm run compose:down` to stop the stack. The database volume is preserved when the stack is stopped.
+
 ## Run one app at a time
 
 After installing dependencies from the repository root, run app commands from that app's directory:
@@ -52,20 +54,22 @@ The frontend reads its API URLs from `frontend/.env`. The backend reads its data
 
 ## Common commands
 
-| Command                             | Purpose                                                |
-| ----------------------------------- | ------------------------------------------------------ |
-| `npm run dev`                       | Run frontend and backend together                      |
-| `npm run lint`                      | Lint the repository                                    |
-| `npm run format`                    | Format supported files                                 |
-| `npm run format:check`              | Check formatting without writing                       |
-| `npm run typecheck`                 | Regenerate GraphQL types and typecheck both apps       |
-| `npm test`                          | Run unit tests in both apps                            |
-| `npm run build`                     | Build frontend and backend                             |
-| `npm run codegen`                   | Regenerate typed frontend hooks and backend resolvers  |
-| `npm run db:up` / `npm run db:down` | Start / stop local PostgreSQL                          |
-| `npm run db:migrate`                | Apply Prisma migrations in development                 |
-| `npm run db:seed`                   | Add one coordinator and two volunteers                 |
-| `npm run db:reset`                  | Reset the local database, apply migrations, and reseed |
+| Command                               | Purpose                                                |
+| ------------------------------------- | ------------------------------------------------------ |
+| `npm run dev`                         | Run frontend and backend together                      |
+| `npm run lint`                        | Lint the repository                                    |
+| `npm run format`                      | Format supported files                                 |
+| `npm run format:check`                | Check formatting without writing                       |
+| `npm run typecheck`                   | Regenerate GraphQL types and typecheck both apps       |
+| `npm test`                            | Run unit tests in both apps                            |
+| `npm run build`                       | Build frontend and backend                             |
+| `npm run codegen`                     | Regenerate typed frontend hooks and backend resolvers  |
+| `npm run db:up` / `npm run db:down`   | Start / stop local PostgreSQL                          |
+| `npm run compose:up` / `compose:down` | Build and start / stop the full Docker stack           |
+| `npm run compose:logs`                | Follow logs from all Docker services                   |
+| `npm run db:migrate`                  | Apply Prisma migrations in development                 |
+| `npm run db:seed`                     | Add one coordinator and two volunteers                 |
+| `npm run db:reset`                    | Reset the local database, apply migrations, and reseed |
 
 Prisma Client and GraphQL types are generated during install. Generated Prisma and GraphQL types are gitignored because they are reproducible from the checked-in schema and operation documents. Root `dev`, `typecheck`, and `build` commands also generate the required types before starting or checking the apps. Update the `.graphql` files, then run `npm run codegen`; do not edit generated output directly.
 
