@@ -45,6 +45,13 @@ export const router = createBrowserRouter([
       },
 
       { path: '/events', element: <EventsPage /> },
+      // TODO (Dashboard): '/events/:id' is still referenced in:
+      // - src/features/dashboard/operations/AttentionRequired.tsx:149
+      // - src/features/dashboard/overview/UpcomingEventsTable.tsx:120, 155
+      // PublicEventDetailPage does not exist; EventDetailPage is now available at
+      // '/coordinator/events/:id/shifts'.
+      // Keep this route commented out. Dashboard links will be updated in a follow-up PR
+      // per Athule's request.
       // { path: '/events/:id', element: <PublicEventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
 
