@@ -10,6 +10,12 @@ export type AttendanceStatus =
   | 'PENDING'
   | 'PRESENT';
 
+export type AvailableShiftsFilterInput = {
+  eventId?: number | null | undefined;
+  onlyAvailable?: boolean | null | undefined;
+  search?: string | null | undefined;
+};
+
 export type CreateEventInput = {
   address: string;
   categoryId: number;
@@ -355,6 +361,21 @@ export type DeleteScheduleMutationVariables = Exact<{
 
 export type DeleteScheduleMutation = { deleteSchedule: boolean };
 
+export type SignUpForShiftMutationVariables = Exact<{
+  shiftId: number;
+}>;
+
+
+export type SignUpForShiftMutation = { signUpForShift: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null } };
+
+export type CancelSignupMutationVariables = Exact<{
+  shiftId: number;
+  note?: string | null | undefined;
+}>;
+
+
+export type CancelSignupMutation = { cancelSignup: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null } };
+
 export type GetShiftsQueryVariables = Exact<{
   eventId: number;
 }>;
@@ -383,6 +404,13 @@ export type DeleteShiftMutationVariables = Exact<{
 
 
 export type DeleteShiftMutation = { deleteShift: boolean };
+
+export type AvailableShiftsQueryVariables = Exact<{
+  filter?: AvailableShiftsFilterInput | null | undefined;
+}>;
+
+
+export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
 
 export const DashboardTrendFieldsFragmentDoc = gql`
     fragment DashboardTrendFields on DashboardTrendSeries {
@@ -1876,6 +1904,79 @@ export function useDeleteScheduleMutation(baseOptions?: Apollo.MutationHookOptio
 export type DeleteScheduleMutationHookResult = ReturnType<typeof useDeleteScheduleMutation>;
 export type DeleteScheduleMutationResult = Apollo.MutationResult<DeleteScheduleMutation>;
 export type DeleteScheduleMutationOptions = Apollo.BaseMutationOptions<DeleteScheduleMutation, DeleteScheduleMutationVariables>;
+export const SignUpForShiftDocument = gql`
+    mutation SignUpForShift($shiftId: Int!) {
+  signUpForShift(shiftId: $shiftId) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+  }
+}
+    `;
+export type SignUpForShiftMutationFn = Apollo.MutationFunction<SignUpForShiftMutation, SignUpForShiftMutationVariables>;
+
+/**
+ * __useSignUpForShiftMutation__
+ *
+ * To run a mutation, you first call `useSignUpForShiftMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSignUpForShiftMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [signUpForShiftMutation, { data, loading, error }] = useSignUpForShiftMutation({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *   },
+ * });
+ */
+export function useSignUpForShiftMutation(baseOptions?: Apollo.MutationHookOptions<SignUpForShiftMutation, SignUpForShiftMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<SignUpForShiftMutation, SignUpForShiftMutationVariables>(SignUpForShiftDocument, options);
+      }
+export type SignUpForShiftMutationHookResult = ReturnType<typeof useSignUpForShiftMutation>;
+export type SignUpForShiftMutationResult = Apollo.MutationResult<SignUpForShiftMutation>;
+export type SignUpForShiftMutationOptions = Apollo.BaseMutationOptions<SignUpForShiftMutation, SignUpForShiftMutationVariables>;
+export const CancelSignupDocument = gql`
+    mutation CancelSignup($shiftId: Int!, $note: String) {
+  cancelSignup(shiftId: $shiftId, note: $note) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+  }
+}
+    `;
+export type CancelSignupMutationFn = Apollo.MutationFunction<CancelSignupMutation, CancelSignupMutationVariables>;
+
+/**
+ * __useCancelSignupMutation__
+ *
+ * To run a mutation, you first call `useCancelSignupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCancelSignupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [cancelSignupMutation, { data, loading, error }] = useCancelSignupMutation({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *      note: // value for 'note'
+ *   },
+ * });
+ */
+export function useCancelSignupMutation(baseOptions?: Apollo.MutationHookOptions<CancelSignupMutation, CancelSignupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<CancelSignupMutation, CancelSignupMutationVariables>(CancelSignupDocument, options);
+      }
+export type CancelSignupMutationHookResult = ReturnType<typeof useCancelSignupMutation>;
+export type CancelSignupMutationResult = Apollo.MutationResult<CancelSignupMutation>;
+export type CancelSignupMutationOptions = Apollo.BaseMutationOptions<CancelSignupMutation, CancelSignupMutationVariables>;
 export const GetShiftsDocument = gql`
     query GetShifts($eventId: Int!) {
   shifts(eventId: $eventId) {
@@ -2051,3 +2152,65 @@ export function useDeleteShiftMutation(baseOptions?: Apollo.MutationHookOptions<
 export type DeleteShiftMutationHookResult = ReturnType<typeof useDeleteShiftMutation>;
 export type DeleteShiftMutationResult = Apollo.MutationResult<DeleteShiftMutation>;
 export type DeleteShiftMutationOptions = Apollo.BaseMutationOptions<DeleteShiftMutation, DeleteShiftMutationVariables>;
+export const AvailableShiftsDocument = gql`
+    query AvailableShifts($filter: AvailableShiftsFilterInput) {
+  availableShifts(filter: $filter) {
+    id
+    eventId
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
+    viewerSignedUp
+    hasTimeConflict
+    canApply
+    conflictingShifts {
+      shiftId
+      shiftName
+      startTime
+      endTime
+    }
+  }
+}
+    `;
+
+/**
+ * __useAvailableShiftsQuery__
+ *
+ * To run a query within a React component, call `useAvailableShiftsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAvailableShiftsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAvailableShiftsQuery({
+ *   variables: {
+ *      filter: // value for 'filter'
+ *   },
+ * });
+ */
+export function useAvailableShiftsQuery(baseOptions?: Apollo.QueryHookOptions<AvailableShiftsQuery, AvailableShiftsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<AvailableShiftsQuery, AvailableShiftsQueryVariables>(AvailableShiftsDocument, options);
+      }
+export function useAvailableShiftsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<AvailableShiftsQuery, AvailableShiftsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<AvailableShiftsQuery, AvailableShiftsQueryVariables>(AvailableShiftsDocument, options);
+        }
+// @ts-ignore
+export function useAvailableShiftsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<AvailableShiftsQuery, AvailableShiftsQueryVariables>): Apollo.UseSuspenseQueryResult<AvailableShiftsQuery, AvailableShiftsQueryVariables>;
+export function useAvailableShiftsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<AvailableShiftsQuery, AvailableShiftsQueryVariables>): Apollo.UseSuspenseQueryResult<AvailableShiftsQuery | undefined, AvailableShiftsQueryVariables>;
+export function useAvailableShiftsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<AvailableShiftsQuery, AvailableShiftsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<AvailableShiftsQuery, AvailableShiftsQueryVariables>(AvailableShiftsDocument, options);
+        }
+export type AvailableShiftsQueryHookResult = ReturnType<typeof useAvailableShiftsQuery>;
+export type AvailableShiftsLazyQueryHookResult = ReturnType<typeof useAvailableShiftsLazyQuery>;
+export type AvailableShiftsSuspenseQueryHookResult = ReturnType<typeof useAvailableShiftsSuspenseQuery>;
+export type AvailableShiftsQueryResult = Apollo.QueryResult<AvailableShiftsQuery, AvailableShiftsQueryVariables>;
