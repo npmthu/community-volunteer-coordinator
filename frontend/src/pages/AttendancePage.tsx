@@ -22,6 +22,8 @@ export function AttendancePage() {
     filterDate,
     filterShift,
     updateFilter,
+    resetFilters,
+    hasFilters,
   } = useAttendance();
 
   const {
@@ -89,7 +91,7 @@ export function AttendancePage() {
                 value: filterEvent,
                 onChange: (value) => updateFilter('eventId', value),
                 options: eventOptions,
-                className: 'w-36',
+                className: 'min-w-0 w-1/6 flex-none',
               },
               {
                 key: 'shift',
@@ -101,7 +103,9 @@ export function AttendancePage() {
                 className: 'w-44',
               },
             ]}
-            showReset={false}
+            showReset={hasFilters}
+            onReset={resetFilters}
+            resetIconOnly
           >
             <div className="w-40">
               <Input
