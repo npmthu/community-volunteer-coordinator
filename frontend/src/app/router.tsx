@@ -21,6 +21,7 @@ import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { NotificationsPageRoute } from '../features/notifications/NotificationsPageRoute';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+      { path: '/notifications', element: <NotificationsPageRoute /> },
 
       {
         element: <CoordinatorRoute />,
