@@ -1,8 +1,8 @@
+import { Bell } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/Popover';
-import { Tooltip } from '@/shared/components/Tooltip';
 
 interface NotificationBellProps {
   unreadCount: number;
@@ -38,17 +38,17 @@ export function NotificationBell({
         }
       }}
     >
-      <Tooltip content="Notifications">
-        <PopoverTrigger asChild>
+      <PopoverTrigger asChild>
+        <div className="inline-flex">
           <Button
             type="button"
             variant="ghost"
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             aria-expanded={isOpen}
             onClick={onToggle}
-            className="relative"
+            className="relative rounded-full p-2 text-yellow-300 hover:bg-white/10 hover:text-yellow-200"
           >
-            {icon ?? <span aria-hidden="true">🔔</span>}
+            {icon ?? <Bell className="h-5 w-5" />}
             {badgeText && (
               <Badge
                 aria-hidden="true"
@@ -58,10 +58,15 @@ export function NotificationBell({
               </Badge>
             )}
           </Button>
-        </PopoverTrigger>
-      </Tooltip>
+        </div>
+      </PopoverTrigger>
 
-      <PopoverContent align="end" sideOffset={8} className="w-auto border-0 p-0 shadow-none">
+      <PopoverContent
+        align="end"
+        side="bottom"
+        sideOffset={8}
+        className="z-[60] w-auto border-0 bg-transparent p-0 shadow-none"
+      >
         {popoverContent}
       </PopoverContent>
     </Popover>
