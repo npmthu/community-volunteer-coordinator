@@ -1,5 +1,4 @@
 import { createBrowserRouter } from 'react-router-dom';
-import { ATTENDANCE_CHECK_IN_PATH } from '@/constants/attendance';
 import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
 import { VolunteerRoute } from './VolunteerRoute';
@@ -47,7 +46,7 @@ export const router = createBrowserRouter([
 
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
-      { path: ATTENDANCE_CHECK_IN_PATH, element: <AttendanceCheckInPage /> },
+      { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
 
       {
         element: <CoordinatorRoute />,
@@ -64,6 +63,10 @@ export const router = createBrowserRouter([
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
+          {
+            path: '/coordinator/events/:id/shifts',
+            element: <EventDetailPage />,
+          },
         ],
       },
 
