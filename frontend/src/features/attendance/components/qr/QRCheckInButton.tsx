@@ -1,16 +1,25 @@
-﻿import { Clock, Lock, QrCode } from 'lucide-react';
+import { Clock, Lock, QrCode } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import type { CoordinatorQRButtonState } from '../../attendance.types';
 
 interface QRCheckInButtonProps {
   buttonState: CoordinatorQRButtonState;
   allowedFromLabel?: string;
+  disabled?: boolean;
   onClick: () => void;
 }
 
-export function QRCheckInButton({ buttonState, allowedFromLabel, onClick }: QRCheckInButtonProps) {
+export function QRCheckInButton({
+  buttonState,
+  allowedFromLabel,
+  disabled = false,
+  onClick,
+}: QRCheckInButtonProps) {
   const isDisabled =
-    buttonState === 'NOT_SELECTED' || buttonState === 'NOT_AVAILABLE' || buttonState === 'EXPIRED';
+    disabled ||
+    buttonState === 'NOT_SELECTED' ||
+    buttonState === 'NOT_AVAILABLE' ||
+    buttonState === 'EXPIRED';
 
   const getConfig = () => {
     switch (buttonState) {
@@ -24,7 +33,7 @@ export function QRCheckInButton({ buttonState, allowedFromLabel, onClick }: QRCh
 
       case 'NOT_AVAILABLE':
         return {
-          label: allowedFromLabel ? `Opens at ${allowedFromLabel}` : 'QR Unavailable',
+          label: allowedFromLabel ? `Opens at ${allowedFromLabel}` : 'QR Check-in',
           title: 'QR check-in is currently unavailable',
           icon: Clock,
           style: 'bg-warning text-foreground',

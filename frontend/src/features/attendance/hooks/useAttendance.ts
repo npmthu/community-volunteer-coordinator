@@ -3,12 +3,21 @@ import { useApolloClient } from '@apollo/client';
 import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectCurrentUser } from '@/app/store';
+import { ATTENDANCE_ROSTER_POLL_INTERVAL } from '@/constants/attendance';
 import {
   GetShiftsDocument,
   useGetAttendanceRosterQuery,
   useGetAttendanceEventsQuery,
 } from '@/generated/graphql';
 import type { GetShiftsQuery, GetShiftsQueryVariables } from '@/generated/graphql';
+import {
+  ALL,
+  getFilterOptions,
+  rankAttendanceSearch,
+  resetAttendanceParams,
+  updateAttendanceParams,
+} from '../attendance.filters';
+import type { FilterKey } from '../attendance.filters';
 import type { AttendanceRecord, AttendanceStatus, ShiftOptionItem } from '../attendance.types';
 
 export type { AttendanceRecord, AttendanceStatus, ShiftOptionItem };
@@ -19,19 +28,6 @@ function formatTimeHHmm(isoOrTime: string): string {
   return Number.isNaN(date.getTime()) ? isoOrTime : date.toISOString().slice(11, 16);
 }
 
-function minus30Minutes(hhmm: string): string {
-  const match = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  if (!match) return hhmm;
-
-  const minutesPerDay = 24 * 60;
-  const totalMinutes = Number(match[1]) * 60 + Number(match[2]) - 30;
-  const wrapped = ((totalMinutes % minutesPerDay) + minutesPerDay) % minutesPerDay;
-  const h = String(Math.floor(wrapped / 60)).padStart(2, '0');
-  const m = String(wrapped % 60).padStart(2, '0');
-
-  return `${h}:${m}`;
-}
-
 export function useAttendance() {
   const client = useApolloClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,9 +35,9 @@ export function useAttendance() {
   const isCoordinator = currentUser?.role === 'COORDINATOR';
 
   const searchText = searchParams.get('q') ?? '';
-  const filterEvent = searchParams.get('eventId') ?? 'ALL';
+  const filterEvent = searchParams.get('eventId') ?? ALL;
   const filterDate = searchParams.get('date') ?? '';
-  const filterShift = searchParams.get('shift') ?? 'ALL';
+  const filterShift = searchParams.get('shift') ?? ALL;
 
   const [allShifts, setAllShifts] = useState<GetShiftsQuery['shifts']>([]);
   const [shiftsLoading, setShiftsLoading] = useState(false);
@@ -54,7 +50,7 @@ export function useAttendance() {
   const rosterQuery = useGetAttendanceRosterQuery({
     skip: !isCoordinator,
     fetchPolicy: 'network-only',
-    pollInterval: 30 * 1000,
+    pollInterval: ATTENDANCE_ROSTER_POLL_INTERVAL,
     notifyOnNetworkStatusChange: false,
   });
 
@@ -153,7 +149,6 @@ export function useAttendance() {
         shiftDate: shift.shiftDate.slice(0, 10),
         startTime,
         endTime: formatTimeHHmm(shift.endTime),
-        allowedFromLabel: minus30Minutes(startTime),
         totalAssigned: assigned.length,
         totalCheckedIn: assigned.filter((record) => record.status === 'PRESENT').length,
       });
@@ -162,58 +157,28 @@ export function useAttendance() {
     return Array.from(shiftMap.values());
   }, [roster, records, events, allShifts]);
 
-  const eventOptions = events.map((event) => ({
-    label: event.title,
-    value: String(event.id),
-  }));
-
-  const availableShifts = shifts.filter(
-    (shift) =>
-      (filterEvent === 'ALL' || String(shift.eventId) === filterEvent) &&
-      (!filterDate || shift.shiftDate === filterDate),
+  const filters = { filterEvent, filterDate, filterShift };
+  const { eventOptions, shiftOptions, selectedShift } = getFilterOptions(events, shifts, filters);
+  const hasFilters = Boolean(
+    searchText || filterDate || filterEvent !== ALL || filterShift !== ALL,
   );
 
-  const shiftOptions = availableShifts.map((shift) => ({
-    label: `${shift.shiftName} - ${shift.shiftDate}`,
-    value: String(shift.shiftId),
-  }));
-
-  function updateFilter(key: string, value: string) {
-    const next = new URLSearchParams(searchParams);
-
-    if (!value || (value === 'ALL' && key !== 'q')) {
-      next.delete(key);
-    } else {
-      next.set(key, value);
-    }
-
-    if (key === 'eventId' || key === 'date') {
-      next.delete('shift');
-    }
-
-    if (key === 'shift' && value && value !== 'ALL') {
-      const targetShift = availableShifts.find((shift) => String(shift.shiftId) === value);
-
-      if (!targetShift) return;
-
-      next.set('eventId', String(targetShift.eventId));
-    }
-
-    next.delete('event');
-    setSearchParams(next, { replace: true });
+  function updateFilter(key: FilterKey, value: string) {
+    setSearchParams(updateAttendanceParams(searchParams, key, value, shifts), { replace: true });
   }
 
-  const selectedShift =
-    availableShifts.find((shift) => String(shift.shiftId) === filterShift) ?? null;
+  function resetFilters() {
+    setSearchParams(resetAttendanceParams(searchParams), { replace: true });
+  }
 
   const keyword = searchText.trim().toLowerCase();
 
   const filteredRecords = records.filter(
     (item) =>
       item.volunteerName.toLowerCase().includes(keyword) &&
-      (filterEvent === 'ALL' || String(item.eventId) === filterEvent) &&
+      (filterEvent === ALL || String(item.eventId) === filterEvent) &&
       (!filterDate || item.shiftDate === filterDate) &&
-      (filterShift === 'ALL' || String(item.shiftId) === filterShift),
+      (filterShift === ALL || String(item.shiftId) === filterShift),
   );
 
   const stats = {
@@ -223,10 +188,8 @@ export function useAttendance() {
     total: filteredRecords.length,
   };
 
-  const refetch = rosterQuery.refetch;
-
   return {
-    records: filteredRecords,
+    records: rankAttendanceSearch(filteredRecords, searchText),
     loading: eventsQuery.loading || rosterQuery.loading || shiftsLoading,
     error: (eventsQuery.error ?? rosterQuery.error)?.message ?? shiftsError,
     stats,
@@ -238,6 +201,8 @@ export function useAttendance() {
     filterDate,
     filterShift,
     updateFilter,
-    refetch,
+    resetFilters,
+    hasFilters,
+    refetch: rosterQuery.refetch,
   };
 }

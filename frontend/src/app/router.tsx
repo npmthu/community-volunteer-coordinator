@@ -22,6 +22,7 @@ import { EventsManagementPage } from '../features/coordinator/events/EventsManag
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { NotificationsPageRoute } from '../features/notifications/NotificationsPageRoute';
+import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -30,6 +31,10 @@ export const router = createBrowserRouter([
   { path: '/verify-email', element: <VerifyEmailPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
 
+  {
+    element: <CoordinatorRoute />,
+    children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
+  },
   {
     element: <AppLayout />,
     children: [
@@ -46,14 +51,7 @@ export const router = createBrowserRouter([
       },
 
       { path: '/events', element: <EventsPage /> },
-      // TODO (Dashboard): '/events/:id' is still referenced in:
-      // - src/features/dashboard/operations/AttentionRequired.tsx:149
-      // - src/features/dashboard/overview/UpcomingEventsTable.tsx:120, 155
-      // PublicEventDetailPage does not exist; EventDetailPage is now available at
-      // '/coordinator/events/:id/shifts'.
-      // Keep this route commented out. Dashboard links will be updated in a follow-up PR
-      // per Athule's request.
-      // { path: '/events/:id', element: <PublicEventDetailPage /> },
+      { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
       { path: '/notifications', element: <NotificationsPageRoute /> },
 
