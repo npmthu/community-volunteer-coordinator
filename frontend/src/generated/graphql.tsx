@@ -118,6 +118,13 @@ export type PageInput = {
   page?: number | null | undefined;
 };
 
+export type ShiftQrStatus =
+  | 'ACTIVE'
+  | 'AVAILABLE'
+  | 'EXPIRED'
+  | 'NOT_AVAILABLE'
+  | 'UNAVAILABLE';
+
 export type SortDirection =
   | 'ASC'
   | 'DESC';
@@ -180,6 +187,27 @@ export type GetMyAttendancesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type GetMyAttendancesQuery = { myAttendances: Array<{ volunteerId: number, shiftId: number, checkinTime: string | null, status: AttendanceStatus, volunteer: { id: number, email: string, fullName: string, role: UserRole } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
+
+export type GetShiftQrStatusQueryVariables = Exact<{
+  shiftId: number;
+}>;
+
+
+export type GetShiftQrStatusQuery = { shiftQRStatus: { shiftId: number, status: ShiftQrStatus, opensAt: string, expiresAt: string, serverTime: string } };
+
+export type GenerateShiftQrMutationVariables = Exact<{
+  shiftId: number;
+}>;
+
+
+export type GenerateShiftQrMutation = { generateShiftQR: { shiftId: number, token: string, opensAt: string, expiresAt: string, serverTime: string } };
+
+export type CheckInWithQrMutationVariables = Exact<{
+  token: string;
+}>;
+
+
+export type CheckInWithQrMutation = { checkInWithQR: { volunteerId: number, shiftId: number, status: AttendanceStatus, checkinTime: string | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string } | null } };
 
 export type LoginMutationVariables = Exact<{
   email: string;
@@ -411,6 +439,10 @@ export type AvailableShiftsQueryVariables = Exact<{
 
 
 export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
+export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetSkillsQuery = { skills: Array<{ id: number, name: string }> };
 
 export const DashboardTrendFieldsFragmentDoc = gql`
     fragment DashboardTrendFields on DashboardTrendSeries {
@@ -669,6 +701,134 @@ export type GetMyAttendancesQueryHookResult = ReturnType<typeof useGetMyAttendan
 export type GetMyAttendancesLazyQueryHookResult = ReturnType<typeof useGetMyAttendancesLazyQuery>;
 export type GetMyAttendancesSuspenseQueryHookResult = ReturnType<typeof useGetMyAttendancesSuspenseQuery>;
 export type GetMyAttendancesQueryResult = Apollo.QueryResult<GetMyAttendancesQuery, GetMyAttendancesQueryVariables>;
+export const GetShiftQrStatusDocument = gql`
+    query GetShiftQRStatus($shiftId: Int!) {
+  shiftQRStatus(shiftId: $shiftId) {
+    shiftId
+    status
+    opensAt
+    expiresAt
+    serverTime
+  }
+}
+    `;
+
+/**
+ * __useGetShiftQrStatusQuery__
+ *
+ * To run a query within a React component, call `useGetShiftQrStatusQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetShiftQrStatusQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetShiftQrStatusQuery({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *   },
+ * });
+ */
+export function useGetShiftQrStatusQuery(baseOptions: Apollo.QueryHookOptions<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables> & ({ variables: GetShiftQrStatusQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>(GetShiftQrStatusDocument, options);
+      }
+export function useGetShiftQrStatusLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>(GetShiftQrStatusDocument, options);
+        }
+// @ts-ignore
+export function useGetShiftQrStatusSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>): Apollo.UseSuspenseQueryResult<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>;
+export function useGetShiftQrStatusSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>): Apollo.UseSuspenseQueryResult<GetShiftQrStatusQuery | undefined, GetShiftQrStatusQueryVariables>;
+export function useGetShiftQrStatusSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>(GetShiftQrStatusDocument, options);
+        }
+export type GetShiftQrStatusQueryHookResult = ReturnType<typeof useGetShiftQrStatusQuery>;
+export type GetShiftQrStatusLazyQueryHookResult = ReturnType<typeof useGetShiftQrStatusLazyQuery>;
+export type GetShiftQrStatusSuspenseQueryHookResult = ReturnType<typeof useGetShiftQrStatusSuspenseQuery>;
+export type GetShiftQrStatusQueryResult = Apollo.QueryResult<GetShiftQrStatusQuery, GetShiftQrStatusQueryVariables>;
+export const GenerateShiftQrDocument = gql`
+    mutation GenerateShiftQR($shiftId: Int!) {
+  generateShiftQR(shiftId: $shiftId) {
+    shiftId
+    token
+    opensAt
+    expiresAt
+    serverTime
+  }
+}
+    `;
+export type GenerateShiftQrMutationFn = Apollo.MutationFunction<GenerateShiftQrMutation, GenerateShiftQrMutationVariables>;
+
+/**
+ * __useGenerateShiftQrMutation__
+ *
+ * To run a mutation, you first call `useGenerateShiftQrMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useGenerateShiftQrMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [generateShiftQrMutation, { data, loading, error }] = useGenerateShiftQrMutation({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *   },
+ * });
+ */
+export function useGenerateShiftQrMutation(baseOptions?: Apollo.MutationHookOptions<GenerateShiftQrMutation, GenerateShiftQrMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<GenerateShiftQrMutation, GenerateShiftQrMutationVariables>(GenerateShiftQrDocument, options);
+      }
+export type GenerateShiftQrMutationHookResult = ReturnType<typeof useGenerateShiftQrMutation>;
+export type GenerateShiftQrMutationResult = Apollo.MutationResult<GenerateShiftQrMutation>;
+export type GenerateShiftQrMutationOptions = Apollo.BaseMutationOptions<GenerateShiftQrMutation, GenerateShiftQrMutationVariables>;
+export const CheckInWithQrDocument = gql`
+    mutation CheckInWithQR($token: String!) {
+  checkInWithQR(token: $token) {
+    volunteerId
+    shiftId
+    status
+    checkinTime
+    shift {
+      id
+      eventId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+    }
+  }
+}
+    `;
+export type CheckInWithQrMutationFn = Apollo.MutationFunction<CheckInWithQrMutation, CheckInWithQrMutationVariables>;
+
+/**
+ * __useCheckInWithQrMutation__
+ *
+ * To run a mutation, you first call `useCheckInWithQrMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCheckInWithQrMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [checkInWithQrMutation, { data, loading, error }] = useCheckInWithQrMutation({
+ *   variables: {
+ *      token: // value for 'token'
+ *   },
+ * });
+ */
+export function useCheckInWithQrMutation(baseOptions?: Apollo.MutationHookOptions<CheckInWithQrMutation, CheckInWithQrMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<CheckInWithQrMutation, CheckInWithQrMutationVariables>(CheckInWithQrDocument, options);
+      }
+export type CheckInWithQrMutationHookResult = ReturnType<typeof useCheckInWithQrMutation>;
+export type CheckInWithQrMutationResult = Apollo.MutationResult<CheckInWithQrMutation>;
+export type CheckInWithQrMutationOptions = Apollo.BaseMutationOptions<CheckInWithQrMutation, CheckInWithQrMutationVariables>;
 export const LoginDocument = gql`
     mutation Login($email: String!, $password: String!) {
   login(email: $email, password: $password) {
@@ -2175,6 +2335,11 @@ export const AvailableShiftsDocument = gql`
       startTime
       endTime
     }
+export const GetSkillsDocument = gql`
+    query GetSkills {
+  skills {
+    id
+    name
   }
 }
     `;
@@ -2184,6 +2349,10 @@ export const AvailableShiftsDocument = gql`
  *
  * To run a query within a React component, call `useAvailableShiftsQuery` and pass it any options that fit your needs.
  * When your component renders, `useAvailableShiftsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * __useGetSkillsQuery__
+ *
+ * To run a query within a React component, call `useGetSkillsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSkillsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
@@ -2214,3 +2383,27 @@ export type AvailableShiftsQueryHookResult = ReturnType<typeof useAvailableShift
 export type AvailableShiftsLazyQueryHookResult = ReturnType<typeof useAvailableShiftsLazyQuery>;
 export type AvailableShiftsSuspenseQueryHookResult = ReturnType<typeof useAvailableShiftsSuspenseQuery>;
 export type AvailableShiftsQueryResult = Apollo.QueryResult<AvailableShiftsQuery, AvailableShiftsQueryVariables>;
+ * const { data, loading, error } = useGetSkillsQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useGetSkillsQuery(baseOptions?: Apollo.QueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetSkillsQuery, GetSkillsQueryVariables>(GetSkillsDocument, options);
+      }
+export function useGetSkillsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetSkillsQuery, GetSkillsQueryVariables>(GetSkillsDocument, options);
+        }
+// @ts-ignore
+export function useGetSkillsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>): Apollo.UseSuspenseQueryResult<GetSkillsQuery, GetSkillsQueryVariables>;
+export function useGetSkillsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>): Apollo.UseSuspenseQueryResult<GetSkillsQuery | undefined, GetSkillsQueryVariables>;
+export function useGetSkillsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetSkillsQuery, GetSkillsQueryVariables>(GetSkillsDocument, options);
+        }
+export type GetSkillsQueryHookResult = ReturnType<typeof useGetSkillsQuery>;
+export type GetSkillsLazyQueryHookResult = ReturnType<typeof useGetSkillsLazyQuery>;
+export type GetSkillsSuspenseQueryHookResult = ReturnType<typeof useGetSkillsSuspenseQuery>;
+export type GetSkillsQueryResult = Apollo.QueryResult<GetSkillsQuery, GetSkillsQueryVariables>;

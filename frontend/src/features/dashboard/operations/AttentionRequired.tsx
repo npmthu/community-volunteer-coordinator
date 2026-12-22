@@ -146,7 +146,7 @@ export function AttentionRequired({
                   size="sm"
                   className="shrink-0 self-end rounded-sm sm:self-center"
                 >
-                  <Link to={`/events/${item.eventId}`}>
+                  <Link to={`/coordinator/events/${item.eventId}`}>
                     View Event
                     <ArrowRight size={15} />
                   </Link>

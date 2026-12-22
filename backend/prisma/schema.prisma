@@ -72,7 +72,7 @@ model User {
   schedules             Schedule[]
   volunteerSkills       VolunteerSkill[]
   sentNotifications     Notification[]          @relation("NotificationCoordinator")
-  receivedNotifications NotificationRecipient[] @relation("NotificationVolunteer")
+  receivedNotifications NotificationRecipient[] @relation("NotificationRecipient")
 
   @@map("users")
 }
@@ -95,6 +95,7 @@ model VolunteerSkill {
   skill     Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
 
   @@id([volunteerId, skillId])
+  @@index([skillId])
   @@map("volunteer_skills")
 }
 
@@ -126,7 +127,7 @@ model Event {
   shifts        Shift[]
   notifications Notification[]
 
-  @@index([coordinatorId])
+  @@index([coordinatorId, startDate])
   @@index([categoryId])
   @@map("events")
 }
@@ -162,6 +163,7 @@ model ShiftSkillRequired {
   skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
 
   @@id([shiftId, skillId])
+  @@index([skillId])
   @@map("shift_skills_required")
 }
 
@@ -178,6 +180,7 @@ model Schedule {
   attendance Attendance?
 
   @@id([volunteerId, shiftId])
+  @@index([shiftId])
   @@map("schedules")
 }
 
@@ -194,15 +197,15 @@ model Attendance {
 }
 
 model Notification {
-  id            Int              @id @default(autoincrement()) @map("notification_id")
-  coordinatorId Int              @map("coordinator_id")
-  eventId       Int              @map("event_id")
-  subject       String           @db.VarChar(150)
-  message       String           @db.Text
-  type          NotificationType
-  createdAt     DateTime         @default(now()) @map("created_at")
+  id            Int               @id @default(autoincrement()) @map("notification_id")
+  coordinatorId Int?              @map("coordinator_id")
+  eventId       Int               @map("event_id")
+  subject       String            @db.VarChar(150)
+  message       String            @db.Text
+  type          NotificationType?
+  createdAt     DateTime          @default(now()) @map("created_at")
 
-  coordinator User                    @relation("NotificationCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
+  coordinator User?                   @relation("NotificationCoordinator", fields: [coordinatorId], references: [id], onDelete: Restrict)
   event       Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
   recipients  NotificationRecipient[]
 
@@ -212,16 +215,17 @@ model Notification {
 }
 
 model NotificationRecipient {
-  notificationId Int            @map("notification_id")
-  volunteerId    Int            @map("volunteer_id")
-  deliveryStatus DeliveryStatus @default(PENDING) @map("delivery_status")
-  sentAt         DateTime?      @map("sent_at")
-  failureReason  String?        @map("failure_reason") @db.Text
+  notificationId Int             @map("notification_id")
+  recipientId    Int             @map("recipient_id")
+  deliveryStatus DeliveryStatus? @map("delivery_status")
+  sentAt         DateTime?       @map("sent_at")
+  failureReason  String?         @map("failure_reason") @db.Text
+  readAt         DateTime?       @map("read_at")
 
   notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  volunteer    User         @relation("NotificationVolunteer", fields: [volunteerId], references: [id], onDelete: Restrict)
+  recipient    User         @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
 
-  @@id([notificationId, volunteerId])
-  @@index([volunteerId])
+  @@id([notificationId, recipientId])
+  @@index([recipientId])
   @@map("notification_recipients")
 }
