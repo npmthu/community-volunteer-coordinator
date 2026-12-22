@@ -7,11 +7,25 @@ import {
   type CreateShiftData,
   type UpdateShiftData,
 } from './shifts.repository.js';
-import { fromDbDate, fromDbTime, toDbDate, toDbTime } from './shifts.time.js';
+import {
+  fromDbDate,
+  fromDbTime,
+  overlaps,
+  shiftStartInstant,
+  toDbDate,
+  toDbTime,
+} from './shifts.time.js';
 import { validateShiftRange } from './shifts.validation.js';
+
+export interface AvailableShiftsFilter {
+  eventId?: number | null;
+  search?: string | null;
+  onlyAvailable?: boolean | null;
+}
 
 export interface ShiftServiceContext {
   currentUser: { userId: number; role: UserRole } | null;
+  now?: () => Date;
 }
 
 export interface CreateShiftInput {
@@ -57,6 +71,14 @@ export function createShiftsService(
     if (!shift) throw notFound('Shift not found.');
     await requireCoordinatorOwner(shift.eventId, ctx);
     return shift;
+  }
+
+  function requireAuthenticatedVolunteer(ctx: ShiftServiceContext) {
+    if (!ctx.currentUser) throw unauthenticated();
+    if (ctx.currentUser.role !== 'VOLUNTEER') {
+      throw forbidden('Volunteer role required.');
+    }
+    return ctx.currentUser;
   }
 
   function validateCreateRange(input: CreateShiftInput) {
@@ -180,6 +202,84 @@ export function createShiftsService(
         }
       }
       return repository.findByEventId(eventId);
+    },
+
+    async listAvailableShiftsForVolunteer(
+      filter: AvailableShiftsFilter | undefined,
+      ctx: ShiftServiceContext,
+    ) {
+      const user = requireAuthenticatedVolunteer(ctx);
+      const currentTime = (ctx.now ?? (() => new Date()))();
+      const trimmedSearch = filter?.search?.trim();
+
+      const [shifts, activeSchedules] = await Promise.all([
+        prisma.shift.findMany({
+          where: {
+            ...(filter?.eventId ? { eventId: filter.eventId } : {}),
+            ...(trimmedSearch
+              ? { shiftName: { contains: trimmedSearch, mode: 'insensitive' } }
+              : {}),
+            event: {
+              status: { in: [EventStatus.UPCOMING, EventStatus.IN_PROGRESS] },
+            },
+          },
+          include: {
+            event: { select: { id: true, title: true, status: true } },
+            schedules: {
+              where: { isAssigned: true },
+              select: { volunteerId: true },
+            },
+          },
+          orderBy: [{ shiftDate: 'asc' }, { startTime: 'asc' }],
+        }),
+        prisma.schedule.findMany({
+          where: { volunteerId: user.userId, isAssigned: true },
+          include: {
+            shift: {
+              select: {
+                id: true,
+                shiftName: true,
+                shiftDate: true,
+                startTime: true,
+                endTime: true,
+              },
+            },
+          },
+        }),
+      ]);
+
+      const activeShiftTimes = activeSchedules.map((entry) => entry.shift);
+
+      return shifts
+        .filter((shift) => shiftStartInstant(shift) > currentTime)
+        .map((shift) => {
+          const signedUpCount = shift.schedules.length;
+          const slotsLeft = Math.max(shift.quota - signedUpCount, 0);
+          const viewerSignedUp = shift.schedules.some((entry) => entry.volunteerId === user.userId);
+
+          const conflictingShifts = activeShiftTimes
+            .filter((other) => other.id !== shift.id && overlaps(other, shift))
+            .map((other) => ({
+              shiftId: other.id,
+              shiftName: other.shiftName,
+              startTime: fromDbTime(other.startTime),
+              endTime: fromDbTime(other.endTime),
+            }));
+
+          const hasTimeConflict = conflictingShifts.length > 0;
+          const canApply = !viewerSignedUp && slotsLeft > 0 && !hasTimeConflict;
+
+          return {
+            ...shift,
+            signedUpCount,
+            slotsLeft,
+            viewerSignedUp,
+            hasTimeConflict,
+            canApply,
+            conflictingShifts,
+          };
+        })
+        .filter((shift) => (filter?.onlyAvailable ? shift.canApply : true));
     },
   };
 }

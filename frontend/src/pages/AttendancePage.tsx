@@ -1,7 +1,5 @@
-import { useEffect } from 'react';
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { Link, useSearchParams } from 'react-router-dom';
-// import { AttendanceNavbar } from '@/features/attendance/components/AttendanceNavbar';
+import { Link } from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
@@ -11,114 +9,49 @@ import { Input } from '@/shared/components/Input';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 
 export function AttendancePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const eventIdParam = searchParams.get('eventId');
-  const initialEventId = eventIdParam ? Number(eventIdParam) : undefined;
-  const initialEvent = searchParams.get('event');
-  const initialDate = searchParams.get('date');
-  const initialShift = searchParams.get('shift');
-  const initialQuery = searchParams.get('q');
-
   const {
     records,
+    loading,
+    error,
     stats,
     eventOptions,
     shiftOptions,
     selectedShift,
     searchText,
-    setSearchText,
     filterEvent,
-    setFilterEvent,
     filterDate,
-    setFilterDate,
     filterShift,
-    setFilterShift,
-    deleteAttendance,
-  } = useAttendance({ eventId: initialEventId });
+    updateFilter,
+    resetFilters,
+    hasFilters,
+  } = useAttendance();
 
-  useEffect(() => {
-    if (initialEvent && initialEvent !== 'ALL') {
-      setFilterEvent(initialEvent);
-    }
-    if (initialDate) {
-      setFilterDate(initialDate);
-    }
-    if (initialShift && initialShift !== 'ALL') {
-      setFilterShift(initialShift);
-    }
-    if (initialQuery) {
-      setSearchText(initialQuery);
-    }
-    // Khôi phục state từ URL query params một lần khi mount (hỗ trợ F5 giữ nguyên filter)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const updateQueryParam = (key: string, value: string, defaultValue = '') => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-
-        if (!value || value === defaultValue) {
-          next.delete(key);
-        } else {
-          next.set(key, value);
-        }
-
-        if (key === 'event') {
-          next.delete('eventId');
-        }
-
-        return next;
-      },
-      { replace: true },
-    );
-  };
-
-  const { isModalOpen, buttonState, session, openModal, closeModal } = useQRCheckIn({
+  const {
+    isModalOpen,
+    buttonState,
+    allowedFromLabel,
+    isDisabled,
+    error: qrError,
+    session,
+    openModal,
+    closeModal,
+  } = useQRCheckIn({
     selectedShift,
   });
-
-  const hasActiveFilter =
-    searchText.trim().length > 0 ||
-    filterEvent !== 'ALL' ||
-    Boolean(filterDate) ||
-    filterShift !== 'ALL';
-
-  const handleResetFilters = () => {
-    setSearchText('');
-    setFilterEvent('ALL');
-    setFilterDate('');
-    setFilterShift('ALL');
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('q');
-        next.delete('event');
-        next.delete('eventId');
-        next.delete('date');
-        next.delete('shift');
-        return next;
-      },
-      { replace: true },
-    );
-  };
 
   return (
     <div
       className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-      {/* Hero Banner + Floating Navbar */}
+      {/* Hero Banner */}
       <div
         className="relative h-56 w-full bg-cover bg-center"
         style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
       >
         <div className="absolute inset-0 bg-black/55" />
 
-        <div className="relative z-10 flex h-full flex-col justify-between pb-8">
-          {/* <AttendanceNavbar /> */}
-
+        <div className="relative z-10 flex h-full flex-col items-center justify-center">
           <div className="mx-auto max-w-4xl px-4 text-center text-white">
             <h1
               className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
@@ -127,7 +60,7 @@ export function AttendancePage() {
               ATTENDANCE
             </h1>
             <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-              Track real-time check -ins, mark late or absent volunteers
+              Track volunteer check-ins and attendance status
             </p>
           </div>
         </div>
@@ -137,21 +70,18 @@ export function AttendancePage() {
       <div className="mx-auto max-w-6xl px-6 pt-5">
         <div className="mb-5">
           <Link
-            to="/"
+            to="/coordinator/homepage"
             className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
           >
             ← Back to Home
           </Link>
         </div>
 
-        {/* Filter bar: Search by name | Events | Shift | Date | Reset | QR Check in */}
+        {/* Search and Filters */}
         <div className="mb-6">
           <SearchFilterBar
             searchValue={searchText}
-            onSearchChange={(value) => {
-              setSearchText(value);
-              updateQueryParam('q', value);
-            }}
+            onSearchChange={(value) => updateFilter('q', value)}
             searchPlaceholder="Search by name"
             filters={[
               {
@@ -159,55 +89,51 @@ export function AttendancePage() {
                 placeholder: 'Events',
                 allLabel: 'Events',
                 value: filterEvent,
-                onChange: (val) => {
-                  setFilterEvent(val);
-                  setFilterShift('ALL');
-                  updateQueryParam('event', val, 'ALL');
-                  updateQueryParam('shift', 'ALL', 'ALL');
-                },
-                options: eventOptions.map((ev) => ({ label: ev, value: ev })),
-                className: 'w-36',
+                onChange: (value) => updateFilter('eventId', value),
+                options: eventOptions,
+                className: 'min-w-0 w-1/6 flex-none',
               },
               {
                 key: 'shift',
                 placeholder: 'Shift',
                 allLabel: 'Shift',
                 value: filterShift,
-                onChange: (val) => {
-                  setFilterShift(val);
-                  updateQueryParam('shift', val, 'ALL');
-                },
-                options: shiftOptions.map((sh) => ({ label: sh, value: sh })),
+                onChange: (value) => updateFilter('shift', value),
+                options: shiftOptions,
                 className: 'w-44',
               },
             ]}
-            showReset={hasActiveFilter}
-            onReset={handleResetFilters}
+            showReset={hasFilters}
+            onReset={resetFilters}
+            resetIconOnly
           >
             <div className="w-40">
               <Input
                 type="date"
                 aria-label="Date"
                 value={filterDate}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setFilterDate(value);
-                  updateQueryParam('date', value);
-                }}
+                onChange={(e) => updateFilter('date', e.target.value)}
                 className="h-10 rounded-lg border-slate-200 bg-white text-slate-700"
               />
             </div>
 
             <QRCheckInButton
               buttonState={buttonState}
-              allowedFromLabel={selectedShift?.allowedFromLabel}
+              allowedFromLabel={allowedFromLabel}
+              disabled={isDisabled}
               onClick={openModal}
             />
           </SearchFilterBar>
+
+          {qrError && (
+            <p role="alert" className="coordinator-theme mt-2 text-sm text-destructive">
+              {qrError}
+            </p>
+          )}
         </div>
 
-        {/* 3 thẻ thống kê số lớn */}
-        <div className="mx-auto mb-7 grid max-w-3xl grid-cols-1 gap-6 sm:grid-cols-3">
+        {/* Attendance Statistics */}
+        <div className="mb-7 grid grid-cols-1 gap-6 sm:grid-cols-3">
           <div className="rounded-xl bg-white px-6 py-5 text-center shadow-sm">
             <div className="text-xs font-bold tracking-wider text-[#2e7d32] uppercase">PRESENT</div>
             <div className="mt-2 text-4xl font-bold text-[#2e7d32]">{stats.present}</div>
@@ -224,10 +150,20 @@ export function AttendancePage() {
           </div>
         </div>
 
-        {/* Bảng danh sách */}
-        <AttendanceTable records={records} onDelete={deleteAttendance} />
+        {/* Attendance Table */}
+        {error ? (
+          <p role="alert" className="py-8 text-center text-red-600">
+            {error}
+          </p>
+        ) : loading ? (
+          <p role="status" className="py-8 text-center text-slate-500">
+            Loading attendance...
+          </p>
+        ) : (
+          <AttendanceTable records={records} />
+        )}
 
-        {/* Modal QR Check-in */}
+        {/* QR Check-in Modal */}
         <QRCheckInModal isOpen={isModalOpen} session={session} onClose={closeModal} />
       </div>
     </div>
