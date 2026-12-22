@@ -1,2 +1,3 @@
 20261222120719_update_notification_schema/migration.sql -text
 20261222132919_add_reverse_lookup_indexes/migration.sql text eol=lf
+20261222184008_add_coordinator_volunteers/migration.sql text eol=lf

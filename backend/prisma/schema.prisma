@@ -73,6 +73,8 @@ model User {
   volunteerSkills       VolunteerSkill[]
   sentNotifications     Notification[]          @relation("NotificationCoordinator")
   receivedNotifications NotificationRecipient[] @relation("NotificationRecipient")
+  managedVolunteers     CoordinatorVolunteer[] @relation("CoordinatorVolunteers")
+  managingCoordinators  CoordinatorVolunteer[] @relation("VolunteerCoordinators")
 
   @@map("users")
 }
@@ -228,4 +230,17 @@ model NotificationRecipient {
   @@id([notificationId, recipientId])
   @@index([recipientId])
   @@map("notification_recipients")
+}
+
+model CoordinatorVolunteer {
+  coordinatorId Int      @map("coordinator_id")
+  volunteerId   Int      @map("volunteer_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  coordinator User @relation("CoordinatorVolunteers", fields: [coordinatorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  volunteer   User @relation("VolunteerCoordinators", fields: [volunteerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([coordinatorId, volunteerId])
+  @@index([volunteerId])
+  @@map("coordinator_volunteers")
 }
