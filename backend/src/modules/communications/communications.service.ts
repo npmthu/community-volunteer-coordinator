@@ -105,19 +105,23 @@ async function findEligibleVolunteers(
 function mapNotificationLog(notification: {
   id: number;
   eventId: number;
-  coordinatorId: number;
+  coordinatorId: number | null;
   subject: string;
   message: string;
-  type: NotificationType;
+  type: NotificationType | null;
   createdAt: Date;
   recipients: Array<{
-    volunteerId: number;
-    deliveryStatus: DeliveryStatus;
+    recipientId: number;
+    deliveryStatus: DeliveryStatus | null;
     sentAt: Date | null;
     failureReason: string | null;
-    volunteer: { fullName: string; email: string };
+    recipient: { fullName: string; email: string };
   }>;
 }) {
+  if (notification.coordinatorId === null || notification.type === null) {
+    throw new Error('Invalid email notification.');
+  }
+
   const sentCount = notification.recipients.filter(
     (r) => r.deliveryStatus === DeliveryStatus.SENT,
   ).length;
@@ -137,10 +141,15 @@ function mapNotificationLog(notification: {
     sentCount,
     failedCount,
     recipients: notification.recipients.map((r) => ({
-      volunteerId: r.volunteerId,
-      fullName: r.volunteer.fullName,
-      email: r.volunteer.email,
-      deliveryStatus: r.deliveryStatus,
+      volunteerId: r.recipientId,
+      fullName: r.recipient.fullName,
+      email: r.recipient.email,
+      deliveryStatus: (() => {
+        if (r.deliveryStatus === null) {
+          throw new Error('Invalid email delivery status.');
+        }
+        return r.deliveryStatus;
+      })(),
       sentAt: r.sentAt ? r.sentAt.toISOString() : null,
       failureReason: r.failureReason,
     })),
@@ -172,12 +181,20 @@ export function createCommunicationsService(prisma: PrismaClient) {
       await ensureEventOwnership(prisma, eventId, coordinator.userId);
 
       const notifications = await prisma.notification.findMany({
-        where: { eventId },
+        where: {
+          eventId,
+          coordinatorId: { not: null },
+          type: { not: null },
+          recipients: {
+            some: { deliveryStatus: { not: null } },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         include: {
           recipients: {
+            where: { deliveryStatus: { not: null } },
             include: {
-              volunteer: {
+              recipient: {
                 select: { fullName: true, email: true },
               },
             },
@@ -238,7 +255,7 @@ export function createCommunicationsService(prisma: PrismaClient) {
           type: input.type,
           recipients: {
             create: recipients.map((r) => ({
-              volunteerId: r.volunteerId,
+              recipientId: r.volunteerId,
               deliveryStatus: DeliveryStatus.PENDING,
             })),
           },
@@ -246,7 +263,7 @@ export function createCommunicationsService(prisma: PrismaClient) {
         include: {
           recipients: {
             include: {
-              volunteer: { select: { fullName: true, email: true } },
+              recipient: { select: { fullName: true, email: true } },
             },
           },
         },
@@ -265,9 +282,9 @@ export function createCommunicationsService(prisma: PrismaClient) {
 
           await prisma.notificationRecipient.update({
             where: {
-              notificationId_volunteerId: {
+              notificationId_recipientId: {
                 notificationId: notification.id,
-                volunteerId: recipient.volunteerId,
+                recipientId: recipient.volunteerId,
               },
             },
             data: {
@@ -280,9 +297,9 @@ export function createCommunicationsService(prisma: PrismaClient) {
           const reason = error instanceof Error ? error.message : 'Failed to send email.';
           await prisma.notificationRecipient.update({
             where: {
-              notificationId_volunteerId: {
+              notificationId_recipientId: {
                 notificationId: notification.id,
-                volunteerId: recipient.volunteerId,
+                recipientId: recipient.volunteerId,
               },
             },
             data: {
@@ -298,7 +315,7 @@ export function createCommunicationsService(prisma: PrismaClient) {
         include: {
           recipients: {
             include: {
-              volunteer: { select: { fullName: true, email: true } },
+              recipient: { select: { fullName: true, email: true } },
             },
           },
         },

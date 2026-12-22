@@ -17,6 +17,7 @@ import { AttendancePage } from '../pages/AttendancePage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { VolunteerHomePage } from '../pages/VolunteerHomePage';
 import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
+import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
+      { path: '/profile', element: <MyProfilePage /> },
 
       {
         element: <VolunteerRoute />,
@@ -48,8 +50,8 @@ export const router = createBrowserRouter([
             element: <VolunteerHomePage />,
           },
           {
-            path: '/volunteer/profile',
-            element: <MyProfilePage />,
+            path: '/volunteer/events',
+            element: <VolunteerShiftsPage />,
           },
         ],
       },
@@ -73,7 +75,6 @@ export const router = createBrowserRouter([
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
-          { path: '/coordinator/profile', element: <MyProfilePage /> },
           {
             path: '/coordinator/events/:id/shifts',
             element: <EventDetailPage />,
