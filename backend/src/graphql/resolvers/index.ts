@@ -9,6 +9,7 @@ import { attendanceResolver } from './attendance.resolver.js';
 import { dashboardResolver } from './dashboard.resolver.js';
 import { qrResolver } from './qr.resolver.js';
 import { communicationsResolver } from './communications.resolver.js';
+import { skillsResolvers } from './skills.resolver.js';
 
 export const resolvers: Resolvers = {
   Query: {
@@ -24,6 +25,7 @@ export const resolvers: Resolvers = {
     ...dashboardResolver.Query,
     ...qrResolver.Query,
     ...communicationsResolver.Query,
+    ...skillsResolvers.Query,
   },
 
   Mutation: {

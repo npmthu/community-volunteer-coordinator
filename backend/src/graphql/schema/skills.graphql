@@ -1,0 +1,8 @@
+type SkillOption {
+  id: Int!
+  name: String!
+}
+
+extend type Query {
+  skills: [SkillOption!]!
+}
