@@ -1,4 +1,4 @@
-﻿import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
+import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { Link } from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
@@ -22,9 +22,20 @@ export function AttendancePage() {
     filterDate,
     filterShift,
     updateFilter,
+    resetFilters,
+    hasFilters,
   } = useAttendance();
 
-  const { isModalOpen, buttonState, session, openModal, closeModal } = useQRCheckIn({
+  const {
+    isModalOpen,
+    buttonState,
+    allowedFromLabel,
+    isDisabled,
+    error: qrError,
+    session,
+    openModal,
+    closeModal,
+  } = useQRCheckIn({
     selectedShift,
   });
 
@@ -80,7 +91,7 @@ export function AttendancePage() {
                 value: filterEvent,
                 onChange: (value) => updateFilter('eventId', value),
                 options: eventOptions,
-                className: 'w-36',
+                className: 'min-w-0 w-1/6 flex-none',
               },
               {
                 key: 'shift',
@@ -92,7 +103,9 @@ export function AttendancePage() {
                 className: 'w-44',
               },
             ]}
-            showReset={false}
+            showReset={hasFilters}
+            onReset={resetFilters}
+            resetIconOnly
           >
             <div className="w-40">
               <Input
@@ -106,10 +119,17 @@ export function AttendancePage() {
 
             <QRCheckInButton
               buttonState={buttonState}
-              allowedFromLabel={selectedShift?.allowedFromLabel}
+              allowedFromLabel={allowedFromLabel}
+              disabled={isDisabled}
               onClick={openModal}
             />
           </SearchFilterBar>
+
+          {qrError && (
+            <p role="alert" className="coordinator-theme mt-2 text-sm text-destructive">
+              {qrError}
+            </p>
+          )}
         </div>
 
         {/* Attendance Statistics */}
