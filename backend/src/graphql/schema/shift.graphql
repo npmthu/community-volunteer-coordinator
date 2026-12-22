@@ -1,3 +1,10 @@
+type ShiftConflict {
+  shiftId: Int!
+  shiftName: String!
+  startTime: String!
+  endTime: String!
+}
+
 type Shift {
   id: Int!
   eventId: Int!
@@ -12,6 +19,9 @@ type Shift {
   signedUpCount: Int!
   slotsLeft: Int!
   viewerSignedUp: Boolean!
+  hasTimeConflict: Boolean!
+  canApply: Boolean!
+  conflictingShifts: [ShiftConflict!]!
 }
 
 type Skill {
@@ -42,9 +52,16 @@ input UpdateShiftInput {
   skillIds: [Int!]
 }
 
+input AvailableShiftsFilterInput {
+  eventId: Int
+  search: String
+  onlyAvailable: Boolean = false
+}
+
 extend type Query {
   shift(id: Int!): Shift
   shifts(eventId: Int!): [Shift!]!
+  availableShifts(filter: AvailableShiftsFilterInput): [Shift!]!
 }
 
 extend type Mutation {
