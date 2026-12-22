@@ -439,6 +439,7 @@ export type AvailableShiftsQueryVariables = Exact<{
 
 
 export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
+
 export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -2335,11 +2336,6 @@ export const AvailableShiftsDocument = gql`
       startTime
       endTime
     }
-export const GetSkillsDocument = gql`
-    query GetSkills {
-  skills {
-    id
-    name
   }
 }
     `;
@@ -2349,10 +2345,6 @@ export const GetSkillsDocument = gql`
  *
  * To run a query within a React component, call `useAvailableShiftsQuery` and pass it any options that fit your needs.
  * When your component renders, `useAvailableShiftsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * __useGetSkillsQuery__
- *
- * To run a query within a React component, call `useGetSkillsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetSkillsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
@@ -2383,6 +2375,25 @@ export type AvailableShiftsQueryHookResult = ReturnType<typeof useAvailableShift
 export type AvailableShiftsLazyQueryHookResult = ReturnType<typeof useAvailableShiftsLazyQuery>;
 export type AvailableShiftsSuspenseQueryHookResult = ReturnType<typeof useAvailableShiftsSuspenseQuery>;
 export type AvailableShiftsQueryResult = Apollo.QueryResult<AvailableShiftsQuery, AvailableShiftsQueryVariables>;
+export const GetSkillsDocument = gql`
+    query GetSkills {
+  skills {
+    id
+    name
+  }
+}
+    `;
+
+/**
+ * __useGetSkillsQuery__
+ *
+ * To run a query within a React component, call `useGetSkillsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSkillsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
  * const { data, loading, error } = useGetSkillsQuery({
  *   variables: {
  *   },

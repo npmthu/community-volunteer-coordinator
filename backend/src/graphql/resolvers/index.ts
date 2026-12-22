@@ -11,6 +11,7 @@ import { qrResolver } from './qr.resolver.js';
 import { communicationsResolver } from './communications.resolver.js';
 import { userProfileResolvers } from './userprofile.resolver.js';
 import { skillsResolvers } from './skills.resolver.js';
+import { volunteersResolver } from './volunteers.resolver.js';
 
 export const resolvers: Resolvers = {
   Query: {
@@ -20,6 +21,7 @@ export const resolvers: Resolvers = {
 
     ...eventsResolver.Query,
     ...directoryResolver.Query,
+    ...volunteersResolver.Query,
     ...authResolver.Query,
     ...schedulesResolver.Query,
     ...attendanceResolver.Query,
@@ -38,6 +40,7 @@ export const resolvers: Resolvers = {
     ...qrResolver.Mutation,
     ...communicationsResolver.Mutation,
     ...userProfileResolvers.Mutation,
+    ...volunteersResolver.Mutation,
   },
 
   Shift: shiftResolvers.Shift,
