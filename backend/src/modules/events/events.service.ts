@@ -133,14 +133,20 @@ export function createEventsService(prisma: PrismaClient) {
 
   return {
     async list(filter?: EventFilterInput, currentUser?: EventActor | null) {
-      const items = await repository.list(filter);
+      const isCoordinator = currentUser?.role === 'COORDINATOR';
+      const repoFilter: EventFilterInput = {
+        ...filter,
+        ...(isCoordinator ? { coordinatorId: currentUser.userId } : {}),
+        ...(!isCoordinator && filter?.status === 'DRAFT' ? { status: undefined } : {}),
+      };
+
+      const items = await repository.list(repoFilter);
       const visibleItems = items.filter((item) => {
         if (item.status !== 'DRAFT') return true;
         return canViewDraft(item.coordinatorId, currentUser);
       });
       return visibleItems.map(serializeEvent);
     },
-
     async search(input: EventSearchInput = {}, actor: EventActor) {
       const filters = parseInput(
         eventSearchSchema,
@@ -161,7 +167,10 @@ export function createEventsService(prisma: PrismaClient) {
         'Invalid event search input.',
       );
 
-      const result = await repository.search(filters, actor.userId);
+      const result = await repository.search(
+        filters,
+        actor.role === 'COORDINATOR' ? { coordinatorId: actor.userId } : undefined,
+      );
       return {
         items: result.items.map(serializeEvent),
         totalCount: result.totalCount,
@@ -174,7 +183,13 @@ export function createEventsService(prisma: PrismaClient) {
     async getById(id: number, currentUser?: EventActor | null) {
       const item = await repository.findById(id);
       if (!item) return null;
-      if (item.status === 'DRAFT' && !canViewDraft(item.coordinatorId, currentUser)) {
+
+      if (currentUser?.role === 'COORDINATOR') {
+        ensureOwner(item.coordinatorId, currentUser, 'view');
+        return serializeEvent(item);
+      }
+
+      if (item.status === 'DRAFT') {
         return null;
       }
       return serializeEvent(item);
