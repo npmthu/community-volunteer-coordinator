@@ -1,0 +1,6 @@
+query GetSkills {
+  skills {
+    id
+    name
+  }
+}

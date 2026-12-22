@@ -412,6 +412,11 @@ export type DeleteShiftMutationVariables = Exact<{
 
 export type DeleteShiftMutation = { deleteShift: boolean };
 
+export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetSkillsQuery = { skills: Array<{ id: number, name: string }> };
+
 export const DashboardTrendFieldsFragmentDoc = gql`
     fragment DashboardTrendFields on DashboardTrendSeries {
   granularity
@@ -2207,3 +2212,46 @@ export function useDeleteShiftMutation(baseOptions?: Apollo.MutationHookOptions<
 export type DeleteShiftMutationHookResult = ReturnType<typeof useDeleteShiftMutation>;
 export type DeleteShiftMutationResult = Apollo.MutationResult<DeleteShiftMutation>;
 export type DeleteShiftMutationOptions = Apollo.BaseMutationOptions<DeleteShiftMutation, DeleteShiftMutationVariables>;
+export const GetSkillsDocument = gql`
+    query GetSkills {
+  skills {
+    id
+    name
+  }
+}
+    `;
+
+/**
+ * __useGetSkillsQuery__
+ *
+ * To run a query within a React component, call `useGetSkillsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSkillsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSkillsQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useGetSkillsQuery(baseOptions?: Apollo.QueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetSkillsQuery, GetSkillsQueryVariables>(GetSkillsDocument, options);
+      }
+export function useGetSkillsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetSkillsQuery, GetSkillsQueryVariables>(GetSkillsDocument, options);
+        }
+// @ts-ignore
+export function useGetSkillsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>): Apollo.UseSuspenseQueryResult<GetSkillsQuery, GetSkillsQueryVariables>;
+export function useGetSkillsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>): Apollo.UseSuspenseQueryResult<GetSkillsQuery | undefined, GetSkillsQueryVariables>;
+export function useGetSkillsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetSkillsQuery, GetSkillsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetSkillsQuery, GetSkillsQueryVariables>(GetSkillsDocument, options);
+        }
+export type GetSkillsQueryHookResult = ReturnType<typeof useGetSkillsQuery>;
+export type GetSkillsLazyQueryHookResult = ReturnType<typeof useGetSkillsLazyQuery>;
+export type GetSkillsSuspenseQueryHookResult = ReturnType<typeof useGetSkillsSuspenseQuery>;
+export type GetSkillsQueryResult = Apollo.QueryResult<GetSkillsQuery, GetSkillsQueryVariables>;
