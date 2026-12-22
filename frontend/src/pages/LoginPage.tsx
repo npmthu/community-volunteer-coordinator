@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { getQRLoginRedirect } from '@/features/attendance/qr-login-redirect';
 import { useDispatch, useSelector } from 'react-redux';
 import { apolloClient } from '../lib/apollo-client';
 import {
@@ -67,10 +68,11 @@ function getErrorMessage(error: unknown): string {
   return 'Unable to sign in. Please try again.';
 }
 
-function getPostLoginPath(role: string): string {
-  return role.trim().toUpperCase() === 'COORDINATOR'
-    ? '/coordinator/homepage'
-    : '/volunteer/homepage';
+function getPostLoginPath(role: string, state: unknown): string {
+  return (
+    getQRLoginRedirect(role, state) ??
+    (role.trim().toUpperCase() === 'COORDINATOR' ? '/coordinator/homepage' : '/volunteer/homepage')
+  );
 }
 
 export function LoginPage() {
@@ -85,6 +87,7 @@ export function LoginPage() {
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
   const { token, user, status } = useSelector(selectAuth);
 
@@ -116,7 +119,7 @@ export function LoginPage() {
         }),
       );
 
-      navigate(getPostLoginPath(payload.user.role), { replace: true });
+      navigate(getPostLoginPath(payload.user.role, location.state), { replace: true });
     } catch (error) {
       setAuthError(getErrorMessage(error));
     } finally {
@@ -196,7 +199,7 @@ export function LoginPage() {
   }
 
   if (token && user) {
-    return <Navigate to={getPostLoginPath(user.role)} replace />;
+    return <Navigate to={getPostLoginPath(user.role, location.state)} replace />;
   }
 
   const busy = isSubmitting || googleSubmitting;
@@ -246,7 +249,7 @@ export function LoginPage() {
         }),
       );
 
-      navigate(getPostLoginPath(me.role), { replace: true });
+      navigate(getPostLoginPath(me.role, location.state), { replace: true });
     } catch (error) {
       dispatch(clearSession());
       await apolloClient.clearStore().catch(() => undefined);

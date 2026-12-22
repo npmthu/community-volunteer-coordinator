@@ -47,3 +47,36 @@ extend type Query {
   myAttendances: [Attendance!]!
   attendanceRoster(eventId: Int, shiftId: Int): [AttendanceRosterEntry!]!
 }
+
+enum ShiftQRStatus {
+  NOT_AVAILABLE
+  AVAILABLE
+  ACTIVE
+  EXPIRED
+  UNAVAILABLE
+}
+
+type ShiftQRState {
+  shiftId: Int!
+  status: ShiftQRStatus!
+  opensAt: String!
+  expiresAt: String!
+  serverTime: String!
+}
+
+type ShiftQRSession {
+  shiftId: Int!
+  token: String!
+  opensAt: String!
+  expiresAt: String!
+  serverTime: String!
+}
+
+extend type Query {
+  shiftQRStatus(shiftId: Int!): ShiftQRState!
+}
+
+extend type Mutation {
+  generateShiftQR(shiftId: Int!): ShiftQRSession!
+  checkInWithQR(token: String!): Attendance!
+}

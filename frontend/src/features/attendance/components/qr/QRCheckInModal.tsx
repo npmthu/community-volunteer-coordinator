@@ -1,6 +1,9 @@
-import { Button } from '@/shared/components/Button';
+import { useEffect, useRef } from 'react';
+import { CalendarDays, Clock, QrCode, X } from 'lucide-react';
 import type { QRCheckInSession } from '../../attendance.types';
 import { QRCheckInProgress } from './QRCheckInProgress';
+import { QRCodeDisplay } from './QRCodeDisplay';
+import { QRCountdown } from './QRCountdown';
 
 interface QRCheckInModalProps {
   isOpen: boolean;
@@ -8,73 +11,129 @@ interface QRCheckInModalProps {
   onClose: () => void;
 }
 
+function formatShiftDate(value: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(value));
+}
+
 export function QRCheckInModal({ isOpen, session, onClose }: QRCheckInModalProps) {
-  if (!isOpen || !session) return null;
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  const isVisible = Boolean(
+    isOpen &&
+    session &&
+    session.status === 'ACTIVE' &&
+    session.remainingSeconds > 0 &&
+    session.qrToken &&
+    session.checkInUrl,
+  );
+
+  useEffect(() => {
+    if (!isVisible) return;
+
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        closeButtonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+
+      if (
+        previousFocus instanceof HTMLElement &&
+        previousFocus.isConnected &&
+        !previousFocus.matches(':disabled')
+      ) {
+        previousFocus.focus();
+      }
+    };
+  }, [isVisible, onClose]);
+
+  if (!isVisible || !session) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="coordinator-theme fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="qr-checkin-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between border-b border-slate-200 pb-3.5">
-          <div>
-            <h2 id="qr-checkin-modal-title" className="text-lg font-bold text-slate-900">
+      <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-sm bg-card text-foreground shadow-lg">
+        <header className="flex items-center justify-between bg-primary px-4 py-3 text-primary-foreground">
+          <div className="flex items-center gap-2">
+            <QrCode className="size-5" aria-hidden="true" />
+
+            <h2 id="qr-checkin-modal-title" className="text-base font-semibold">
               QR Check-in
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">QR check-in session</p>
           </div>
+
           <button
+            ref={closeButtonRef}
             type="button"
+            aria-label="Close QR check-in"
             onClick={onClose}
-            className="rounded-lg px-2.5 py-1 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className="rounded-sm p-1 transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary-foreground"
           >
-            Close
+            <X className="size-5" aria-hidden="true" />
           </button>
-        </div>
+        </header>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <div className="text-xs text-slate-500">Event</div>
-            <div className="font-semibold text-slate-800">{session.eventName}</div>
-          </div>
+        <div className="space-y-3 p-4">
+          <section className="space-y-1 text-center">
+            <h3 className="break-words text-lg leading-snug font-semibold text-primary">
+              {session.eventName}
+            </h3>
 
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <div className="text-xs text-slate-500">Shift</div>
-            <div className="font-semibold text-slate-800">{session.shiftName}</div>
-          </div>
+            <p className="break-words text-sm text-muted-foreground">{session.shiftName}</p>
 
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <div className="text-xs text-slate-500">Date & Shift Time</div>
-            <div className="font-medium text-slate-800">
-              {session.shiftDate} · {session.startTime}–{session.endTime}
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <CalendarDays className="size-3.5" aria-hidden="true" />
+                {formatShiftDate(session.shiftDate)}
+              </span>
+
+              <span className="flex items-center gap-1">
+                <Clock className="size-3.5" aria-hidden="true" />
+                {session.startTime} - {session.endTime}
+              </span>
             </div>
-          </div>
+          </section>
 
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <div className="text-xs text-slate-500">Check-in Window</div>
-            <div className="font-medium text-slate-800">From {session.allowedFromLabel}</div>
-          </div>
-        </div>
+          <QRCodeDisplay qrToken={session.qrToken} checkInUrl={session.checkInUrl} />
 
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-sm text-amber-800">
-          QR check-in is currently unavailable because the Backend QR Session API has not been
-          integrated yet.
-        </div>
-
-        <div className="mt-4">
-          <QRCheckInProgress
-            checkedIn={session.totalCheckedIn}
-            totalAssigned={session.totalAssigned}
+          <QRCountdown
+            remainingSeconds={session.remainingSeconds}
+            expiresAt={session.expiresAt}
+            isActive
           />
-        </div>
 
-        <div className="mt-5 flex justify-end border-t border-slate-200 pt-3.5">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Close
-          </Button>
+          <div className="border-t border-border pt-3">
+            <QRCheckInProgress
+              checkedIn={session.totalCheckedIn}
+              totalAssigned={session.totalAssigned}
+            />
+          </div>
         </div>
       </div>
     </div>
