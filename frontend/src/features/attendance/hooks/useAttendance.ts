@@ -13,6 +13,7 @@ import type { GetShiftsQuery, GetShiftsQueryVariables } from '@/generated/graphq
 import {
   ALL,
   getFilterOptions,
+  rankAttendanceSearch,
   resetAttendanceParams,
   updateAttendanceParams,
 } from '../attendance.filters';
@@ -188,7 +189,7 @@ export function useAttendance() {
   };
 
   return {
-    records: filteredRecords,
+    records: rankAttendanceSearch(filteredRecords, searchText),
     loading: eventsQuery.loading || rosterQuery.loading || shiftsLoading,
     error: (eventsQuery.error ?? rosterQuery.error)?.message ?? shiftsError,
     stats,

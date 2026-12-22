@@ -151,3 +151,30 @@ export function getFilterOptions(
     selectedShift: available.find((shift) => String(shift.shiftId) === filterShift) ?? null,
   };
 }
+
+function getNameSearchRank(name: string, keyword: string): number {
+  const normalizedName = name.toLowerCase();
+  const words = normalizedName.split(/\s+/);
+
+  if (normalizedName === keyword) return 0;
+  if (words[0] === keyword) return 1;
+  if (normalizedName.startsWith(keyword)) return 2;
+  if (words.includes(keyword)) return 3;
+  if (words.some((word) => word.startsWith(keyword))) return 4;
+
+  return 5;
+}
+
+export function rankAttendanceSearch<T extends { volunteerName: string }>(
+  records: T[],
+  searchText: string,
+): T[] {
+  const keyword = searchText.trim().toLowerCase();
+
+  if (!keyword) return records;
+
+  return [...records].sort(
+    (a, b) =>
+      getNameSearchRank(a.volunteerName, keyword) - getNameSearchRank(b.volunteerName, keyword),
+  );
+}
