@@ -70,7 +70,7 @@ export function AttendancePage() {
       <div className="mx-auto max-w-6xl px-6 pt-5">
         <div className="mb-5">
           <Link
-            to="/"
+            to="/coordinator/homepage"
             className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
           >
             ← Back to Home
