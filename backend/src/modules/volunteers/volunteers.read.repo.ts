@@ -36,7 +36,7 @@ export function createVolunteersReadRepository(prisma: PrismaClient) {
     volunteerSkills: {
       select: { skill: { select: { id: true, skillName: true } } },
     },
-    managedVolunteers: {
+    managingCoordinators: {
       where: { coordinatorId },
       select: { coordinatorId: true },
     },
@@ -56,22 +56,24 @@ export function createVolunteersReadRepository(prisma: PrismaClient) {
     },
   });
 
-  const buildMyVolunteersScope = (coordinatorId: number): Prisma.UserWhereInput => ({
-    OR: [
-      { managedVolunteers: { some: { coordinatorId } } },
-      {
-        schedules: {
-          some: {
-            isAssigned: true,
-            shift: {
-              event: {
-                coordinatorId,
-                status: { in: ACTIVE_SCHEDULE_EVENT_STATUSES },
-              },
-            },
+  const buildScheduleRelationshipScope = (coordinatorId: number): Prisma.UserWhereInput => ({
+    schedules: {
+      some: {
+        isAssigned: true,
+        shift: {
+          event: {
+            coordinatorId,
+            status: { in: ACTIVE_SCHEDULE_EVENT_STATUSES },
           },
         },
       },
+    },
+  });
+
+  const buildMyVolunteersScope = (coordinatorId: number): Prisma.UserWhereInput => ({
+    OR: [
+      { managingCoordinators: { some: { coordinatorId } } },
+      buildScheduleRelationshipScope(coordinatorId),
     ],
   });
 
@@ -143,6 +145,30 @@ export function createVolunteersReadRepository(prisma: PrismaClient) {
 
     findAllVolunteers: (coordinatorId: number, input: VolunteerListInput) =>
       paginate(buildBaseWhere(input), coordinatorId, input),
+
+    async isInMyVolunteers(coordinatorId: number, volunteerId: number) {
+      const count = await prisma.user.count({
+        where: {
+          id: volunteerId,
+          role: 'VOLUNTEER',
+          ...buildMyVolunteersScope(coordinatorId),
+        },
+      });
+
+      return count > 0;
+    },
+
+    async hasScheduleRelationship(coordinatorId: number, volunteerId: number) {
+      const count = await prisma.user.count({
+        where: {
+          id: volunteerId,
+          role: 'VOLUNTEER',
+          ...buildScheduleRelationshipScope(coordinatorId),
+        },
+      });
+
+      return count > 0;
+    },
 
     findVolunteerById: (volunteerId: number, coordinatorId: number) =>
       prisma.user.findFirst({

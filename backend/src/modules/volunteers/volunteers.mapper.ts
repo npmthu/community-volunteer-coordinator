@@ -15,7 +15,7 @@ export interface VolunteerRow {
   status: UserStatus;
   isAvailable: boolean | null;
   volunteerSkills: Array<{ skill: { id: number; skillName: string } }>;
-  managedVolunteers: Array<{ coordinatorId: number }>;
+  managingCoordinators: Array<{ coordinatorId: number }>;
   schedules: Array<{
     isAssigned: boolean;
     shift: { event: { coordinatorId: number; status: EventStatus } };
@@ -34,7 +34,7 @@ function toVolunteerGender(gender: UserGender | null): VolunteerGender | null {
 }
 
 export function mapVolunteerListItem(row: VolunteerRow, coordinatorId: number) {
-  const hasDirectRelationship = row.managedVolunteers.some(
+  const hasDirectRelationship = row.managingCoordinators.some(
     (m) => m.coordinatorId === coordinatorId,
   );
   const hasScheduleRelationship = row.schedules.some(
@@ -57,8 +57,8 @@ export function mapVolunteerListItem(row: VolunteerRow, coordinatorId: number) {
     isAvailable: row.isAvailable ?? false,
     hasDirectRelationship,
     hasScheduleRelationship,
-    canRemove: hasDirectRelationship,
-    canAddExisting: row.status === 'ACTIVE' && !hasDirectRelationship,
+    canRemove: hasDirectRelationship && !hasScheduleRelationship,
+    canAddExisting: row.status === 'ACTIVE' && !hasDirectRelationship && !hasScheduleRelationship,
   };
 }
 
