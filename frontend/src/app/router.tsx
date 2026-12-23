@@ -14,6 +14,7 @@ import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
+import { VolunteersPage } from '../pages/VolunteersPage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { VolunteerHomePage } from '../pages/VolunteerHomePage';
 import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
@@ -74,6 +75,7 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/volunteers', element: <VolunteersPage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
           {
             path: '/coordinator/events/:id/shifts',
