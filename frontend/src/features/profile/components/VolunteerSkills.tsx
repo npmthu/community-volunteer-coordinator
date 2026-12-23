@@ -91,13 +91,31 @@ export function VolunteerSkills({
         Skills
       </h3>
 
-      <Combobox
-        options={skills}
-        selectedIds={selectedIds}
-        onToggle={onToggle}
-        placeholder="Select your skills..."
-        emptyMessage="No available skills now"
-      />
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Loading available skills...</p>
+      ) : error ? (
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-red-600" role="alert">
+            Unable to load skills.
+          </p>
+          {onRetry && (
+            <Button type="button" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : skills.length === 0 ? (
+        <p className="text-sm italic text-gray-400">
+          No available skills now
+        </p>
+      ) : (
+        <Combobox
+          options={skills}
+          selectedIds={selectedIds}
+          onToggle={onToggle}
+          placeholder="Select your skills..."
+        />
+      )}
 
       <p className="text-xs text-muted-foreground">
         {selectedIds.length} skill

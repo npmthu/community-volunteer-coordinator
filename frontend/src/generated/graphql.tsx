@@ -157,6 +157,21 @@ export type UpdateShiftInput = {
   startTime?: string | null | undefined;
 };
 
+export type UpdateUserProfileInput = {
+  dateOfBirth?: string | null | undefined;
+  fullName?: string | null | undefined;
+  gender?: UserProfileGender | null | undefined;
+  isAvailable?: boolean | null | undefined;
+  location?: string | null | undefined;
+  phone?: string | null | undefined;
+  skillIds?: Array<number> | null | undefined;
+};
+
+export type UserProfileGender =
+  | 'FEMALE'
+  | 'MALE'
+  | 'OTHER';
+
 export type UserRole =
   | 'COORDINATOR'
   | 'VOLUNTEER';
@@ -346,6 +361,18 @@ export type HealthQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type HealthQuery = { health: { status: string } };
 
+export type MeProfileQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MeProfileQuery = { meProfile: { id: number, fullName: string, email: string, phone: string | null, role: string, skills: Array<{ id: number, name: string }> } };
+
+export type UpdateUserProfileMutationVariables = Exact<{
+  input: UpdateUserProfileInput;
+}>;
+
+
+export type UpdateUserProfileMutation = { updateUserProfile: { id: number, fullName: string, email: string, phone: string | null, role: string, skills: Array<{ id: number, name: string }> } };
+
 export type GetSchedulesQueryVariables = Exact<{
   shiftId?: number | null | undefined;
   volunteerId?: number | null | undefined;
@@ -439,6 +466,7 @@ export type AvailableShiftsQueryVariables = Exact<{
 
 
 export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
+
 export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -1743,6 +1771,97 @@ export type HealthQueryHookResult = ReturnType<typeof useHealthQuery>;
 export type HealthLazyQueryHookResult = ReturnType<typeof useHealthLazyQuery>;
 export type HealthSuspenseQueryHookResult = ReturnType<typeof useHealthSuspenseQuery>;
 export type HealthQueryResult = Apollo.QueryResult<HealthQuery, HealthQueryVariables>;
+export const MeProfileDocument = gql`
+    query MeProfile {
+  meProfile {
+    id
+    fullName
+    email
+    phone
+    role
+    skills {
+      id
+      name
+    }
+  }
+}
+    `;
+
+/**
+ * __useMeProfileQuery__
+ *
+ * To run a query within a React component, call `useMeProfileQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMeProfileQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMeProfileQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useMeProfileQuery(baseOptions?: Apollo.QueryHookOptions<MeProfileQuery, MeProfileQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<MeProfileQuery, MeProfileQueryVariables>(MeProfileDocument, options);
+      }
+export function useMeProfileLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<MeProfileQuery, MeProfileQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<MeProfileQuery, MeProfileQueryVariables>(MeProfileDocument, options);
+        }
+// @ts-ignore
+export function useMeProfileSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<MeProfileQuery, MeProfileQueryVariables>): Apollo.UseSuspenseQueryResult<MeProfileQuery, MeProfileQueryVariables>;
+export function useMeProfileSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<MeProfileQuery, MeProfileQueryVariables>): Apollo.UseSuspenseQueryResult<MeProfileQuery | undefined, MeProfileQueryVariables>;
+export function useMeProfileSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<MeProfileQuery, MeProfileQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<MeProfileQuery, MeProfileQueryVariables>(MeProfileDocument, options);
+        }
+export type MeProfileQueryHookResult = ReturnType<typeof useMeProfileQuery>;
+export type MeProfileLazyQueryHookResult = ReturnType<typeof useMeProfileLazyQuery>;
+export type MeProfileSuspenseQueryHookResult = ReturnType<typeof useMeProfileSuspenseQuery>;
+export type MeProfileQueryResult = Apollo.QueryResult<MeProfileQuery, MeProfileQueryVariables>;
+export const UpdateUserProfileDocument = gql`
+    mutation UpdateUserProfile($input: UpdateUserProfileInput!) {
+  updateUserProfile(input: $input) {
+    id
+    fullName
+    email
+    phone
+    role
+    skills {
+      id
+      name
+    }
+  }
+}
+    `;
+export type UpdateUserProfileMutationFn = Apollo.MutationFunction<UpdateUserProfileMutation, UpdateUserProfileMutationVariables>;
+
+/**
+ * __useUpdateUserProfileMutation__
+ *
+ * To run a mutation, you first call `useUpdateUserProfileMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateUserProfileMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateUserProfileMutation, { data, loading, error }] = useUpdateUserProfileMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateUserProfileMutation(baseOptions?: Apollo.MutationHookOptions<UpdateUserProfileMutation, UpdateUserProfileMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<UpdateUserProfileMutation, UpdateUserProfileMutationVariables>(UpdateUserProfileDocument, options);
+      }
+export type UpdateUserProfileMutationHookResult = ReturnType<typeof useUpdateUserProfileMutation>;
+export type UpdateUserProfileMutationResult = Apollo.MutationResult<UpdateUserProfileMutation>;
+export type UpdateUserProfileMutationOptions = Apollo.BaseMutationOptions<UpdateUserProfileMutation, UpdateUserProfileMutationVariables>;
 export const GetSchedulesDocument = gql`
     query GetSchedules($shiftId: Int, $volunteerId: Int, $isAssigned: Boolean) {
   schedules(shiftId: $shiftId, volunteerId: $volunteerId, isAssigned: $isAssigned) {
@@ -2335,11 +2454,6 @@ export const AvailableShiftsDocument = gql`
       startTime
       endTime
     }
-export const GetSkillsDocument = gql`
-    query GetSkills {
-  skills {
-    id
-    name
   }
 }
     `;
@@ -2349,10 +2463,6 @@ export const GetSkillsDocument = gql`
  *
  * To run a query within a React component, call `useAvailableShiftsQuery` and pass it any options that fit your needs.
  * When your component renders, `useAvailableShiftsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * __useGetSkillsQuery__
- *
- * To run a query within a React component, call `useGetSkillsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetSkillsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
@@ -2383,6 +2493,25 @@ export type AvailableShiftsQueryHookResult = ReturnType<typeof useAvailableShift
 export type AvailableShiftsLazyQueryHookResult = ReturnType<typeof useAvailableShiftsLazyQuery>;
 export type AvailableShiftsSuspenseQueryHookResult = ReturnType<typeof useAvailableShiftsSuspenseQuery>;
 export type AvailableShiftsQueryResult = Apollo.QueryResult<AvailableShiftsQuery, AvailableShiftsQueryVariables>;
+export const GetSkillsDocument = gql`
+    query GetSkills {
+  skills {
+    id
+    name
+  }
+}
+    `;
+
+/**
+ * __useGetSkillsQuery__
+ *
+ * To run a query within a React component, call `useGetSkillsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSkillsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
  * const { data, loading, error } = useGetSkillsQuery({
  *   variables: {
  *   },

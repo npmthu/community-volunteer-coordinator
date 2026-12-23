@@ -12,6 +12,7 @@ interface PersonalInformationProps {
   draftPhone: string;
   onFullNameChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
+  phoneError?: string | null;
 }
 
 export function PersonalInformation({
@@ -24,6 +25,7 @@ export function PersonalInformation({
   draftPhone,
   onFullNameChange,
   onPhoneChange,
+  phoneError,
 }: PersonalInformationProps) {
   const renderValue = (value: string) =>
     value.trim() ? (
@@ -69,12 +71,24 @@ export function PersonalInformation({
               id="profile-phone"
               value={draftPhone}
               placeholder="Enter your phone number"
+              type="tel"
+              error={!!phoneError}
+              aria-invalid={!!phoneError}
+              aria-describedby={phoneError ? 'profile-phone-error' : undefined}
               onChange={(event) =>
                 onPhoneChange(event.target.value)
               }
             />
+            {phoneError && (
+              <p
+                id="profile-phone-error"
+                className="text-sm text-red-600"
+                role="alert"
+              >
+                {phoneError}
+              </p>
+            )}
           </div>
-
           <div className="space-y-2">
             <Label htmlFor="profile-email">Email Address</Label>
             <Input
