@@ -123,3 +123,21 @@ mutation UpdateSchedule($volunteerId: Int!, $shiftId: Int!, $input: UpdateSchedu
 mutation DeleteSchedule($volunteerId: Int!, $shiftId: Int!) {
   deleteSchedule(volunteerId: $volunteerId, shiftId: $shiftId)
 }
+
+mutation SignUpForShift($shiftId: Int!) {
+  signUpForShift(shiftId: $shiftId) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+  }
+}
+
+mutation CancelSignup($shiftId: Int!, $note: String) {
+  cancelSignup(shiftId: $shiftId, note: $note) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+  }
+}

@@ -30,26 +30,53 @@ type Attendance {
   shift: AttendanceShift
 }
 
-input CreateAttendanceInput {
+type AttendanceRosterEntry {
   volunteerId: Int!
   shiftId: Int!
-  status: AttendanceStatus = PENDING
+  eventTitle: String!
   checkinTime: String
-}
-
-input UpdateAttendanceInput {
-  status: AttendanceStatus
-  checkinTime: String
+  status: AttendanceStatus!
+  hasAttendanceRecord: Boolean!
+  volunteer: AttendanceVolunteer!
+  shift: AttendanceShift!
 }
 
 extend type Query {
   attendances(shiftId: Int, volunteerId: Int, status: AttendanceStatus): [Attendance!]!
   attendance(volunteerId: Int!, shiftId: Int!): Attendance
   myAttendances: [Attendance!]!
+  attendanceRoster(eventId: Int, shiftId: Int): [AttendanceRosterEntry!]!
+}
+
+enum ShiftQRStatus {
+  NOT_AVAILABLE
+  AVAILABLE
+  ACTIVE
+  EXPIRED
+  UNAVAILABLE
+}
+
+type ShiftQRState {
+  shiftId: Int!
+  status: ShiftQRStatus!
+  opensAt: String!
+  expiresAt: String!
+  serverTime: String!
+}
+
+type ShiftQRSession {
+  shiftId: Int!
+  token: String!
+  opensAt: String!
+  expiresAt: String!
+  serverTime: String!
+}
+
+extend type Query {
+  shiftQRStatus(shiftId: Int!): ShiftQRState!
 }
 
 extend type Mutation {
-  createAttendance(input: CreateAttendanceInput!): Attendance!
-  updateAttendance(volunteerId: Int!, shiftId: Int!, input: UpdateAttendanceInput!): Attendance!
-  deleteAttendance(volunteerId: Int!, shiftId: Int!): Boolean!
+  generateShiftQR(shiftId: Int!): ShiftQRSession!
+  checkInWithQR(token: String!): Attendance!
 }

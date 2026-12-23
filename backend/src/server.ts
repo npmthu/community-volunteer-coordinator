@@ -16,11 +16,14 @@ const typeDefs = [
   readFileSync(fileURLToPath(new URL('health.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('events.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('volunteers.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('skills.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('shift.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('auth.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('schedules.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('attendance.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('dashboard.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('communications.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('userprofile.graphql', schemaDirectory)), 'utf8'),
 ];
 
 const apollo = new ApolloServer<GraphQLContext>({

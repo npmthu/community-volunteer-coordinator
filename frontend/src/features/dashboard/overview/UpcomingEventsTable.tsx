@@ -117,7 +117,7 @@ export function UpcomingEventsTable({
                 >
                   <td className="rounded-l-sm px-3 py-2.5">
                     <Link
-                      to={`/events/${event.eventId}`}
+                      to={`/coordinator/events/${event.eventId}`}
                       className="font-semibold text-foreground hover:text-primary hover:underline"
                     >
                       {event.title}
@@ -152,7 +152,7 @@ export function UpcomingEventsTable({
                   <td className="rounded-r-sm px-3 py-2.5 text-center">
                     <Button asChild variant="ghost" size="icon" className="rounded-md text-primary">
                       <Link
-                        to={`/events/${event.eventId}`}
+                        to={`/coordinator/events/${event.eventId}`}
                         aria-label={`View ${event.title}`}
                         title="View event details"
                       >

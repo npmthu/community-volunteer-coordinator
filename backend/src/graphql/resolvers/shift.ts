@@ -1,4 +1,4 @@
-import type { Resolvers, Shift } from '../../generated/resolver-types.js';
+import type { Resolvers, Shift, ShiftConflict } from '../../generated/resolver-types.js';
 import { createShiftsService } from '../../modules/shifts/shifts.service.js';
 import { fromDbDate, fromDbTime } from '../../modules/shifts/shifts.time.js';
 
@@ -12,6 +12,12 @@ type DbShift = {
   quota: number;
   description: string | null;
   expRequired: boolean;
+  signedUpCount?: number;
+  slotsLeft?: number;
+  viewerSignedUp?: boolean;
+  hasTimeConflict?: boolean;
+  canApply?: boolean;
+  conflictingShifts?: ShiftConflict[];
 };
 
 function mapShift(shift: DbShift): Shift {
@@ -26,9 +32,12 @@ function mapShift(shift: DbShift): Shift {
     description: shift.description,
     expRequired: shift.expRequired,
     requiredSkills: [],
-    signedUpCount: 0,
-    slotsLeft: Math.max(shift.quota, 0),
-    viewerSignedUp: false,
+    signedUpCount: shift.signedUpCount ?? 0,
+    slotsLeft: shift.slotsLeft ?? Math.max(shift.quota, 0),
+    viewerSignedUp: shift.viewerSignedUp ?? false,
+    hasTimeConflict: shift.hasTimeConflict ?? false,
+    canApply: shift.canApply ?? false,
+    conflictingShifts: shift.conflictingShifts ?? [],
   };
 }
 
@@ -41,6 +50,10 @@ export const shiftResolvers: Resolvers = {
     shifts: (_parent, args, context) =>
       createShiftsService(context.prisma)
         .listShifts(args.eventId, context)
+        .then((shifts) => shifts.map(mapShift)),
+    availableShifts: (_parent, args, context) =>
+      createShiftsService(context.prisma)
+        .listAvailableShiftsForVolunteer(args.filter ?? undefined, context)
         .then((shifts) => shifts.map(mapShift)),
   },
   Mutation: {

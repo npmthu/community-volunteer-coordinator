@@ -5,6 +5,7 @@ export interface EventFilterInput {
   status?: EventStatus | null;
   categoryId?: number | null;
   location?: string | null;
+  coordinatorId?: number;
 }
 
 export interface CreateEventRecordInput {
@@ -58,6 +59,7 @@ export function createEventsRepository(prisma: PrismaClient) {
     list(filter?: EventFilterInput) {
       return prisma.event.findMany({
         where: {
+          ...(filter?.coordinatorId !== undefined ? { coordinatorId: filter.coordinatorId } : {}),
           ...(filter?.status ? { status: filter.status } : {}),
           ...(filter?.categoryId ? { categoryId: filter.categoryId } : {}),
           ...(filter?.location
@@ -69,12 +71,13 @@ export function createEventsRepository(prisma: PrismaClient) {
       });
     },
 
-    async search(input: EventSearch, viewerCoordinatorId: number) {
-      const andClauses: Prisma.EventWhereInput[] = [
-        {
-          OR: [{ status: { not: 'DRAFT' } }, { coordinatorId: viewerCoordinatorId }],
-        },
-      ];
+    async search(input: EventSearch, scope?: { coordinatorId?: number }) {
+      const andClauses: Prisma.EventWhereInput[] = [];
+      if (scope?.coordinatorId !== undefined) {
+        andClauses.push({ coordinatorId: scope.coordinatorId });
+      } else {
+        andClauses.push({ status: { not: 'DRAFT' } });
+      }
       if (input.search) {
         andClauses.push({
           OR: [

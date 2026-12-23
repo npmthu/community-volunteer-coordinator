@@ -44,16 +44,14 @@ describe('events search & visibility', () => {
         sortField: 'START_DATE',
         sortDirection: 'DESC',
       },
-      10,
+      { coordinatorId: 10 },
     );
 
     expect(result.totalCount).toBe(25);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          AND: expect.arrayContaining([
-            { OR: [{ status: { not: 'DRAFT' } }, { coordinatorId: 10 }] },
-          ]),
+          AND: expect.arrayContaining([{ coordinatorId: 10 }]),
           status: 'UPCOMING',
           categoryId: 2,
           location: { contains: 'Thu Duc', mode: 'insensitive' },
@@ -110,16 +108,23 @@ describe('events search & visibility', () => {
     const upcoming = makeEventRecord({ id: 3, coordinatorId: 99, status: 'UPCOMING' });
     const prisma = {
       event: {
-        findMany: vi.fn().mockResolvedValue([ownDraft, otherDraft, upcoming]),
+        findMany: vi
+          .fn()
+          .mockImplementation(async (args?: { where?: { coordinatorId?: number } }) => {
+            const rows = [ownDraft, otherDraft, upcoming];
+            const coordId = args?.where?.coordinatorId;
+            return coordId !== undefined ? rows.filter((r) => r.coordinatorId === coordId) : rows;
+          }),
         findUnique: vi.fn().mockResolvedValue(otherDraft),
       },
     } as unknown as PrismaClient;
 
     const service = createEventsService(prisma);
     const listResult = await service.list(undefined, { userId: 10, role: 'COORDINATOR' });
-    expect(listResult.map((e) => e.id)).toEqual([1, 3]);
+    expect(listResult.map((e) => e.id)).toEqual([1]);
 
-    const draftResult = await service.getById(2, { userId: 10, role: 'COORDINATOR' });
-    expect(draftResult).toBeNull();
+    await expect(service.getById(2, { userId: 10, role: 'COORDINATOR' })).rejects.toThrow(
+      'You can only view your own events.',
+    );
   });
 });

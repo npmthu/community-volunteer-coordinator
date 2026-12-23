@@ -54,6 +54,99 @@ type VolunteerPage {
   hasMore: Boolean!
 }
 
+# --- CVC-83: Coordinator Volunteer Management ---
+
+input VolunteerListInput {
+  search: String
+  location: String
+  skillId: Int
+  accountStatus: VolunteerStatus
+  page: Int = 1
+  pageSize: Int = 10
+}
+
+input CreateVolunteerInput {
+  fullName: String!
+  email: String!
+  phone: String
+  dateOfBirth: String
+  gender: VolunteerGender
+  location: String
+  skillIds: [Int!]
+}
+
+type VolunteerTabCounts {
+  myVolunteersCount: Int!
+  allVolunteersCount: Int!
+}
+
+type VolunteerListItem {
+  id: Int!
+  fullName: String!
+  location: String
+  skills: [VolunteerSkill!]!
+  accountStatus: VolunteerStatus!
+  isAvailable: Boolean!
+  hasDirectRelationship: Boolean!
+  hasScheduleRelationship: Boolean!
+  canRemove: Boolean!
+  canAddExisting: Boolean!
+}
+
+type VolunteerListPage {
+  items: [VolunteerListItem!]!
+  totalCount: Int!
+  page: Int!
+  pageSize: Int!
+  totalPages: Int!
+  tabCounts: VolunteerTabCounts!
+}
+
+type VolunteerPrivateProfile {
+  email: String!
+  phoneNumber: String
+  dateOfBirth: String
+  gender: VolunteerGender
+}
+
+type VolunteerProfile {
+  id: Int!
+  fullName: String!
+  location: String
+  skills: [VolunteerSkill!]!
+  accountStatus: VolunteerStatus!
+  isAvailable: Boolean!
+  hasDirectRelationship: Boolean!
+  hasScheduleRelationship: Boolean!
+  canRemove: Boolean!
+  canAddExisting: Boolean!
+  canViewPrivateProfile: Boolean!
+  privateProfile: VolunteerPrivateProfile
+}
+
+type VolunteerFilterOptions {
+  locations: [String!]!
+  skills: [VolunteerSkill!]!
+}
+
+type VolunteerMutationResult {
+  success: Boolean!
+  message: String!
+  volunteerId: Int
+  stillInMyVolunteers: Boolean!
+  emailSent: Boolean
+}
+
 extend type Query {
   volunteers(filter: VolunteerFilter, page: PageInput, sort: VolunteerSort): VolunteerPage!
+  myVolunteers(input: VolunteerListInput): VolunteerListPage!
+  allVolunteers(input: VolunteerListInput): VolunteerListPage!
+  volunteerProfile(volunteerId: Int!): VolunteerProfile!
+  volunteerFilterOptions: VolunteerFilterOptions!
+}
+
+extend type Mutation {
+  createVolunteer(input: CreateVolunteerInput!): VolunteerMutationResult!
+  addExistingVolunteer(volunteerId: Int!): VolunteerMutationResult!
+  removeVolunteer(volunteerId: Int!): VolunteerMutationResult!
 }

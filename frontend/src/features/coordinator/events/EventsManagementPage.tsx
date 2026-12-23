@@ -495,7 +495,7 @@ export function EventsManagementPage() {
               >
                 <div className="min-w-0">
                   <Link
-                    to={`/events/${event.id}`}
+                    to={`/coordinator/events/${event.id}/shifts`}
                     className="block truncate text-sm font-bold text-[#243026] transition hover:text-[#3F5139]"
                   >
                     {event.title}
