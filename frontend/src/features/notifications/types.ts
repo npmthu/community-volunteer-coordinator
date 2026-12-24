@@ -1,4 +1,4 @@
-export type NotificationCategory = 'EVENTS' | 'SHIFTS' | 'ATTENDANCE' | 'COMMUNICATIONS' | 'SYSTEM';
+export type NotificationCategory = 'EVENT' | 'SHIFT' | 'ATTENDANCE' | 'COMMUNICATION' | 'SYSTEM';
 
 export type NotificationFilterTab = 'ALL' | 'UNREAD';
 
