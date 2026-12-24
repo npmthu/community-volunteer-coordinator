@@ -1,7 +1,6 @@
 import { Bell, ChevronDown, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { HEADER_UI } from '../../theme/uiSchema';
 import logo from '../../assets/logo.svg';
 import { UserAvatar } from './UserAvatar';
 
@@ -49,39 +48,46 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
   }
 
   return (
-    <header className={HEADER_UI.bar}>
-      <nav className={HEADER_UI.nav}>
-        <div className={HEADER_UI.brandGroup}>
-          <NavLink to="/volunteer/homepage" className={HEADER_UI.brandLink}>
-            <img src={logo} alt="CoordiNet logo" className={HEADER_UI.logo} />
-            <span className={HEADER_UI.brand}>CoordiNet</span>
+    <header className="sticky top-0 z-50 border-b border-slate-700 bg-[#18251D] text-white shadow-lg">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-3">
+        <div className="flex min-w-0 items-center gap-6">
+          <NavLink
+            to="/volunteer/homepage"
+            className="flex shrink-0 items-center gap-2 text-lg font-bold text-white"
+          >
+            <img src={logo} alt="CoordiNet logo" className="h-8 w-8 object-contain" />
+            <span>CoordiNet</span>
           </NavLink>
+
+          <div className="hidden items-center gap-5 lg:flex">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `text-sm transition ${
+                    isActive ? 'font-semibold text-white' : 'text-slate-300 hover:text-white'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
         </div>
 
-        <div className={HEADER_UI.navList}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `${HEADER_UI.navItem} ${isActive ? HEADER_UI.navItemActive : ''}`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-
-        <div className={HEADER_UI.actionGroup}>
+        <div className="flex shrink-0 items-center gap-4">
           <button
             type="button"
             aria-label="Notifications"
-            className={HEADER_UI.iconButton}
+            className="rounded-full p-2 text-yellow-300 transition hover:bg-white/10"
           >
             <Bell className="h-5 w-5" />
           </button>
 
-          <span className={HEADER_UI.greeting}>Hello, {displayName}</span>
+          <span className="hidden text-sm font-medium text-white md:inline">
+            Hello, {displayName}
+          </span>
 
           <div className="relative" ref={dropdownRef}>
             <button
@@ -90,7 +96,7 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
               aria-expanded={isOpen}
               aria-haspopup="menu"
               aria-label="Open account menu"
-              className="flex items-center gap-1 rounded-full p-1 transition hover:bg-[#E1EBDD]/50"
+              className="flex items-center gap-1 rounded-full p-1 transition hover:bg-white/10"
             >
               <UserAvatar name={user.fullName} avatarUrl={user.avatarUrl} size="xs" />
 
@@ -100,39 +106,38 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
             </button>
 
             {isOpen && (
-              <div role="menu" className={HEADER_UI.accountPopup}>
-                <div className="border-b border-slate-100 px-3 py-2">
-                  <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
+              <div
+                role="menu"
+                className="absolute right-0 z-50 mt-2 w-60 rounded-2xl bg-white p-2 text-slate-800 shadow-xl"
+              >
+                <div className="rounded-xl bg-slate-50 px-3 py-2">
+                  <p className="truncate text-sm font-bold">{displayName}</p>
+
                   {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
-                  <span
-                    className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${HEADER_UI.roleBadge}`}
-                  >
+
+                  <span className="mt-2 inline-flex rounded-full bg-[#E1EBDD] px-2 py-1 text-[10px] font-bold uppercase text-[#3D552C]">
                     {role}
                   </span>
                 </div>
 
-                <div className="pt-1">
-                  <Link
-                    role="menuitem"
-                    to="/profile"
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    <User className="h-4 w-4" />
-                    Profile
-                  </Link>
+                <Link
+                  to="/profile"
+                  onClick={() => setIsOpen(false)}
+                  className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-100"
+                >
+                  <User className="h-4 w-4" />
+                  Profile
+                </Link>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleLogout}
-                    disabled={isSigningOut}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    {isSigningOut ? 'Signing out...' : 'Sign out'}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isSigningOut}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {isSigningOut ? 'Logging out...' : 'Logout'}
+                </button>
               </div>
             )}
           </div>
