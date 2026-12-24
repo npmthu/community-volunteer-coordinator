@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppNotification, NotificationsDataSource, NotificationToastItem } from './types';
-
-const MAX_POPOVER_ITEMS = 10;
+import { MAX_POPOVER_ITEMS } from '../../constants/notifications';
 const MAX_TOASTS = 3;
 
 export interface UseNotificationsOptions {
