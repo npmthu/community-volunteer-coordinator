@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { NotificationsPage } from '@/pages/NotificationsPage';
-import { navigateToUrl } from './navigation';
+import { navigateToUrl } from '@/app/router';
 import { useNotifications } from './useNotifications';
 
 export function NotificationsPageRoute() {

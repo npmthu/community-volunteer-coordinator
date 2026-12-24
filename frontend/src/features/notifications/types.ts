@@ -19,21 +19,10 @@ export interface NotificationToastItem {
   notification: AppNotification;
 }
 
-export interface NotificationsHistoryParams {
-  category?: NotificationCategory | 'ALL';
-  unreadOnly?: boolean;
-  search?: string;
-  fromDate?: string;
-  toDate?: string;
-}
-
 export interface NotificationsDataSource {
   fetchRecent: (limit: number) => Promise<{
     items: AppNotification[];
     unreadCount: number;
-  }>;
-  fetchHistory30Days: (params: NotificationsHistoryParams) => Promise<{
-    items: AppNotification[];
   }>;
   markAsRead: (id: number | string) => Promise<void>;
   markAllAsRead: () => Promise<void>;

@@ -4,7 +4,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.svg';
 import { UserAvatar } from './UserAvatar';
 import { HeaderNotificationsSlot } from '@/features/notifications/components/HeaderNotificationsSlot';
-import { NOTIFICATIONS_ROUTE, navigateToUrl } from '@/features/notifications/navigation';
+import { NOTIFICATIONS_ROUTE, navigateToUrl } from '@/app/router';
 
 type VolunteerHeaderProps = {
   user: {
