@@ -9,6 +9,7 @@ import { attendanceResolver } from './attendance.resolver.js';
 import { dashboardResolver } from './dashboard.resolver.js';
 import { qrResolver } from './qr.resolver.js';
 import { communicationsResolver } from './communications.resolver.js';
+import { notificationsResolver } from './notifications.resolver.js';
 import { userProfileResolvers } from './userprofile.resolver.js';
 import { skillsResolvers } from './skills.resolver.js';
 import { volunteersResolver } from './volunteers.resolver.js';
@@ -28,6 +29,7 @@ export const resolvers: Resolvers = {
     ...dashboardResolver.Query,
     ...qrResolver.Query,
     ...communicationsResolver.Query,
+    ...notificationsResolver.Query,
     ...userProfileResolvers.Query,
     ...skillsResolvers.Query,
   },
@@ -39,6 +41,7 @@ export const resolvers: Resolvers = {
     ...eventsResolver.Mutation,
     ...qrResolver.Mutation,
     ...communicationsResolver.Mutation,
+    ...notificationsResolver.Mutation,
     ...userProfileResolvers.Mutation,
     ...volunteersResolver.Mutation,
   },
