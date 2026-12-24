@@ -396,8 +396,8 @@ export function CommunicationPage() {
                     : eventsError
                       ? 'Failed to load events'
                       : filteredEvents.length === 0
-                      ? 'No events found'
-                      : 'Select event'}
+                        ? 'No events found'
+                        : 'Select event'}
                 </option>
                 {filteredEvents.map((ev) => (
                   <option key={ev.id} value={ev.id}>
@@ -485,17 +485,17 @@ export function CommunicationPage() {
             </div>
             <div>
               <input
-              id="comm-subject"
-              type="text"
+                id="comm-subject"
+                type="text"
                 maxLength={MAX_SUBJECT_LENGTH}
-              value={subject}
-              onChange={(e) => {
-                setSubject(e.target.value);
-                setIsDraftDirty(true);
-              }}
-              placeholder="Auto-filled from template"
-              className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
-            />
+                value={subject}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  setIsDraftDirty(true);
+                }}
+                placeholder="Auto-filled from template"
+                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+              />
               <p
                 className={`mt-1 text-right text-xs ${
                   isSubjectTooLong ? 'font-semibold text-[#b94a48]' : 'text-[#5a685d]'
@@ -542,13 +542,13 @@ export function CommunicationPage() {
               {successNotice}
             </p>
           )}
-      {logsRefreshError && (
-        <div className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {logsRefreshError}
-          </div>
-        </div>
-      )}
+          {logsRefreshError && (
+            <div className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {logsRefreshError}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex justify-center">
             <button

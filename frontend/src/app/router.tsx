@@ -23,6 +23,7 @@ import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { NotificationsPageRoute } from '../features/notifications/NotificationsPageRoute';
 import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+      { path: '/notifications', element: <NotificationsPageRoute /> },
 
       {
         element: <CoordinatorRoute />,
@@ -86,3 +88,13 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+
+export const NOTIFICATIONS_ROUTE = '/notifications';
+
+export function navigateToUrl(url: string, navigate?: (to: string) => void): void {
+  if (navigate) {
+    navigate(url);
+    return;
+  }
+  window.location.assign(url);
+}

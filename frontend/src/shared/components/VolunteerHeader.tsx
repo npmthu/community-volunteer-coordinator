@@ -1,8 +1,10 @@
-import { Bell, ChevronDown, LogOut, User } from 'lucide-react';
+import { ChevronDown, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.svg';
 import { UserAvatar } from './UserAvatar';
+import { HeaderNotificationsSlot } from '@/features/notifications/components/HeaderNotificationsSlot';
+import { NOTIFICATIONS_ROUTE, navigateToUrl } from '@/app/router';
 
 type VolunteerHeaderProps = {
   user: {
@@ -24,6 +26,7 @@ const navItems = [
 export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: VolunteerHeaderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   const displayName = user.fullName || 'Volunteer';
   const role = user.role?.trim().toUpperCase() || 'VOLUNTEER';
@@ -77,13 +80,13 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
         </div>
 
         <div className="flex shrink-0 items-center gap-4">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="rounded-full p-2 text-yellow-300 transition hover:bg-white/10"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+          <div className="text-yellow-300">
+            <HeaderNotificationsSlot
+              enabled
+              onNavigate={(url) => navigateToUrl(url, navigate)}
+              onSeeAll={() => navigateToUrl(NOTIFICATIONS_ROUTE, navigate)}
+            />
+          </div>
 
           <span className="hidden text-sm font-medium text-white md:inline">
             Hello, {displayName}
