@@ -4,6 +4,7 @@ import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
   useGetMySchedulesQuery,
+  useGetEventsQuery,
 } from '../generated/graphql';
 import { ShiftApplyModal } from '../features/shifts/components/ShiftApplyModal';
 import { ShiftEventCard, type ShiftEventItem } from '../features/shifts/components/ShiftEventCard';
@@ -30,6 +31,34 @@ export function VolunteerShiftsPage() {
     variables: { filter: { search: search.trim() || undefined, onlyAvailable } },
     fetchPolicy: 'cache-and-network',
   });
+  const { data: eventsData } = useGetEventsQuery({
+    fetchPolicy: 'cache-and-network',
+  });
+
+  const eventMetaById = useMemo(() => {
+    const map = new Map<
+      number,
+      {
+        title: string;
+        status: string;
+        category: { categoryName: string } | null;
+        location: string | null;
+        startDate?: string | null;
+        endDate?: string | null;
+      }
+    >();
+    for (const ev of eventsData?.events ?? []) {
+      map.set(ev.id, {
+        title: ev.title,
+        status: String(ev.status),
+        category: ev.category ? { categoryName: ev.category.categoryName } : null,
+        location: ev.location ?? null,
+        startDate: ev.startDate,
+        endDate: ev.endDate,
+      });
+    }
+    return map;
+  }, [eventsData]);
 
   const signedUpShiftIds = useMemo(
     () =>
@@ -44,17 +73,18 @@ export function VolunteerShiftsPage() {
     for (const shift of data?.availableShifts ?? []) {
       const isSignedUp = shift.viewerSignedUp || signedUpShiftIds.has(shift.id);
       const conflict = !isSignedUp && shift.hasTimeConflict;
+      const meta = eventMetaById.get(shift.eventId);
       const existing = grouped.get(shift.eventId);
 
       if (!existing) {
         grouped.set(shift.eventId, {
           id: shift.eventId,
-          title: `Event #${shift.eventId}`,
-          status: 'PUBLISHED',
-          category: null,
-          location: null,
-          startDate: shift.shiftDate,
-          endDate: shift.shiftDate,
+          title: meta?.title?.trim() || `Event #${shift.eventId}`,
+          status: meta?.status ?? '',
+          category: meta?.category ?? null,
+          location: meta?.location ?? null,
+          startDate: meta?.startDate ?? shift.shiftDate,
+          endDate: meta?.endDate ?? shift.shiftDate,
           description: shift.description,
           shifts: [shift],
           totalSlotsLeft: Math.max(shift.slotsLeft, 0),
@@ -66,6 +96,9 @@ export function VolunteerShiftsPage() {
         existing.totalSlotsLeft += Math.max(shift.slotsLeft, 0);
         existing.hasConflict = existing.hasConflict || conflict;
         existing.hasSignedUp = existing.hasSignedUp || isSignedUp;
+        if (!existing.location && meta?.location) existing.location = meta.location;
+        if (!existing.category && meta?.category) existing.category = meta.category;
+        if (existing.title.startsWith('Event #') && meta?.title) existing.title = meta.title;
         if (shift.shiftDate < (existing.startDate ?? shift.shiftDate))
           existing.startDate = shift.shiftDate;
         if (shift.shiftDate > (existing.endDate ?? shift.shiftDate))
@@ -74,7 +107,7 @@ export function VolunteerShiftsPage() {
       }
     }
     return Array.from(grouped.values());
-  }, [data?.availableShifts, signedUpShiftIds]);
+  }, [data?.availableShifts, eventMetaById, signedUpShiftIds]);
 
   const locationOptions = useMemo(
     () => Array.from(new Set(allEvents.map((e) => e.location).filter(Boolean) as string[])).sort(),

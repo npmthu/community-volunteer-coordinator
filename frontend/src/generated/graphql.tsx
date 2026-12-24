@@ -285,7 +285,7 @@ export type ResetPasswordMutation = { resetPassword: boolean };
 export type GetEventsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetEventsQuery = { events: Array<{ location: string }> };
+export type GetEventsQuery = { events: Array<{ id: number, title: string, status: EventStatus, location: string, startDate: string, endDate: string, category: { id: number, categoryName: string } | null }> };
 
 export type SearchEventsQueryVariables = Exact<{
   filter?: EventFilter | null | undefined;
@@ -1157,7 +1157,16 @@ export type ResetPasswordMutationOptions = Apollo.BaseMutationOptions<ResetPassw
 export const GetEventsDocument = gql`
     query GetEvents {
   events {
+    id
+    title
+    status
     location
+    startDate
+    endDate
+    category {
+      id
+      categoryName
+    }
   }
 }
     `;
