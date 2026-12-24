@@ -29,7 +29,15 @@ function inferCategory(
   if (coordinatorId === null || type === null) {
     return 'SYSTEM' as GqlNotificationCategory;
   }
-  return 'COMMUNICATION' as GqlNotificationCategory;
+
+  switch (type) {
+    case 'BEFORE_EVENT':
+      return 'EVENT' as GqlNotificationCategory;
+    case 'THANK_YOU':
+      return 'COMMUNICATION' as GqlNotificationCategory;
+    default:
+      return 'COMMUNICATION' as GqlNotificationCategory;
+  }
 }
 
 export function createNotificationsService(prisma: PrismaClient) {
