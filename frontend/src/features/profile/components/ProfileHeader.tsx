@@ -1,4 +1,3 @@
-
 import { Button } from '@/shared/components/Button';
 
 interface ProfileHeaderProps {
@@ -23,21 +22,15 @@ export function ProfileHeader({
           {fullName || 'Name not available'}
         </h2>
 
-        <p className="mt-1 text-sm text-muted-foreground">
-          {email}
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{email}</p>
 
-        <span className="mt-2 inline-flex rounded-full bg-[#e8efe5] px-3 py-1 text-xs font-semibold text-[#3f5139]">
+        <span className="mt-2 inline-flex rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">
           {displayRole}
         </span>
       </div>
 
       {!isEditing && (
-        <Button
-          type="button"
-          className="bg-[#4F7D45] text-white hover:bg-[#3F6538]"
-          onClick={onEdit}
-        >
+        <Button type="button" onClick={onEdit}>
           Edit Profile
         </Button>
       )}

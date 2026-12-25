@@ -1,9 +1,8 @@
-import { Navigate, useLocation } from 'react-router-dom';
+﻿import { Navigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { selectAuth, userHydrated, type AppDispatch } from '../../app/store';
 import {
-  MeProfileDocument,
   useMeProfileQuery,
   useGetSkillsQuery,
   useUpdateUserProfileMutation,
@@ -20,15 +19,16 @@ export function MyProfilePage() {
     skip: !user || status === 'hydrating' || status === 'anonymous',
   });
 
-  const isVolunteer = data?.meProfile.role === 'VOLUNTEER';
-
+  // The auth role is already known, so the skills list can load in parallel
+  // with the profile instead of waiting for it. The profile response stays
+  // authoritative for what the form renders.
   const {
     data: skillsData,
     loading: skillsLoading,
     error: skillsError,
     refetch: refetchSkills,
   } = useGetSkillsQuery({
-    skip: !isVolunteer,
+    skip: user?.role !== 'VOLUNTEER',
   });
 
   const [updateUserProfile, { loading: saving }] =
@@ -46,7 +46,8 @@ export function MyProfilePage() {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (loading) {
+  // Only block on the first load; a background refetch keeps the form mounted.
+  if (loading && !data) {
     return (
       <p className="p-8 text-center text-muted-foreground">
         Loading profile...
@@ -54,11 +55,11 @@ export function MyProfilePage() {
     );
   }
 
-  if (error || !data?.meProfile) {
+  if (!data?.meProfile) {
     return (
       <div className="p-8 text-center">
-        <p className="text-sm text-red-600" role="alert">
-          Unable to load your profile.
+        <p className="text-sm text-destructive" role="alert">
+          {error?.message ?? 'Unable to load your profile.'}
         </p>
         <button
           type="button"
@@ -76,10 +77,10 @@ export function MyProfilePage() {
   const handleSave = async (
     input: UpdateUserProfileMutationVariables['input'],
   ) => {
+    // The mutation returns the updated profile with its id, so Apollo
+    // normalization refreshes the cached MeProfile query on its own.
     const result = await updateUserProfile({
       variables: { input },
-      refetchQueries: [{ query: MeProfileDocument }],
-      awaitRefetchQueries: true,
     });
 
     const updatedProfile = result.data?.updateUserProfile;
@@ -90,7 +91,7 @@ export function MyProfilePage() {
 
     dispatch(
       userHydrated({
-        id: user.id,
+        id: updatedProfile.id,
         email: updatedProfile.email,
         fullName: updatedProfile.fullName,
         role: updatedProfile.role,

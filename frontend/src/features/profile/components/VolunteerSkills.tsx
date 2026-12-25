@@ -32,7 +32,7 @@ export function VolunteerSkills({
       <section aria-labelledby="profile-skills-heading">
         <h3
           id="profile-skills-heading"
-          className="mb-3 text-[15px] font-semibold text-gray-600"
+          className="mb-3 text-[15px] font-semibold text-muted-foreground"
         >
           Skills
         </h3>
@@ -45,28 +45,24 @@ export function VolunteerSkills({
             {[1, 2, 3].map((item) => (
               <li
                 key={item}
-                className="h-7 w-20 animate-pulse rounded-full bg-gray-200"
+                className="h-7 w-20 animate-pulse rounded-full bg-muted"
               />
             ))}
           </ul>
         ) : error ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               Unable to load skills.
             </p>
 
             {onRetry && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onRetry}
-              >
+              <Button type="button" variant="outline" onClick={onRetry}>
                 Retry
               </Button>
             )}
           </div>
         ) : selectedSkills.length === 0 ? (
-          <p className="text-sm italic text-gray-400">
+          <p className="text-sm italic text-muted-foreground">
             No skills added yet
           </p>
         ) : (
@@ -74,7 +70,7 @@ export function VolunteerSkills({
             {selectedSkills.map((skill) => (
               <li
                 key={skill.id}
-                className="rounded-full bg-[#e8efe5] px-3 py-1 text-[13px] font-medium text-[#3f5139]"
+                className="rounded-full bg-primary-soft px-3 py-1 text-[13px] font-medium  text-success"
               >
                 {skill.name}
               </li>
@@ -87,25 +83,27 @@ export function VolunteerSkills({
 
   return (
     <div className="space-y-2">
-      <h3 className="text-[15px] font-semibold text-gray-600">
+      <h3 className="text-[15px] font-semibold text-muted-foreground">
         Skills
       </h3>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading available skills...</p>
+        <p className="text-sm text-muted-foreground">
+          Loading available skills...
+        </p>
       ) : error ? (
-        <div className="flex items-center gap-3">
-          <p className="text-sm text-red-600" role="alert">
-            Unable to load skills.
-          </p>
-          {onRetry && (
-            <Button type="button" variant="outline" onClick={onRetry}>
-              Retry
-            </Button>
-          )}
-        </div>
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-destructive" role="alert">
+              Unable to load skills.
+            </p>
+            {onRetry && (
+              <Button type="button" variant="outline" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
+          </div>
       ) : skills.length === 0 ? (
-        <p className="text-sm italic text-gray-400">
+        <p className="text-sm italic text-muted-foreground">
           No available skills now
         </p>
       ) : (

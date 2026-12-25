@@ -1,17 +1,17 @@
-
-import { Input } from '@/shared/components/Input';
+﻿import { Input } from '@/shared/components/Input';
 import { Label } from '@/shared/components/Label';
 
 interface PersonalInformationProps {
   isEditing: boolean;
   email: string;
   displayRole: string;
-  savedFullName: string;
-  savedPhone: string;
+  fullName: string;
+  phone: string;
   draftFullName: string;
   draftPhone: string;
   onFullNameChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
+  fullNameError?: string | null;
   phoneError?: string | null;
 }
 
@@ -19,21 +19,20 @@ export function PersonalInformation({
   isEditing,
   email,
   displayRole,
-  savedFullName,
-  savedPhone,
+  fullName,
+  phone,
   draftFullName,
   draftPhone,
   onFullNameChange,
   onPhoneChange,
+  fullNameError,
   phoneError,
 }: PersonalInformationProps) {
   const renderValue = (value: string) =>
     value.trim() ? (
-      <dd className="mt-1 text-sm font-medium text-[#111827]">
-        {value}
-      </dd>
+      <dd className="mt-1 text-sm font-medium text-foreground">{value}</dd>
     ) : (
-      <dd className="mt-1 text-sm italic text-gray-400">
+      <dd className="mt-1 text-sm italic text-muted-foreground">
         Not updated
       </dd>
     );
@@ -41,9 +40,7 @@ export function PersonalInformation({
   return (
     <div>
       <div className="mb-6">
-        <h3 className="text-lg font-semibold">
-          Personal Information
-        </h3>
+        <h3 className="text-lg font-semibold">Personal Information</h3>
 
         <p className="mt-1 text-sm text-muted-foreground">
           {isEditing
@@ -59,10 +56,23 @@ export function PersonalInformation({
             <Input
               id="profile-full-name"
               value={draftFullName}
-              onChange={(event) =>
-                onFullNameChange(event.target.value)
+              autoComplete="name"
+              error={!!fullNameError}
+              aria-invalid={!!fullNameError}
+              aria-describedby={
+                fullNameError ? 'profile-full-name-error' : undefined
               }
+              onChange={(event) => onFullNameChange(event.target.value)}
             />
+            {fullNameError && (
+              <p
+                id="profile-full-name-error"
+                className="text-sm text-destructive"
+                role="alert"
+              >
+                {fullNameError}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -72,66 +82,58 @@ export function PersonalInformation({
               value={draftPhone}
               placeholder="Enter your phone number"
               type="tel"
+              autoComplete="tel"
               error={!!phoneError}
               aria-invalid={!!phoneError}
               aria-describedby={phoneError ? 'profile-phone-error' : undefined}
-              onChange={(event) =>
-                onPhoneChange(event.target.value)
-              }
+              onChange={(event) => onPhoneChange(event.target.value)}
             />
             {phoneError && (
               <p
                 id="profile-phone-error"
-                className="text-sm text-red-600"
+                className="text-sm text-destructive"
                 role="alert"
               >
                 {phoneError}
               </p>
             )}
           </div>
+
           <div className="space-y-2">
             <Label htmlFor="profile-email">Email Address</Label>
-            <Input
-              id="profile-email"
-              value={email}
-              disabled
-            />
+            <Input id="profile-email" value={email} disabled />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="profile-role">Role</Label>
-            <Input
-              id="profile-role"
-              value={displayRole}
-              disabled
-            />
+            <Input id="profile-role" value={displayRole} disabled />
           </div>
         </div>
       ) : (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
           <div>
-            <dt className="text-[15px] font-semibold text-gray-600">
+            <dt className="text-[15px] font-semibold text-muted-foreground">
               Full Name
             </dt>
-            {renderValue(savedFullName)}
+            {renderValue(fullName)}
           </div>
 
           <div>
-            <dt className="text-[15px] font-semibold text-gray-600">
+            <dt className="text-[15px] font-semibold text-muted-foreground">
               Phone Number
             </dt>
-            {renderValue(savedPhone)}
+            {renderValue(phone)}
           </div>
 
           <div>
-            <dt className="text-[15px] font-semibold text-gray-600">
+            <dt className="text-[15px] font-semibold text-muted-foreground">
               Email Address
             </dt>
             {renderValue(email)}
           </div>
 
           <div>
-            <dt className="text-[15px] font-semibold text-gray-600">
+            <dt className="text-[15px] font-semibold text-muted-foreground">
               Role
             </dt>
             {renderValue(displayRole)}

@@ -1,18 +1,24 @@
-import { useState } from 'react';
+﻿import { useState, type FormEvent } from 'react';
 import { Button } from '@/shared/components/Button';
 import type { ComboboxOption } from '@/shared/components/Combobox';
 import type { UpdateUserProfileMutationVariables } from '@/generated/graphql';
+import {
+  normalizePhone,
+  validateFullName,
+  validatePhone,
+} from '../profileValidation';
 import { PersonalInformation } from './PersonalInformation';
 import { ProfileHeader } from './ProfileHeader';
 import { VolunteerSkills } from './VolunteerSkills';
 
-type ProfileRole = 'COORDINATOR' | 'VOLUNTEER' | (string & {});
 type ProfileInput = UpdateUserProfileMutationVariables['input'];
 
 interface ProfileFormProps {
   fullName: string;
   email: string;
-  role: ProfileRole;
+  // The backend schema types role as String!, so keep it a plain string and
+  // render unknown values as-is instead of guessing.
+  role: string;
   phone?: string;
   skills?: ComboboxOption[];
   initialSkillIds?: number[];
@@ -38,58 +44,64 @@ export function ProfileForm({
 }: ProfileFormProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
-  const [savedFullName, setSavedFullName] = useState(fullName);
-  const [savedPhone, setSavedPhone] = useState(phone);
-  const [savedSkillIds, setSavedSkillIds] = useState(initialSkillIds);
-
+  // Only the draft is local state. Saved values come from props (Apollo), so
+  // the form can never drift from what the server returned.
   const [draftFullName, setDraftFullName] = useState(fullName);
   const [draftPhone, setDraftPhone] = useState(phone);
   const [draftSkillIds, setDraftSkillIds] = useState(initialSkillIds);
 
-  const phoneError = draftPhone.trim().length > 20
-    ? 'Phone number must not exceed 20 characters.'
-    : null;
+  const fullNameError = validateFullName(draftFullName);
+  const phoneError = validatePhone(draftPhone);
 
   const displayRole =
-    role === 'VOLUNTEER' ? 'Volunteer' : 'Coordinator';
+    role === 'VOLUNTEER'
+      ? 'Volunteer'
+      : role === 'COORDINATOR'
+        ? 'Coordinator'
+        : role;
+
+  const resetDraft = () => {
+    setDraftFullName(fullName);
+    setDraftPhone(phone);
+    setDraftSkillIds(initialSkillIds);
+    setSaveError(null);
+  };
 
   const handleEdit = () => {
-    setDraftFullName(savedFullName);
-    setDraftPhone(savedPhone);
-    setDraftSkillIds(savedSkillIds);
-    setSaveError(null);
+    resetDraft();
+    setSaveSuccess(false);
     setIsEditing(true);
   };
 
   const handleCancel = () => {
-    setDraftFullName(savedFullName);
-    setDraftPhone(savedPhone);
-    setDraftSkillIds(savedSkillIds);
-    setSaveError(null);
+    resetDraft();
     setIsEditing(false);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault();
     setSaveError(null);
-    if (phoneError) return;
+    setSaveSuccess(false);
+    if (fullNameError || phoneError) return;
 
     const input: ProfileInput = {
       fullName: draftFullName.trim(),
-      phone: draftPhone.trim() || null,
-      ...(role === 'VOLUNTEER'
-        ? { skillIds: draftSkillIds }
-        : {}),
+      phone: normalizePhone(draftPhone) || null,
+      ...(role === 'VOLUNTEER' ? { skillIds: draftSkillIds } : {}),
     };
 
     try {
       await onSave(input);
-      setSavedFullName(draftFullName.trim());
-      setSavedPhone(draftPhone.trim());
-      setSavedSkillIds(draftSkillIds);
       setIsEditing(false);
-    } catch {
-      setSaveError('Unable to save your profile. Please try again.');
+      setSaveSuccess(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Unable to save your profile. Please try again.',
+      );
     }
   };
 
@@ -102,9 +114,12 @@ export function ProfileForm({
   };
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+    <form
+      onSubmit={handleSave}
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+    >
       <ProfileHeader
-        fullName={savedFullName}
+        fullName={fullName}
         email={email}
         displayRole={displayRole}
         isEditing={isEditing}
@@ -112,16 +127,23 @@ export function ProfileForm({
       />
 
       <div className="p-6">
+        {saveSuccess && !isEditing && (
+          <p className="mb-4 text-sm text-success" role="status">
+            Profile updated successfully.
+          </p>
+        )}
+
         <PersonalInformation
           isEditing={isEditing}
           email={email}
           displayRole={displayRole}
-          savedFullName={savedFullName}
-          savedPhone={savedPhone}
+          fullName={fullName}
+          phone={phone}
           draftFullName={draftFullName}
           draftPhone={draftPhone}
           onFullNameChange={setDraftFullName}
           onPhoneChange={setDraftPhone}
+          fullNameError={fullNameError}
           phoneError={phoneError}
         />
 
@@ -129,7 +151,7 @@ export function ProfileForm({
           <div className="mt-6">
             <VolunteerSkills
               skills={skills}
-              selectedIds={isEditing ? draftSkillIds : savedSkillIds}
+              selectedIds={isEditing ? draftSkillIds : initialSkillIds}
               isEditing={isEditing}
               onToggle={handleSkillToggle}
               loading={skillsLoading}
@@ -142,7 +164,7 @@ export function ProfileForm({
         {isEditing && (
           <div className="mt-6 border-t border-border pt-5">
             {saveError && (
-              <p className="mb-3 text-sm text-red-600" role="alert">
+              <p className="mb-3 text-sm text-destructive" role="alert">
                 {saveError}
               </p>
             )}
@@ -158,10 +180,8 @@ export function ProfileForm({
               </Button>
 
               <Button
-                type="button"
-                className="bg-[#4F7D45] text-white hover:bg-[#3F6538]"
-                onClick={handleSave}
-                disabled={saving || !!phoneError}
+                type="submit"
+                disabled={saving || !!fullNameError || !!phoneError}
               >
                 {saving ? 'Saving...' : 'Save Changes'}
               </Button>
@@ -169,6 +189,6 @@ export function ProfileForm({
           </div>
         )}
       </div>
-    </section>
+    </form>
   );
 }
