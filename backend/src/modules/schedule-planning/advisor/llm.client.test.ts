@@ -12,9 +12,16 @@ const request = {
 
 describe('LLM client configuration and fake client', () => {
   it('validates defaults and rejects invalid timeouts', () => {
-    expect(envSchema.safeParse({ DATABASE_URL: 'postgres://localhost/db' }).success).toBe(true);
     expect(
-      envSchema.safeParse({ DATABASE_URL: 'postgres://localhost/db', LLM_TIMEOUT_MS: '0' }).success,
+      envSchema.safeParse({ DATABASE_URL: 'postgres://localhost/db', LLM_PROVIDER: 'fake' })
+        .success,
+    ).toBe(true);
+    expect(
+      envSchema.safeParse({
+        DATABASE_URL: 'postgres://localhost/db',
+        LLM_PROVIDER: 'fake',
+        LLM_TIMEOUT_MS: '0',
+      }).success,
     ).toBe(false);
   });
   it('replays scripted malformed, valid, and garbage results', async () => {
