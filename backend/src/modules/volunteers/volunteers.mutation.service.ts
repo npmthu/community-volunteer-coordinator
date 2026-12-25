@@ -4,6 +4,7 @@ import { badUserInput, conflict, notFound } from '../../lib/errors.js';
 import { generateAuthToken, sendVerificationEmail } from '../../lib/mailer.js';
 import { validateCreateVolunteerInput, validateVolunteerId } from './volunteers.validation.js';
 import { createVolunteersWriteRepository } from './volunteers.write.repo.js';
+import { createVolunteersReadRepository } from './volunteers.read.repo.js';
 
 const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -19,6 +20,7 @@ export function createVolunteersMutationService(
   hashPassword: PasswordHasher,
 ) {
   const repo = createVolunteersWriteRepository(prisma);
+  const readRepo = createVolunteersReadRepository(prisma);
 
   return {
     async createVolunteer(coordinatorId: number, rawInput: unknown) {
@@ -95,6 +97,10 @@ export function createVolunteersMutationService(
         throw badUserInput('Only ACTIVE volunteers can be added.');
       }
 
+      if (await readRepo.isInMyVolunteers(coordinatorId, volunteerId)) {
+        throw conflict('Volunteer is already in your managed list.', 'RELATIONSHIP_EXISTS');
+      }
+
       await repo.addDirectRelationship(coordinatorId, volunteerId);
 
       return {
@@ -112,6 +118,10 @@ export function createVolunteersMutationService(
 
       if (!target || target.role !== 'VOLUNTEER') {
         throw notFound('Volunteer not found.');
+      }
+
+      if (await readRepo.hasScheduleRelationship(coordinatorId, volunteerId)) {
+        throw badUserInput('Cannot remove a volunteer with existing valid schedule assignments.');
       }
 
       const { stillInMyVolunteers } = await repo.removeDirectRelationship(

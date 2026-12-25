@@ -1,6 +1,6 @@
 import type { Resolvers } from '../../generated/resolver-types.js';
 import { createHealthService } from '../../modules/health/health.service.js';
-import { shiftResolvers } from './shift.js';
+import { shiftResolvers } from './shift.resolver.js';
 import { authResolver } from './auth.resolver.js';
 import { directoryResolver } from './directory.resolver.js';
 import { schedulesResolver } from './schedules.resolver.js';

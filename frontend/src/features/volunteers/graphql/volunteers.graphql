@@ -1,0 +1,98 @@
+﻿fragment VolunteerListFields on VolunteerListItem {
+  id
+  fullName
+  location
+  skills {
+    id
+    name
+  }
+  accountStatus
+  isAvailable
+  hasDirectRelationship
+  hasScheduleRelationship
+  canRemove
+  canAddExisting
+}
+
+fragment VolunteerPageFields on VolunteerListPage {
+  items {
+    ...VolunteerListFields
+  }
+  totalCount
+  page
+  pageSize
+  totalPages
+  tabCounts {
+    myVolunteersCount
+    allVolunteersCount
+  }
+}
+
+query GetMyVolunteers($input: VolunteerListInput) {
+  myVolunteers(input: $input) {
+    ...VolunteerPageFields
+  }
+}
+
+query GetAllVolunteers($input: VolunteerListInput) {
+  allVolunteers(input: $input) {
+    ...VolunteerPageFields
+  }
+}
+
+query GetVolunteerProfile($volunteerId: Int!) {
+  volunteerProfile(volunteerId: $volunteerId) {
+    id
+    fullName
+    location
+    skills {
+      id
+      name
+    }
+    accountStatus
+    isAvailable
+    canViewPrivateProfile
+    privateProfile {
+      email
+      phoneNumber
+      dateOfBirth
+      gender
+    }
+  }
+}
+
+query GetVolunteerFilterOptions {
+  volunteerFilterOptions {
+    locations
+    skills {
+      id
+      name
+    }
+  }
+}
+
+mutation CreateVolunteer($input: CreateVolunteerInput!) {
+  createVolunteer(input: $input) {
+    success
+    message
+    volunteerId
+    emailSent
+  }
+}
+
+mutation AddExistingVolunteer($volunteerId: Int!) {
+  addExistingVolunteer(volunteerId: $volunteerId) {
+    success
+    message
+    volunteerId
+  }
+}
+
+mutation RemoveVolunteer($volunteerId: Int!) {
+  removeVolunteer(volunteerId: $volunteerId) {
+    success
+    message
+    volunteerId
+    stillInMyVolunteers
+  }
+}

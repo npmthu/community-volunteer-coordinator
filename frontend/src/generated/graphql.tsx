@@ -47,6 +47,16 @@ export type CreateShiftInput = {
   startTime: string;
 };
 
+export type CreateVolunteerInput = {
+  dateOfBirth?: string | null | undefined;
+  email: string;
+  fullName: string;
+  gender?: VolunteerGender | null | undefined;
+  location?: string | null | undefined;
+  phone?: string | null | undefined;
+  skillIds?: Array<number> | null | undefined;
+};
+
 export type DashboardAvailabilityStatus =
   | 'AVAILABLE'
   | 'UNAVAILABLE'
@@ -160,6 +170,24 @@ export type UpdateShiftInput = {
 export type UserRole =
   | 'COORDINATOR'
   | 'VOLUNTEER';
+
+export type VolunteerGender =
+  | 'FEMALE'
+  | 'MALE'
+  | 'OTHER';
+
+export type VolunteerListInput = {
+  accountStatus?: VolunteerStatus | null | undefined;
+  location?: string | null | undefined;
+  page?: number | null | undefined;
+  pageSize?: number | null | undefined;
+  search?: string | null | undefined;
+  skillId?: number | null | undefined;
+};
+
+export type VolunteerStatus =
+  | 'ACTIVE'
+  | 'INACTIVE';
 
 export type GetAttendanceEventsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -445,6 +473,57 @@ export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type GetSkillsQuery = { skills: Array<{ id: number, name: string }> };
 
+export type VolunteerListFieldsFragment = { id: number, fullName: string, location: string | null, accountStatus: VolunteerStatus, isAvailable: boolean, hasDirectRelationship: boolean, hasScheduleRelationship: boolean, canRemove: boolean, canAddExisting: boolean, skills: Array<{ id: number, name: string }> };
+
+export type VolunteerPageFieldsFragment = { totalCount: number, page: number, pageSize: number, totalPages: number, items: Array<{ id: number, fullName: string, location: string | null, accountStatus: VolunteerStatus, isAvailable: boolean, hasDirectRelationship: boolean, hasScheduleRelationship: boolean, canRemove: boolean, canAddExisting: boolean, skills: Array<{ id: number, name: string }> }>, tabCounts: { myVolunteersCount: number, allVolunteersCount: number } };
+
+export type GetMyVolunteersQueryVariables = Exact<{
+  input?: VolunteerListInput | null | undefined;
+}>;
+
+
+export type GetMyVolunteersQuery = { myVolunteers: { totalCount: number, page: number, pageSize: number, totalPages: number, items: Array<{ id: number, fullName: string, location: string | null, accountStatus: VolunteerStatus, isAvailable: boolean, hasDirectRelationship: boolean, hasScheduleRelationship: boolean, canRemove: boolean, canAddExisting: boolean, skills: Array<{ id: number, name: string }> }>, tabCounts: { myVolunteersCount: number, allVolunteersCount: number } } };
+
+export type GetAllVolunteersQueryVariables = Exact<{
+  input?: VolunteerListInput | null | undefined;
+}>;
+
+
+export type GetAllVolunteersQuery = { allVolunteers: { totalCount: number, page: number, pageSize: number, totalPages: number, items: Array<{ id: number, fullName: string, location: string | null, accountStatus: VolunteerStatus, isAvailable: boolean, hasDirectRelationship: boolean, hasScheduleRelationship: boolean, canRemove: boolean, canAddExisting: boolean, skills: Array<{ id: number, name: string }> }>, tabCounts: { myVolunteersCount: number, allVolunteersCount: number } } };
+
+export type GetVolunteerProfileQueryVariables = Exact<{
+  volunteerId: number;
+}>;
+
+
+export type GetVolunteerProfileQuery = { volunteerProfile: { id: number, fullName: string, location: string | null, accountStatus: VolunteerStatus, isAvailable: boolean, canViewPrivateProfile: boolean, skills: Array<{ id: number, name: string }>, privateProfile: { email: string, phoneNumber: string | null, dateOfBirth: string | null, gender: VolunteerGender | null } | null } };
+
+export type GetVolunteerFilterOptionsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetVolunteerFilterOptionsQuery = { volunteerFilterOptions: { locations: Array<string>, skills: Array<{ id: number, name: string }> } };
+
+export type CreateVolunteerMutationVariables = Exact<{
+  input: CreateVolunteerInput;
+}>;
+
+
+export type CreateVolunteerMutation = { createVolunteer: { success: boolean, message: string, volunteerId: number | null, emailSent: boolean | null } };
+
+export type AddExistingVolunteerMutationVariables = Exact<{
+  volunteerId: number;
+}>;
+
+
+export type AddExistingVolunteerMutation = { addExistingVolunteer: { success: boolean, message: string, volunteerId: number | null } };
+
+export type RemoveVolunteerMutationVariables = Exact<{
+  volunteerId: number;
+}>;
+
+
+export type RemoveVolunteerMutation = { removeVolunteer: { success: boolean, message: string, volunteerId: number | null, stillInMyVolunteers: boolean } };
+
 export const DashboardTrendFieldsFragmentDoc = gql`
     fragment DashboardTrendFields on DashboardTrendSeries {
   granularity
@@ -468,6 +547,38 @@ export const DashboardRankingFieldsFragmentDoc = gql`
   pendingShifts
   participatedEvents
   attendanceRate
+}
+    `;
+export const VolunteerListFieldsFragmentDoc = gql`
+    fragment VolunteerListFields on VolunteerListItem {
+  id
+  fullName
+  location
+  skills {
+    id
+    name
+  }
+  accountStatus
+  isAvailable
+  hasDirectRelationship
+  hasScheduleRelationship
+  canRemove
+  canAddExisting
+}
+    `;
+export const VolunteerPageFieldsFragmentDoc = gql`
+    fragment VolunteerPageFields on VolunteerListPage {
+  items {
+    ...VolunteerListFields
+  }
+  totalCount
+  page
+  pageSize
+  totalPages
+  tabCounts {
+    myVolunteersCount
+    allVolunteersCount
+  }
 }
     `;
 export const GetAttendanceEventsDocument = gql`
@@ -2418,3 +2529,302 @@ export type GetSkillsQueryHookResult = ReturnType<typeof useGetSkillsQuery>;
 export type GetSkillsLazyQueryHookResult = ReturnType<typeof useGetSkillsLazyQuery>;
 export type GetSkillsSuspenseQueryHookResult = ReturnType<typeof useGetSkillsSuspenseQuery>;
 export type GetSkillsQueryResult = Apollo.QueryResult<GetSkillsQuery, GetSkillsQueryVariables>;
+export const GetMyVolunteersDocument = gql`
+    query GetMyVolunteers($input: VolunteerListInput) {
+  myVolunteers(input: $input) {
+    ...VolunteerPageFields
+  }
+}
+    ${VolunteerPageFieldsFragmentDoc}
+${VolunteerListFieldsFragmentDoc}`;
+
+/**
+ * __useGetMyVolunteersQuery__
+ *
+ * To run a query within a React component, call `useGetMyVolunteersQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMyVolunteersQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetMyVolunteersQuery({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useGetMyVolunteersQuery(baseOptions?: Apollo.QueryHookOptions<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>(GetMyVolunteersDocument, options);
+      }
+export function useGetMyVolunteersLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>(GetMyVolunteersDocument, options);
+        }
+// @ts-ignore
+export function useGetMyVolunteersSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>): Apollo.UseSuspenseQueryResult<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>;
+export function useGetMyVolunteersSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>): Apollo.UseSuspenseQueryResult<GetMyVolunteersQuery | undefined, GetMyVolunteersQueryVariables>;
+export function useGetMyVolunteersSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>(GetMyVolunteersDocument, options);
+        }
+export type GetMyVolunteersQueryHookResult = ReturnType<typeof useGetMyVolunteersQuery>;
+export type GetMyVolunteersLazyQueryHookResult = ReturnType<typeof useGetMyVolunteersLazyQuery>;
+export type GetMyVolunteersSuspenseQueryHookResult = ReturnType<typeof useGetMyVolunteersSuspenseQuery>;
+export type GetMyVolunteersQueryResult = Apollo.QueryResult<GetMyVolunteersQuery, GetMyVolunteersQueryVariables>;
+export const GetAllVolunteersDocument = gql`
+    query GetAllVolunteers($input: VolunteerListInput) {
+  allVolunteers(input: $input) {
+    ...VolunteerPageFields
+  }
+}
+    ${VolunteerPageFieldsFragmentDoc}
+${VolunteerListFieldsFragmentDoc}`;
+
+/**
+ * __useGetAllVolunteersQuery__
+ *
+ * To run a query within a React component, call `useGetAllVolunteersQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAllVolunteersQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetAllVolunteersQuery({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useGetAllVolunteersQuery(baseOptions?: Apollo.QueryHookOptions<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>(GetAllVolunteersDocument, options);
+      }
+export function useGetAllVolunteersLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>(GetAllVolunteersDocument, options);
+        }
+// @ts-ignore
+export function useGetAllVolunteersSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>): Apollo.UseSuspenseQueryResult<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>;
+export function useGetAllVolunteersSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>): Apollo.UseSuspenseQueryResult<GetAllVolunteersQuery | undefined, GetAllVolunteersQueryVariables>;
+export function useGetAllVolunteersSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>(GetAllVolunteersDocument, options);
+        }
+export type GetAllVolunteersQueryHookResult = ReturnType<typeof useGetAllVolunteersQuery>;
+export type GetAllVolunteersLazyQueryHookResult = ReturnType<typeof useGetAllVolunteersLazyQuery>;
+export type GetAllVolunteersSuspenseQueryHookResult = ReturnType<typeof useGetAllVolunteersSuspenseQuery>;
+export type GetAllVolunteersQueryResult = Apollo.QueryResult<GetAllVolunteersQuery, GetAllVolunteersQueryVariables>;
+export const GetVolunteerProfileDocument = gql`
+    query GetVolunteerProfile($volunteerId: Int!) {
+  volunteerProfile(volunteerId: $volunteerId) {
+    id
+    fullName
+    location
+    skills {
+      id
+      name
+    }
+    accountStatus
+    isAvailable
+    canViewPrivateProfile
+    privateProfile {
+      email
+      phoneNumber
+      dateOfBirth
+      gender
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetVolunteerProfileQuery__
+ *
+ * To run a query within a React component, call `useGetVolunteerProfileQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetVolunteerProfileQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetVolunteerProfileQuery({
+ *   variables: {
+ *      volunteerId: // value for 'volunteerId'
+ *   },
+ * });
+ */
+export function useGetVolunteerProfileQuery(baseOptions: Apollo.QueryHookOptions<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables> & ({ variables: GetVolunteerProfileQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>(GetVolunteerProfileDocument, options);
+      }
+export function useGetVolunteerProfileLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>(GetVolunteerProfileDocument, options);
+        }
+// @ts-ignore
+export function useGetVolunteerProfileSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>): Apollo.UseSuspenseQueryResult<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>;
+export function useGetVolunteerProfileSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>): Apollo.UseSuspenseQueryResult<GetVolunteerProfileQuery | undefined, GetVolunteerProfileQueryVariables>;
+export function useGetVolunteerProfileSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>(GetVolunteerProfileDocument, options);
+        }
+export type GetVolunteerProfileQueryHookResult = ReturnType<typeof useGetVolunteerProfileQuery>;
+export type GetVolunteerProfileLazyQueryHookResult = ReturnType<typeof useGetVolunteerProfileLazyQuery>;
+export type GetVolunteerProfileSuspenseQueryHookResult = ReturnType<typeof useGetVolunteerProfileSuspenseQuery>;
+export type GetVolunteerProfileQueryResult = Apollo.QueryResult<GetVolunteerProfileQuery, GetVolunteerProfileQueryVariables>;
+export const GetVolunteerFilterOptionsDocument = gql`
+    query GetVolunteerFilterOptions {
+  volunteerFilterOptions {
+    locations
+    skills {
+      id
+      name
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetVolunteerFilterOptionsQuery__
+ *
+ * To run a query within a React component, call `useGetVolunteerFilterOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetVolunteerFilterOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetVolunteerFilterOptionsQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useGetVolunteerFilterOptionsQuery(baseOptions?: Apollo.QueryHookOptions<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>(GetVolunteerFilterOptionsDocument, options);
+      }
+export function useGetVolunteerFilterOptionsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>(GetVolunteerFilterOptionsDocument, options);
+        }
+// @ts-ignore
+export function useGetVolunteerFilterOptionsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>): Apollo.UseSuspenseQueryResult<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>;
+export function useGetVolunteerFilterOptionsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>): Apollo.UseSuspenseQueryResult<GetVolunteerFilterOptionsQuery | undefined, GetVolunteerFilterOptionsQueryVariables>;
+export function useGetVolunteerFilterOptionsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>(GetVolunteerFilterOptionsDocument, options);
+        }
+export type GetVolunteerFilterOptionsQueryHookResult = ReturnType<typeof useGetVolunteerFilterOptionsQuery>;
+export type GetVolunteerFilterOptionsLazyQueryHookResult = ReturnType<typeof useGetVolunteerFilterOptionsLazyQuery>;
+export type GetVolunteerFilterOptionsSuspenseQueryHookResult = ReturnType<typeof useGetVolunteerFilterOptionsSuspenseQuery>;
+export type GetVolunteerFilterOptionsQueryResult = Apollo.QueryResult<GetVolunteerFilterOptionsQuery, GetVolunteerFilterOptionsQueryVariables>;
+export const CreateVolunteerDocument = gql`
+    mutation CreateVolunteer($input: CreateVolunteerInput!) {
+  createVolunteer(input: $input) {
+    success
+    message
+    volunteerId
+    emailSent
+  }
+}
+    `;
+export type CreateVolunteerMutationFn = Apollo.MutationFunction<CreateVolunteerMutation, CreateVolunteerMutationVariables>;
+
+/**
+ * __useCreateVolunteerMutation__
+ *
+ * To run a mutation, you first call `useCreateVolunteerMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateVolunteerMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createVolunteerMutation, { data, loading, error }] = useCreateVolunteerMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateVolunteerMutation(baseOptions?: Apollo.MutationHookOptions<CreateVolunteerMutation, CreateVolunteerMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<CreateVolunteerMutation, CreateVolunteerMutationVariables>(CreateVolunteerDocument, options);
+      }
+export type CreateVolunteerMutationHookResult = ReturnType<typeof useCreateVolunteerMutation>;
+export type CreateVolunteerMutationResult = Apollo.MutationResult<CreateVolunteerMutation>;
+export type CreateVolunteerMutationOptions = Apollo.BaseMutationOptions<CreateVolunteerMutation, CreateVolunteerMutationVariables>;
+export const AddExistingVolunteerDocument = gql`
+    mutation AddExistingVolunteer($volunteerId: Int!) {
+  addExistingVolunteer(volunteerId: $volunteerId) {
+    success
+    message
+    volunteerId
+  }
+}
+    `;
+export type AddExistingVolunteerMutationFn = Apollo.MutationFunction<AddExistingVolunteerMutation, AddExistingVolunteerMutationVariables>;
+
+/**
+ * __useAddExistingVolunteerMutation__
+ *
+ * To run a mutation, you first call `useAddExistingVolunteerMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useAddExistingVolunteerMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [addExistingVolunteerMutation, { data, loading, error }] = useAddExistingVolunteerMutation({
+ *   variables: {
+ *      volunteerId: // value for 'volunteerId'
+ *   },
+ * });
+ */
+export function useAddExistingVolunteerMutation(baseOptions?: Apollo.MutationHookOptions<AddExistingVolunteerMutation, AddExistingVolunteerMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<AddExistingVolunteerMutation, AddExistingVolunteerMutationVariables>(AddExistingVolunteerDocument, options);
+      }
+export type AddExistingVolunteerMutationHookResult = ReturnType<typeof useAddExistingVolunteerMutation>;
+export type AddExistingVolunteerMutationResult = Apollo.MutationResult<AddExistingVolunteerMutation>;
+export type AddExistingVolunteerMutationOptions = Apollo.BaseMutationOptions<AddExistingVolunteerMutation, AddExistingVolunteerMutationVariables>;
+export const RemoveVolunteerDocument = gql`
+    mutation RemoveVolunteer($volunteerId: Int!) {
+  removeVolunteer(volunteerId: $volunteerId) {
+    success
+    message
+    volunteerId
+    stillInMyVolunteers
+  }
+}
+    `;
+export type RemoveVolunteerMutationFn = Apollo.MutationFunction<RemoveVolunteerMutation, RemoveVolunteerMutationVariables>;
+
+/**
+ * __useRemoveVolunteerMutation__
+ *
+ * To run a mutation, you first call `useRemoveVolunteerMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRemoveVolunteerMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [removeVolunteerMutation, { data, loading, error }] = useRemoveVolunteerMutation({
+ *   variables: {
+ *      volunteerId: // value for 'volunteerId'
+ *   },
+ * });
+ */
+export function useRemoveVolunteerMutation(baseOptions?: Apollo.MutationHookOptions<RemoveVolunteerMutation, RemoveVolunteerMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<RemoveVolunteerMutation, RemoveVolunteerMutationVariables>(RemoveVolunteerDocument, options);
+      }
+export type RemoveVolunteerMutationHookResult = ReturnType<typeof useRemoveVolunteerMutation>;
+export type RemoveVolunteerMutationResult = Apollo.MutationResult<RemoveVolunteerMutation>;
+export type RemoveVolunteerMutationOptions = Apollo.BaseMutationOptions<RemoveVolunteerMutation, RemoveVolunteerMutationVariables>;
