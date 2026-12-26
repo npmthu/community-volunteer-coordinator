@@ -23,6 +23,7 @@ import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { MyProfilePage } from '../features/profile/MyProfilePage';
 import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
+      { path: '/profile', element: <MyProfilePage /> },
 
       {
         element: <VolunteerRoute />,
