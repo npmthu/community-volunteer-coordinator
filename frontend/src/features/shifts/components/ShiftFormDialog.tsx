@@ -8,8 +8,7 @@ import { Button } from '@/shared/components/Button';
 import { Input } from '@/shared/components/Input';
 import { Dialog } from '@/shared/components/Dialog';
 import { getErrorMessage } from '../utils/shiftErrors';
-import { normalizeDate, normalizeTime } from '../utils/dateTime';
-
+import { isShiftStartInFuture, normalizeDate, normalizeTime } from '../utils/dateTime';
 export type Shift = GetShiftsQuery['shifts'][number];
 
 type Props = {
@@ -80,6 +79,10 @@ function validate(
 
   if (form.endTime <= form.startTime) {
     return 'End time must be later than start time.';
+  }
+
+  if (!isShiftStartInFuture(form.shiftDate, form.startTime)) {
+    return 'Shift must start in the future.';
   }
 
   if (!Number.isInteger(quota) || quota < 1) {
