@@ -19,6 +19,7 @@ import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { VolunteerHomePage } from '../pages/VolunteerHomePage';
 import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
 import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
+import { MyProfilePage } from '../features/profile/MyProfilePage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+      { path: '/profile', element: <MyProfilePage /> },
 
       {
         element: <CoordinatorRoute />,
