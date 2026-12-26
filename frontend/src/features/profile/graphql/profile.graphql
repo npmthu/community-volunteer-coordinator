@@ -1,0 +1,27 @@
+query MeProfile {
+  meProfile {
+    id
+    fullName
+    email
+    phone
+    role
+    skills {
+      id
+      name
+    }
+  }
+}
+
+mutation UpdateUserProfile($input: UpdateUserProfileInput!) {
+  updateUserProfile(input: $input) {
+    id
+    fullName
+    email
+    phone
+    role
+    skills {
+      id
+      name
+    }
+  }
+}
