@@ -46,6 +46,12 @@ const eventInclude = {
       email: true,
     },
   },
+  shifts: {
+    select: {
+      startTime: true,
+      endTime: true,
+    },
+  },
   category: {
     select: {
       id: true,

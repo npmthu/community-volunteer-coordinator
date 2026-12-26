@@ -142,13 +142,13 @@ function assertEventStatusTransition(params: {
 }) {
   if (params.from === params.to) return;
   if (params.actor.role !== 'COORDINATOR' || !params.isOwner) {
-    throw badUserInput('Only the event owner coordinator can change event status.');
+    throw forbidden('Only the event owner coordinator can change event status.');
   }
   if (!MANUAL_TRANSITIONS[params.from].has(params.to)) {
     throw badUserInput(`Invalid event status transition: ${params.from} -> ${params.to}.`);
   }
-  if (params.to === 'UPCOMING' && !(params.startDate < params.endDate)) {
-    throw badUserInput('Event startDate must be earlier than endDate to publish.');
+  if (params.to === 'UPCOMING' && !(params.startDate <= params.endDate)) {
+    throw badUserInput('Event startDate must be on or before endDate to publish.');
   }
 }
 
@@ -360,7 +360,7 @@ export function createEventsService(prisma: PrismaClient) {
       } else if (dateChanged) {
         const resolved = resolveStatusFromShifts({
           current: existing.status,
-          shifts: (existing as { shifts?: ShiftWindow[] }).shifts ?? [],
+          shifts: existing.shifts,
           fallbackStart: nextStartDate,
           fallbackEnd: nextEndDate,
         });
