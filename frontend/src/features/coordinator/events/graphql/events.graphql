@@ -1,6 +1,15 @@
 ﻿query GetEvents {
   events {
+    id
+    title
+    status
     location
+    startDate
+    endDate
+    category {
+      id
+      categoryName
+    }
   }
 }
 
