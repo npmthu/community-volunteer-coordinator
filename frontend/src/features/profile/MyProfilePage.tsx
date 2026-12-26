@@ -31,15 +31,10 @@ export function MyProfilePage() {
     skip: user?.role !== 'VOLUNTEER',
   });
 
-  const [updateUserProfile, { loading: saving }] =
-    useUpdateUserProfileMutation();
+  const [updateUserProfile, { loading: saving }] = useUpdateUserProfileMutation();
 
   if (status === 'hydrating') {
-    return (
-      <p className="p-8 text-center text-muted-foreground">
-        Loading profile...
-      </p>
-    );
+    return <p className="p-8 text-center text-muted-foreground">Loading profile...</p>;
   }
 
   if (status === 'anonymous' || !user) {
@@ -48,11 +43,7 @@ export function MyProfilePage() {
 
   // Only block on the first load; a background refetch keeps the form mounted.
   if (loading && !data) {
-    return (
-      <p className="p-8 text-center text-muted-foreground">
-        Loading profile...
-      </p>
-    );
+    return <p className="p-8 text-center text-muted-foreground">Loading profile...</p>;
   }
 
   if (!data?.meProfile) {
@@ -61,11 +52,7 @@ export function MyProfilePage() {
         <p className="text-sm text-destructive" role="alert">
           {error?.message ?? 'Unable to load your profile.'}
         </p>
-        <button
-          type="button"
-          className="mt-3 underline"
-          onClick={() => void refetch()}
-        >
+        <button type="button" className="mt-3 underline" onClick={() => void refetch()}>
           Retry
         </button>
       </div>
@@ -74,9 +61,7 @@ export function MyProfilePage() {
 
   const profile = data.meProfile;
 
-  const handleSave = async (
-    input: UpdateUserProfileMutationVariables['input'],
-  ) => {
+  const handleSave = async (input: UpdateUserProfileMutationVariables['input']) => {
     // The mutation returns the updated profile with its id, so Apollo
     // normalization refreshes the cached MeProfile query on its own.
     const result = await updateUserProfile({
@@ -104,9 +89,7 @@ export function MyProfilePage() {
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <h1 className="text-2xl font-bold">My Profile</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            View your account information.
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">View your account information.</p>
         </div>
 
         <ProfileForm

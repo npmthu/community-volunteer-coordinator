@@ -32,9 +32,7 @@ export function PersonalInformation({
     value.trim() ? (
       <dd className="mt-1 text-sm font-medium text-foreground">{value}</dd>
     ) : (
-      <dd className="mt-1 text-sm italic text-muted-foreground">
-        Not updated
-      </dd>
+      <dd className="mt-1 text-sm italic text-muted-foreground">Not updated</dd>
     );
 
   return (
@@ -43,9 +41,7 @@ export function PersonalInformation({
         <h3 className="text-lg font-semibold">Personal Information</h3>
 
         <p className="mt-1 text-sm text-muted-foreground">
-          {isEditing
-            ? 'Update your personal information.'
-            : 'View your account details.'}
+          {isEditing ? 'Update your personal information.' : 'View your account details.'}
         </p>
       </div>
 
@@ -59,17 +55,11 @@ export function PersonalInformation({
               autoComplete="name"
               error={!!fullNameError}
               aria-invalid={!!fullNameError}
-              aria-describedby={
-                fullNameError ? 'profile-full-name-error' : undefined
-              }
+              aria-describedby={fullNameError ? 'profile-full-name-error' : undefined}
               onChange={(event) => onFullNameChange(event.target.value)}
             />
             {fullNameError && (
-              <p
-                id="profile-full-name-error"
-                className="text-sm text-destructive"
-                role="alert"
-              >
+              <p id="profile-full-name-error" className="text-sm text-destructive" role="alert">
                 {fullNameError}
               </p>
             )}
@@ -89,11 +79,7 @@ export function PersonalInformation({
               onChange={(event) => onPhoneChange(event.target.value)}
             />
             {phoneError && (
-              <p
-                id="profile-phone-error"
-                className="text-sm text-destructive"
-                role="alert"
-              >
+              <p id="profile-phone-error" className="text-sm text-destructive" role="alert">
                 {phoneError}
               </p>
             )}
@@ -112,30 +98,22 @@ export function PersonalInformation({
       ) : (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
           <div>
-            <dt className="text-[15px] font-semibold text-muted-foreground">
-              Full Name
-            </dt>
+            <dt className="text-[15px] font-semibold text-muted-foreground">Full Name</dt>
             {renderValue(fullName)}
           </div>
 
           <div>
-            <dt className="text-[15px] font-semibold text-muted-foreground">
-              Phone Number
-            </dt>
+            <dt className="text-[15px] font-semibold text-muted-foreground">Phone Number</dt>
             {renderValue(phone)}
           </div>
 
           <div>
-            <dt className="text-[15px] font-semibold text-muted-foreground">
-              Email Address
-            </dt>
+            <dt className="text-[15px] font-semibold text-muted-foreground">Email Address</dt>
             {renderValue(email)}
           </div>
 
           <div>
-            <dt className="text-[15px] font-semibold text-muted-foreground">
-              Role
-            </dt>
+            <dt className="text-[15px] font-semibold text-muted-foreground">Role</dt>
             {renderValue(displayRole)}
           </div>
         </dl>

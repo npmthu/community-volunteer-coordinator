@@ -18,9 +18,7 @@ export function ProfileHeader({
   return (
     <div className="flex flex-col gap-5 border-b border-border p-6 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
-        <h2 className="text-xl font-semibold">
-          {fullName || 'Name not available'}
-        </h2>
+        <h2 className="text-xl font-semibold">{fullName || 'Name not available'}</h2>
 
         <p className="mt-1 text-sm text-muted-foreground">{email}</p>
 

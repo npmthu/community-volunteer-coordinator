@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  normalizePhone,
-  validateFullName,
-  validatePhone,
-} from './profileValidation';
+import { normalizePhone, validateFullName, validatePhone } from './profileValidation';
 
 describe('validateFullName', () => {
   it('rejects empty and whitespace-only names', () => {
