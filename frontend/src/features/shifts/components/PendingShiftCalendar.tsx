@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import type { CreateShiftMutationVariables } from '@/generated/graphql';
+import { isShiftStartInFuture } from '../utils/dateTime';
 
 export type PendingShift = Omit<CreateShiftMutationVariables['input'], 'eventId'>;
 
@@ -60,6 +61,9 @@ export function PendingShiftCalendar({
     }
     if (form.endTime <= form.startTime) {
       return setError('End time must be later than start time.');
+    }
+    if (!isShiftStartInFuture(form.shiftDate, form.startTime)) {
+      return setError('Shift must start in the future.');
     }
     if (!Number.isInteger(Number(form.quota)) || Number(form.quota) < 1) {
       return setError('Quota must be a whole number greater than zero.');
