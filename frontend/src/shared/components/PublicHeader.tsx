@@ -9,22 +9,6 @@ export function PublicHeader() {
           <img src={logo} alt="CoordiNet logo" className="h-8 w-8 object-contain" />
           <span>CoordiNet</span>
         </Link>
-
-        <div className="flex items-center gap-3">
-          <Link
-            to="/register"
-            className="rounded-full border border-[#3D552C] px-5 py-2 text-sm font-semibold text-[#3D552C] hover:bg-[#EEF3EB]"
-          >
-            Sign Up
-          </Link>
-
-          <Link
-            to="/login"
-            className="rounded-full bg-[#3D552C] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2F4224]"
-          >
-            Login
-          </Link>
-        </div>
       </nav>
     </header>
   );

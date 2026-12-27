@@ -1,18 +1,24 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apolloClient } from '../lib/apollo-client';
 import { RegisterDocument } from '../generated/graphql';
 import logo from '../assets/logo.svg';
 
 type RegisterRole = 'VOLUNTEER' | 'COORDINATOR';
 
+function parseRoleFromQuery(value: string | null): RegisterRole {
+  return value?.toUpperCase() === 'COORDINATOR' ? 'COORDINATOR' : 'VOLUNTEER';
+}
+
 export function RegisterPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const roleParam = searchParams.get('role');
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<RegisterRole>('VOLUNTEER');
+  const [role, setRole] = useState<RegisterRole>(() => parseRoleFromQuery(roleParam));
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -20,6 +26,10 @@ export function RegisterPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setRole(parseRoleFromQuery(roleParam));
+  }, [roleParam]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,6 +96,7 @@ export function RegisterPage() {
         <input
           required
           disabled={loading}
+          autoComplete="name"
           value={fullName}
           onChange={(event) => setFullName(event.target.value)}
           placeholder="Full name"
@@ -96,6 +107,7 @@ export function RegisterPage() {
           required
           disabled={loading}
           type="email"
+          autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="Email"
@@ -126,6 +138,7 @@ export function RegisterPage() {
             required
             disabled={loading}
             type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Password"
@@ -147,6 +160,7 @@ export function RegisterPage() {
             required
             disabled={loading}
             type={showConfirm ? 'text' : 'password'}
+            autoComplete="new-password"
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             placeholder="Confirm password"

@@ -2,11 +2,7 @@
 import { Button } from '@/shared/components/Button';
 import type { ComboboxOption } from '@/shared/components/Combobox';
 import type { UpdateUserProfileMutationVariables } from '@/generated/graphql';
-import {
-  normalizePhone,
-  validateFullName,
-  validatePhone,
-} from '../profileValidation';
+import { normalizePhone, validateFullName, validatePhone } from '../profileValidation';
 import { PersonalInformation } from './PersonalInformation';
 import { ProfileHeader } from './ProfileHeader';
 import { VolunteerSkills } from './VolunteerSkills';
@@ -56,11 +52,7 @@ export function ProfileForm({
   const phoneError = validatePhone(draftPhone);
 
   const displayRole =
-    role === 'VOLUNTEER'
-      ? 'Volunteer'
-      : role === 'COORDINATOR'
-        ? 'Coordinator'
-        : role;
+    role === 'VOLUNTEER' ? 'Volunteer' : role === 'COORDINATOR' ? 'Coordinator' : role;
 
   const resetDraft = () => {
     setDraftFullName(fullName);
@@ -107,9 +99,7 @@ export function ProfileForm({
 
   const handleSkillToggle = (id: number) => {
     setDraftSkillIds((current) =>
-      current.includes(id)
-        ? current.filter((skillId) => skillId !== id)
-        : [...current, id],
+      current.includes(id) ? current.filter((skillId) => skillId !== id) : [...current, id],
     );
   };
 
@@ -170,19 +160,11 @@ export function ProfileForm({
             )}
 
             <div className="flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCancel}
-                disabled={saving}
-              >
+              <Button type="button" variant="outline" onClick={handleCancel} disabled={saving}>
                 Cancel
               </Button>
 
-              <Button
-                type="submit"
-                disabled={saving || !!fullNameError || !!phoneError}
-              >
+              <Button type="submit" disabled={saving || !!fullNameError || !!phoneError}>
                 {saving ? 'Saving...' : 'Save Changes'}
               </Button>
             </div>
