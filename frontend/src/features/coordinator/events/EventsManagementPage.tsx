@@ -222,12 +222,6 @@ export function EventsManagementPage() {
       <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#C6D1C9] pb-0 sm:flex-row sm:items-end">
           <div>
-            <Link
-              to="/coordinator/homepage"
-              className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
-            >
-              ← Back to Home
-            </Link>
 
             <div className="mt-3 flex items-center gap-2 sm:gap-5">
               {STATUS_TABS.map((tab) => {

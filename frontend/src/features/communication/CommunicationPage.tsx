@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { Header } from '@/shared/components/Header';
 import { countWords, MAX_MESSAGE_WORDS } from './communication.types';
 
 type NotificationType = 'BEFORE_EVENT' | 'THANK_YOU';
@@ -127,24 +126,21 @@ const TEMPLATE_OPTIONS: Array<{
     audienceHint: 'Auto-loaded from assigned volunteers',
     subject: (title) => `Reminder: ${title}`,
     message: (title, date) =>
-      `This is a reminder that you are scheduled to volunteer for "${title}"${date ? ` on ${date}` : ''}. \n\nPlease arrive on time and check in with the coordinator upon arrival. \n\nWe look forward to seeing you there!\n\nBest regards,\nCoordinator`,
-  },
+      `This is a reminder that you are scheduled to volunteer for "${title}"${date ? ` on ${date}` : ''}. \n\nPlease arrive on time and check in with the coordinator upon arrival. \n\nWe look forward to seeing you there!\n\nBest regards,\nCoordinator` },
   {
     value: 'THANK_YOU',
     label: 'Thank you email (Present volunteers)',
     audienceHint: 'Auto-loaded from present volunteers',
     subject: (title) => `Thank you for joining ${title}`,
     message: (title, date) =>
-      `We sincerely appreciate your participation and support for "${title}"${date ? ` on ${date}` : ''}. \n\nThank you for bringing such energy and reliability to the team.\n\nBest regards,\nCoordinator`,
-  },
+      `We sincerely appreciate your participation and support for "${title}"${date ? ` on ${date}` : ''}. \n\nThank you for bringing such energy and reliability to the team.\n\nBest regards,\nCoordinator` },
 ];
 
 export function CommunicationPage() {
   const {
     data: eventsData,
     loading: eventsLoading,
-    error: eventsError,
-  } = useQuery<{ events: EventOption[] }>(GET_COMMUNICATION_EVENTS);
+    error: eventsError } = useQuery<{ events: EventOption[] }>(GET_COMMUNICATION_EVENTS);
   const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
 
   const [selectedDate, setSelectedDate] = useState('');
@@ -203,17 +199,14 @@ export function CommunicationPage() {
   const {
     data: recipientsData,
     loading: recipientsLoading,
-    error: recipientsError,
-  } = useQuery<{ eventCommunicationRecipients: RecipientPreview[] }>(
+    error: recipientsError } = useQuery<{ eventCommunicationRecipients: RecipientPreview[] }>(
     EVENT_COMMUNICATION_RECIPIENTS,
     {
       variables: {
         eventId: parsedEventId ?? 0,
-        type: templateType,
-      },
+        type: templateType },
       skip: !parsedEventId,
-      fetchPolicy: 'network-only',
-    },
+      fetchPolicy: 'network-only' },
   );
 
   const recipients = recipientsData?.eventCommunicationRecipients ?? [];
@@ -223,8 +216,7 @@ export function CommunicationPage() {
   }>(EVENT_COMMUNICATIONS, {
     variables: { eventId: parsedEventId ?? 0 },
     skip: !parsedEventId,
-    fetchPolicy: 'cache-and-network',
-  });
+    fetchPolicy: 'cache-and-network' });
 
   const logs = logsData?.eventCommunications ?? [];
 
@@ -285,10 +277,7 @@ export function CommunicationPage() {
             eventId: parsedEventId,
             type: templateType,
             subject: subject.trim(),
-            message: message.trim(),
-          },
-        },
-      });
+            message: message.trim() } } });
 
       const sentLog = res.data?.sendEventEmail;
       if (sentLog && sentLog.sentCount === 0) {
@@ -324,7 +313,6 @@ export function CommunicationPage() {
       className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-      <Header />
 
       <div
         className="relative h-44 w-full bg-cover bg-center"
@@ -345,14 +333,6 @@ export function CommunicationPage() {
       </div>
 
       <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6 lg:px-8">
-        <div className="mb-5">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            ← Back to Home
-          </Link>
-        </div>
 
         <form
           onSubmit={handleSubmit}

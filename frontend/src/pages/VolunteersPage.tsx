@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGetVolunteerProfileQuery } from '@/generated/graphql';
 import { VolunteerProfileDialog } from '@/features/volunteers/components/VolunteerProfileDialog';
 import { Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import { Button } from '@/shared/components/Button';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
@@ -33,8 +33,7 @@ export function VolunteersPage() {
   const profileQuery = useGetVolunteerProfileQuery({
     variables: selectedVolunteerId !== null ? { volunteerId: selectedVolunteerId } : undefined,
     skip: selectedVolunteerId === null,
-    fetchPolicy: 'no-cache',
-  });
+    fetchPolicy: 'no-cache' });
 
   const {
     activeTab,
@@ -54,8 +53,7 @@ export function VolunteersPage() {
     changePage,
     isLoading,
     error,
-    refetchList,
-  } = useVolunteerList();
+    refetchList } = useVolunteerList();
 
   const {
     createVolunteer,
@@ -64,8 +62,7 @@ export function VolunteersPage() {
     isPending,
     notice,
     reportError,
-    clearNotice,
-  } = useVolunteerActions();
+    clearNotice } = useVolunteerActions();
 
   const [removeTarget, setRemoveTarget] = useState<Pick<
     VolunteerListFieldsFragment,
@@ -80,8 +77,7 @@ export function VolunteersPage() {
       dateOfBirth: values.dateOfBirth || undefined,
       gender: values.gender || undefined,
       location: values.location || undefined,
-      skillIds: values.skillIds,
-    });
+      skillIds: values.skillIds });
   }
 
   async function handleAdd(id: number) {
@@ -149,12 +145,6 @@ export function VolunteersPage() {
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
         <div className="mb-5">
-          <Link
-            to="/coordinator/homepage"
-            className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            &larr; Back to Home
-          </Link>
         </div>
 
         {/* Volunteer tabs and actions */}
@@ -213,24 +203,21 @@ export function VolunteersPage() {
                 allLabel: 'Location',
                 value: filters.location,
                 onChange: (value) => updateFilter('location', value),
-                options: locationOptions,
-              },
+                options: locationOptions },
               {
                 key: 'skill',
                 placeholder: 'Skills',
                 allLabel: 'Skills',
                 value: filters.skill,
                 onChange: (value) => updateFilter('skill', value),
-                options: skillOptions,
-              },
+                options: skillOptions },
               {
                 key: 'status',
                 placeholder: 'Status',
                 allLabel: 'Status',
                 value: filters.status,
                 onChange: (value) => updateFilter('status', value),
-                options: STATUS_OPTIONS,
-              },
+                options: STATUS_OPTIONS },
             ]}
             showReset={hasFilters}
             onReset={resetFilters}

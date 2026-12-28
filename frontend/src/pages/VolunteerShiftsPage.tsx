@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
-  useGetMySchedulesQuery,
-} from '../generated/graphql';
+  useGetMySchedulesQuery } from '../generated/graphql';
 import { ShiftApplyModal } from '../features/shifts/components/ShiftApplyModal';
 import { ShiftEventCard, type ShiftEventItem } from '../features/shifts/components/ShiftEventCard';
 
@@ -19,17 +18,14 @@ export function VolunteerShiftsPage() {
   const volunteerId = authData?.me?.id ?? null;
 
   const { data: mySchedulesData, refetch: refetchMySchedules } = useGetMySchedulesQuery({
-    skip: !volunteerId,
-  });
+    skip: !volunteerId });
   const {
     data,
     loading,
     error,
-    refetch: refetchAvailableShifts,
-  } = useAvailableShiftsQuery({
+    refetch: refetchAvailableShifts } = useAvailableShiftsQuery({
     variables: { filter: { search: search.trim() || undefined, onlyAvailable } },
-    fetchPolicy: 'cache-and-network',
-  });
+    fetchPolicy: 'cache-and-network' });
 
   const signedUpShiftIds = useMemo(
     () =>
@@ -59,8 +55,7 @@ export function VolunteerShiftsPage() {
           shifts: [shift],
           totalSlotsLeft: Math.max(shift.slotsLeft, 0),
           hasConflict: conflict,
-          hasSignedUp: isSignedUp,
-        });
+          hasSignedUp: isSignedUp });
       } else {
         existing.shifts.push(shift);
         existing.totalSlotsLeft += Math.max(shift.slotsLeft, 0);
@@ -131,12 +126,6 @@ export function VolunteerShiftsPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
-        <Link
-          to="/volunteer/homepage"
-          className="text-sm font-medium text-[#243026] underline-offset-4 hover:underline"
-        >
-          &larr; Back to Home
-        </Link>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
           <input

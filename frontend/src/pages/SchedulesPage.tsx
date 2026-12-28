@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
   useDeleteScheduleMutation,
   useGetScheduleFormOptionsQuery,
-  useGetSchedulesQuery,
-} from '@/generated/graphql';
+  useGetSchedulesQuery } from '@/generated/graphql';
 import { Button } from '@/shared/components/Button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
@@ -14,18 +13,15 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
+  SelectValue } from '@/shared/components/Select';
 import {
   ScheduleFormDialog,
   type ExistingScheduleSlot,
   type ScheduleDialogState,
-  type VolunteerOption,
-} from '../features/schedules/components/ScheduleFormDialog';
+  type VolunteerOption } from '../features/schedules/components/ScheduleFormDialog';
 import {
   ScheduleTable,
-  type ScheduleListItem,
-} from '../features/schedules/components/ScheduleTable';
+  type ScheduleListItem } from '../features/schedules/components/ScheduleTable';
 import { getScheduleErrorMessage } from '../features/schedules/utils/scheduleErrors';
 
 type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
@@ -53,8 +49,7 @@ function formatDisplayDate(raw?: string | null): string {
   return date.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',
-    year: 'numeric',
-  });
+    year: 'numeric' });
 }
 
 function parseMinutes(raw?: string | null): number | null {
@@ -99,12 +94,10 @@ export function SchedulesPage() {
   const [toastMessage, setToastMessage] = useState('');
 
   const { data, loading, error, refetch } = useGetSchedulesQuery({
-    fetchPolicy: 'cache-and-network',
-  });
+    fetchPolicy: 'cache-and-network' });
 
   const { data: optionsData } = useGetScheduleFormOptionsQuery({
-    fetchPolicy: 'cache-and-network',
-  });
+    fetchPolicy: 'cache-and-network' });
 
   const [deleteSchedule, { loading: deleting }] = useDeleteScheduleMutation();
 
@@ -145,8 +138,7 @@ export function SchedulesPage() {
       return optionsData.volunteers.items.map((v) => ({
         id: v.id,
         fullName: v.fullName,
-        email: v.email,
-      }));
+        email: v.email }));
     }
     const map = new Map<number, VolunteerOption>();
     for (const s of schedules) {
@@ -154,8 +146,7 @@ export function SchedulesPage() {
         map.set(s.volunteerId, {
           id: s.volunteerId,
           fullName: s.volunteer?.fullName ?? `Volunteer #${s.volunteerId}`,
-          email: s.volunteer?.email ?? undefined,
-        });
+          email: s.volunteer?.email ?? undefined });
       }
     }
     return Array.from(map.values());
@@ -169,8 +160,7 @@ export function SchedulesPage() {
         shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
         shiftDate: normalizeDateKey(s.shift?.shiftDate),
         startTime: s.shift?.startTime ?? '',
-        endTime: s.shift?.endTime ?? '',
-      })),
+        endTime: s.shift?.endTime ?? '' })),
     [schedules],
   );
 
@@ -259,8 +249,7 @@ export function SchedulesPage() {
           isAssigned: s.isAssigned,
           notes: s.notes,
           isConflict: Boolean(conflictWith && conflictWith.length > 0),
-          conflictWith,
-        };
+          conflictWith };
       });
   }, [schedules, searchKeyword, selectedEventId, filterDate, eventTitleMap, conflictMap]);
 
@@ -269,8 +258,7 @@ export function SchedulesPage() {
       ALL: baseFilteredItems.length,
       ASSIGNED: baseFilteredItems.filter((i) => i.isAssigned).length,
       PENDING: baseFilteredItems.filter((i) => !i.isAssigned).length,
-      CONFLICTS: baseFilteredItems.filter((i) => i.isConflict).length,
-    }),
+      CONFLICTS: baseFilteredItems.filter((i) => i.isConflict).length }),
     [baseFilteredItems],
   );
 
@@ -320,9 +308,7 @@ export function SchedulesPage() {
       await deleteSchedule({
         variables: {
           volunteerId: deleteTarget.volunteerId,
-          shiftId: deleteTarget.shiftId,
-        },
-      });
+          shiftId: deleteTarget.shiftId } });
     } catch (mutationError) {
       setDeleteTarget(null);
       setPageError(getScheduleErrorMessage(mutationError));
@@ -367,12 +353,6 @@ export function SchedulesPage() {
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           {/* Top navigation */}
           <div className="pt-6 pb-2">
-            <Link
-              to="/coordinator/homepage"
-              className="inline-flex items-center text-sm font-semibold text-slate-800 hover:text-emerald-800"
-            >
-              ← Back to Home
-            </Link>
           </div>
 
           {/* Status Tabs + Primary CTA (+ Assign) cùng một hàng ngang */}
@@ -420,8 +400,7 @@ export function SchedulesPage() {
                 onClick={() =>
                   setFormDialog({
                     mode: 'create',
-                    defaultEventId: selectedEventId,
-                  })
+                    defaultEventId: selectedEventId })
                 }
                 className="rounded-full bg-[#3d523e] px-6 text-white hover:bg-[#2f4030]"
               >

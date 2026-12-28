@@ -7,6 +7,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import './HomePage.css';
 
 const coordinatorFeatures = [
   {
@@ -49,43 +50,35 @@ const coordinatorFeatures = [
 
 export function CoordinatorHomePage() {
   return (
-    <main className="min-h-screen bg-[#F2F5F1] px-5 py-8 sm:px-8">
-      <div className="mx-auto max-w-6xl">
-        <section className="relative overflow-hidden rounded-3xl bg-[#304A35] px-6 py-12 text-white shadow-lg sm:px-10">
-          <div className="relative z-10 max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#C9D8C9]">
-              Coordinator workspace
-            </p>
+    <main className="home-page">
+      <div className="home-container">
+        <section className="home-hero">
+          <div className="home-hero-content">
+            <p className="home-hero-eyebrow">Coordinator workspace</p>
 
-            <h1 className="mt-3 text-4xl font-bold sm:text-5xl">Welcome to CoordiNet</h1>
+            <h1 className="home-hero-title">Welcome to CoordiNet</h1>
 
-            <p className="mt-4 text-sm leading-6 text-[#E0E9E0] sm:text-base">
+            <p className="home-hero-subtitle">
               Manage events, volunteers, schedules, attendance, and communication in one place.
             </p>
           </div>
 
-          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#6F8F70]/40" />
-          <div className="absolute -bottom-32 right-20 h-72 w-72 rounded-full bg-[#B4C9B2]/20" />
+          <div className="home-hero-blob-top" />
+          <div className="home-hero-blob-bottom" />
         </section>
 
-        <section className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="home-grid home-grid--coordinator">
           {coordinatorFeatures.map(({ title, description, href, icon: Icon }) => (
-            <article
-              key={title}
-              className="rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E1EBDD] text-[#3D552C]">
+            <article key={title} className="home-card">
+              <div className="home-card-icon">
                 <Icon className="h-6 w-6" />
               </div>
 
-              <h2 className="mt-5 text-xl font-bold text-slate-800">{title}</h2>
+              <h2 className="home-card-title">{title}</h2>
 
-              <p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">{description}</p>
+              <p className="home-card-desc home-card-desc--min">{description}</p>
 
-              <Link
-                to={href}
-                className="mt-5 inline-block font-semibold text-[#3D552C] hover:underline"
-              >
+              <Link to={href} className="home-card-link">
                 Explore →
               </Link>
             </article>

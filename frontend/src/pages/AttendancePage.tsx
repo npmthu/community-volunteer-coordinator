@@ -1,5 +1,5 @@
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
@@ -23,8 +23,7 @@ export function AttendancePage() {
     filterShift,
     updateFilter,
     resetFilters,
-    hasFilters,
-  } = useAttendance();
+    hasFilters } = useAttendance();
 
   const {
     isModalOpen,
@@ -34,10 +33,8 @@ export function AttendancePage() {
     error: qrError,
     session,
     openModal,
-    closeModal,
-  } = useQRCheckIn({
-    selectedShift,
-  });
+    closeModal } = useQRCheckIn({
+    selectedShift });
 
   return (
     <div
@@ -69,12 +66,6 @@ export function AttendancePage() {
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
         <div className="mb-5">
-          <Link
-            to="/coordinator/homepage"
-            className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            ← Back to Home
-          </Link>
         </div>
 
         {/* Search and Filters */}
@@ -91,8 +82,7 @@ export function AttendancePage() {
                 value: filterEvent,
                 onChange: (value) => updateFilter('eventId', value),
                 options: eventOptions,
-                className: 'min-w-0 w-1/6 flex-none',
-              },
+                className: 'min-w-0 w-1/6 flex-none' },
               {
                 key: 'shift',
                 placeholder: 'Shift',
@@ -100,8 +90,7 @@ export function AttendancePage() {
                 value: filterShift,
                 onChange: (value) => updateFilter('shift', value),
                 options: shiftOptions,
-                className: 'w-44',
-              },
+                className: 'w-44' },
             ]}
             showReset={hasFilters}
             onReset={resetFilters}
