@@ -97,32 +97,7 @@ function serializeEvent<
   };
 }
 
-type ShiftWindow = { startTime: Date; endTime: Date };
 
-function resolveStatusFromShifts(params: {
-  current: EventStatus;
-  shifts: ShiftWindow[];
-  fallbackStart: Date;
-  fallbackEnd: Date;
-  now?: Date;
-}): EventStatus {
-  if (params.current === 'DRAFT' || params.current === 'CANCELLED') {
-    return params.current;
-  }
-
-  const now = params.now ?? new Date();
-  let start = params.fallbackStart;
-  let end = params.fallbackEnd;
-
-  if (params.shifts.length > 0) {
-    start = new Date(Math.min(...params.shifts.map((s) => s.startTime.getTime())));
-    end = new Date(Math.max(...params.shifts.map((s) => s.endTime.getTime())));
-  }
-
-  if (now < start) return 'UPCOMING';
-  if (now <= end) return 'IN_PROGRESS';
-  return 'COMPLETED';
-}
 
 const MANUAL_TRANSITIONS: Record<EventStatus, ReadonlySet<EventStatus>> = {
   DRAFT: new Set(['UPCOMING', 'CANCELLED']),
@@ -339,13 +314,7 @@ export function createEventsService(prisma: PrismaClient) {
 
       ensureDateRange(nextStartDate, nextEndDate);
 
-      const dateChanged =
-        (input.startDate !== undefined &&
-          input.startDate !== null &&
-          nextStartDate.getTime() !== existing.startDate.getTime()) ||
-        (input.endDate !== undefined &&
-          input.endDate !== null &&
-          nextEndDate.getTime() !== existing.endDate.getTime());
+
       let nextStatus: EventStatus | undefined;
       if (input.status !== undefined && input.status !== null) {
         assertEventStatusTransition({
