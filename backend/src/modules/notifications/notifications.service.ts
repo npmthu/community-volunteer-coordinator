@@ -4,6 +4,20 @@ import { forbidden, notFound, unauthenticated } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validation.js';
 import type { AuthUser } from '../communications/communications.service.js';
 import type { NotificationCategory as GqlNotificationCategory } from '../../generated/resolver-types.js';
+import {
+  createCoordinatorNotificationHelpers,
+  type CreateCoordinatorNotificationInput,
+  type PreEventReminderInput,
+  type SyncWebhookErrorInput,
+  type UnderstaffedShiftInput,
+} from './notifications.coordinator.js';
+
+export type {
+  CreateCoordinatorNotificationInput,
+  PreEventReminderInput,
+  SyncWebhookErrorInput,
+  UnderstaffedShiftInput,
+};
 
 const listNotificationsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
@@ -41,7 +55,11 @@ function inferCategory(
 }
 
 export function createNotificationsService(prisma: PrismaClient) {
+  const coordinatorHelpers = createCoordinatorNotificationHelpers(prisma);
+
   return {
+    ...coordinatorHelpers,
+
     async listMyNotifications(
       rawArgs: { limit?: number | null; unreadOnly?: boolean | null; sinceDays?: number | null },
       currentUser: AuthUser | null | undefined,

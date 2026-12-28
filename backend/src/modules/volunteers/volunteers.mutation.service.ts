@@ -5,6 +5,7 @@ import { generateAuthToken, sendVerificationEmail } from '../../lib/mailer.js';
 import { validateCreateVolunteerInput, validateVolunteerId } from './volunteers.validation.js';
 import { createVolunteersWriteRepository } from './volunteers.write.repo.js';
 import { createVolunteersReadRepository } from './volunteers.read.repo.js';
+import { createNotificationsService } from '../notifications/notifications.service.js';
 
 const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -62,6 +63,29 @@ export function createVolunteersMutationService(
         emailVerifyExpiresAt: new Date(Date.now() + VERIFY_TOKEN_TTL_MS),
         coordinatorId,
       });
+
+      try {
+        if (typeof prisma.event?.findFirst === 'function') {
+          const event = await prisma.event.findFirst({
+            where: { coordinatorId },
+            orderBy: { startDate: 'desc' },
+            select: { id: true, coordinatorId: true },
+          });
+          if (event) {
+            await createNotificationsService(prisma).createCoordinatorNotification({
+              eventId: event.id,
+              coordinatorId: event.coordinatorId,
+              recipientIds: [event.coordinatorId],
+              subject: `Volunteer profile review #${created.id}`,
+              message: `Volunteer #${created.id} (${created.fullName}) was created and needs profile review.`,
+              type: null,
+              dedupeWindowMinutes: 60,
+            });
+          }
+        }
+      } catch (error) {
+        console.warn('[notifications] failed to notify coordinator on volunteer review:', error);
+      }
 
       try {
         await sendVerificationEmail(created.email, rawToken, created.fullName);
