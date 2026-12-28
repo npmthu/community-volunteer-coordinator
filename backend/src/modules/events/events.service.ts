@@ -357,14 +357,6 @@ export function createEventsService(prisma: PrismaClient) {
           endDate: nextEndDate,
         });
         nextStatus = input.status;
-      } else if (dateChanged) {
-        const resolved = resolveStatusFromShifts({
-          current: existing.status,
-          shifts: existing.shifts,
-          fallbackStart: nextStartDate,
-          fallbackEnd: nextEndDate,
-        });
-        if (resolved !== existing.status) nextStatus = resolved;
       }
       const updated = await repository.update(id, {
         ...(input.categoryId !== undefined && input.categoryId !== null
