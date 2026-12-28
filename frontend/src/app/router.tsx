@@ -3,7 +3,7 @@ import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
 import { VolunteerRoute } from './VolunteerRoute';
 
-import { LandingPage } from '../pages/LandingPage';
+import { LandingPage } from '../pages/LandingPage/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
 import { EventDetailPage } from '../pages/EventDetailPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -14,9 +14,12 @@ import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
+import { VolunteersPage } from '../pages/VolunteersPage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
 import { VolunteerHomePage } from '../pages/VolunteerHomePage';
 import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
+import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
+import { MyProfilePage } from '../features/profile/MyProfilePage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
@@ -25,6 +28,7 @@ import { NotificationsPageRoute } from '../features/notifications/NotificationsP
 import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
@@ -38,14 +42,16 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <LandingPage /> },
-
       {
         element: <VolunteerRoute />,
         children: [
           {
             path: '/volunteer/homepage',
             element: <VolunteerHomePage />,
+          },
+          {
+            path: '/volunteer/events',
+            element: <VolunteerShiftsPage />,
           },
         ],
       },
@@ -54,6 +60,7 @@ export const router = createBrowserRouter([
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
       { path: '/notifications', element: <NotificationsPageRoute /> },
+      { path: '/profile', element: <MyProfilePage /> },
 
       {
         element: <CoordinatorRoute />,
@@ -69,6 +76,7 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/volunteers', element: <VolunteersPage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
           {
             path: '/coordinator/events/:id/shifts',

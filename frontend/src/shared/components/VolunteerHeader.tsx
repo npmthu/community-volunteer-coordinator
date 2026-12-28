@@ -19,7 +19,7 @@ type VolunteerHeaderProps = {
 
 const navItems = [
   { label: 'Home', to: '/volunteer/homepage' },
-  { label: 'Events', to: '/events' },
+  { label: 'Events', to: '/volunteer/events' },
   { label: 'Schedule', to: '/volunteer/schedule' },
 ];
 

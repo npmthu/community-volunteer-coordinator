@@ -29,10 +29,17 @@ import {
   useDeleteEventMutation,
   type EventStatus,
 } from '@/generated/graphql';
+import { EVENT_STATUS_OPTIONS } from '@/constants/events';
 
-type TimeTab = 'ALL' | 'PAST' | 'PRESENT' | 'UPCOMING';
+type StatusTab = 'ALL' | EventStatus;
 
-const TIME_TABS: TimeTab[] = ['ALL', 'PAST', 'PRESENT', 'UPCOMING'];
+const STATUS_TABS = [
+  { value: 'ALL', label: 'All' },
+  ...EVENT_STATUS_OPTIONS.map((option) => ({
+    value: option.value,
+    label: option.label,
+  })),
+] satisfies { value: StatusTab; label: string }[];
 const PAGE_SIZE = 8;
 
 const statusVariant: Record<EventStatus, 'success' | 'warning' | 'secondary' | 'destructive'> = {
@@ -42,30 +49,6 @@ const statusVariant: Record<EventStatus, 'success' | 'warning' | 'secondary' | '
   COMPLETED: 'secondary',
   CANCELLED: 'destructive',
 };
-
-function getTodayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function shiftIsoDate(value: string, days: number): string {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-function minIsoDate(...values: Array<string | undefined>): string | undefined {
-  const dates = values.filter((value): value is string => value !== undefined);
-  return dates.length > 0 ? dates.sort()[0] : undefined;
-}
-
-function maxIsoDate(...values: Array<string | undefined>): string | undefined {
-  const dates = values.filter((value): value is string => value !== undefined);
-  return dates.length > 0 ? dates.sort().at(-1) : undefined;
-}
 
 function formatEventDate(value: string): string {
   if (!value) return '—';
@@ -105,7 +88,7 @@ export function EventsManagementPage() {
   const [deleteEventMutation, { loading: isDeleting }] = useDeleteEventMutation();
 
   // State của bộ lọc và phân trang
-  const [activeTab, setActiveTab] = useState<TimeTab>('ALL');
+  const [activeTab, setActiveTab] = useState<StatusTab>('ALL');
   const [search, setSearch] = useState('');
   const [location, setLocation] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -114,44 +97,27 @@ export function EventsManagementPage() {
   const [page, setPage] = useState(1);
 
   const debouncedSearch = useDebouncedValue(search.trim(), 250);
-  const today = useMemo(() => getTodayIsoDate(), []);
 
-  const filter = useMemo(() => {
-    let startDateFrom: string | undefined;
-    let startDateTo = toDate || undefined;
-    let endDateFrom = fromDate || undefined;
-    let endDateTo: string | undefined;
-
-    if (activeTab === 'PAST') {
-      endDateTo = shiftIsoDate(today, -1);
-    } else if (activeTab === 'PRESENT') {
-      startDateTo = minIsoDate(startDateTo, today);
-      endDateFrom = maxIsoDate(endDateFrom, today);
-    } else if (activeTab === 'UPCOMING') {
-      startDateFrom = maxIsoDate(startDateFrom, shiftIsoDate(today, 1));
-    }
-
-    return {
+  const filter = useMemo(
+    () => ({
       search: debouncedSearch || undefined,
       location: location && location !== 'ALL' ? location : undefined,
       categoryId: category && category !== 'ALL' ? Number(category) : undefined,
-      startDateFrom,
-      startDateTo,
-      endDateFrom,
-      endDateTo,
-    };
-  }, [activeTab, category, debouncedSearch, fromDate, location, toDate, today]);
+      startDateFrom: fromDate || undefined,
+      startDateTo: toDate || undefined,
+      status: activeTab === 'ALL' ? undefined : activeTab,
+    }),
+    [activeTab, category, debouncedSearch, fromDate, location, toDate],
+  );
 
   const hasImpossibleDateRange =
-    (filter.startDateFrom !== undefined &&
-      filter.startDateTo !== undefined &&
-      filter.startDateFrom > filter.startDateTo) ||
-    (filter.endDateFrom !== undefined &&
-      filter.endDateTo !== undefined &&
-      filter.endDateFrom > filter.endDateTo);
+    filter.startDateFrom !== undefined &&
+    filter.startDateTo !== undefined &&
+    filter.startDateFrom > filter.startDateTo;
 
   const {
     data: searchData,
+    previousData,
     loading: eventsLoading,
     error: eventsError,
     refetch,
@@ -166,7 +132,7 @@ export function EventsManagementPage() {
     notifyOnNetworkStatusChange: true,
   });
 
-  const searchResult = searchData?.searchEvents;
+  const searchResult = (searchData ?? previousData)?.searchEvents;
   const events = hasImpossibleDateRange ? [] : (searchResult?.items ?? []);
   const totalCount = hasImpossibleDateRange ? 0 : (searchResult?.totalCount ?? 0);
 
@@ -175,6 +141,7 @@ export function EventsManagementPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const hasActiveFilter =
+    activeTab !== 'ALL' ||
     search.trim().length > 0 ||
     (location !== '' && location !== 'ALL') ||
     Boolean(fromDate) ||
@@ -190,14 +157,15 @@ export function EventsManagementPage() {
   const showingTo = Math.min(startIndex + paginatedEvents.length, totalCount);
 
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+    if (!eventsLoading && searchResult && page > totalPages) setPage(totalPages);
+  }, [eventsLoading, searchResult, page, totalPages]);
 
   function resetPage() {
     setPage(1);
   }
 
   function handleResetFilters() {
+    setActiveTab('ALL');
     setSearch('');
     setLocation('');
     setFromDate('');
@@ -262,14 +230,14 @@ export function EventsManagementPage() {
             </Link>
 
             <div className="mt-3 flex items-center gap-2 sm:gap-5">
-              {TIME_TABS.map((tab) => {
-                const isActive = activeTab === tab;
+              {STATUS_TABS.map((tab) => {
+                const isActive = activeTab === tab.value;
                 return (
                   <button
-                    key={tab}
+                    key={tab.value}
                     type="button"
                     onClick={() => {
-                      setActiveTab(tab);
+                      setActiveTab(tab.value);
                       resetPage();
                     }}
                     className={`cursor-pointer border-b-[3px] px-3 pb-2.5 text-xs font-bold tracking-wider transition ${
@@ -278,7 +246,7 @@ export function EventsManagementPage() {
                         : 'border-transparent text-[#5A685D] hover:text-[#243026]'
                     }`}
                   >
-                    {tab}
+                    {tab.label}
                   </button>
                 );
               })}

@@ -24,7 +24,7 @@ const coordinatorFeatures = [
   {
     title: 'Attendance',
     description: 'Track volunteer check-ins and attendance.',
-    href: 'coordinator/attendance',
+    href: '/coordinator/attendance',
     icon: FileText,
   },
   {

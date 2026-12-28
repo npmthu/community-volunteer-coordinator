@@ -53,3 +53,28 @@ mutation UpdateShift($id: Int!, $input: UpdateShiftInput!) {
 mutation DeleteShift($id: Int!) {
   deleteShift(id: $id)
 }
+
+query AvailableShifts($filter: AvailableShiftsFilterInput) {
+  availableShifts(filter: $filter) {
+    id
+    eventId
+    shiftName
+    shiftDate
+    startTime
+    endTime
+    quota
+    description
+    expRequired
+    signedUpCount
+    slotsLeft
+    viewerSignedUp
+    hasTimeConflict
+    canApply
+    conflictingShifts {
+      shiftId
+      shiftName
+      startTime
+      endTime
+    }
+  }
+}

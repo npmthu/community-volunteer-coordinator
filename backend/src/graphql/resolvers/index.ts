@@ -1,6 +1,6 @@
 import type { Resolvers } from '../../generated/resolver-types.js';
 import { createHealthService } from '../../modules/health/health.service.js';
-import { shiftResolvers } from './shift.js';
+import { shiftResolvers } from './shift.resolver.js';
 import { authResolver } from './auth.resolver.js';
 import { directoryResolver } from './directory.resolver.js';
 import { schedulesResolver } from './schedules.resolver.js';
@@ -9,7 +9,9 @@ import { attendanceResolver } from './attendance.resolver.js';
 import { dashboardResolver } from './dashboard.resolver.js';
 import { qrResolver } from './qr.resolver.js';
 import { communicationsResolver } from './communications.resolver.js';
+import { userProfileResolvers } from './userprofile.resolver.js';
 import { skillsResolvers } from './skills.resolver.js';
+import { volunteersResolver } from './volunteers.resolver.js';
 
 export const resolvers: Resolvers = {
   Query: {
@@ -19,12 +21,14 @@ export const resolvers: Resolvers = {
 
     ...eventsResolver.Query,
     ...directoryResolver.Query,
+    ...volunteersResolver.Query,
     ...authResolver.Query,
     ...schedulesResolver.Query,
     ...attendanceResolver.Query,
     ...dashboardResolver.Query,
     ...qrResolver.Query,
     ...communicationsResolver.Query,
+    ...userProfileResolvers.Query,
     ...skillsResolvers.Query,
   },
 
@@ -35,9 +39,12 @@ export const resolvers: Resolvers = {
     ...eventsResolver.Mutation,
     ...qrResolver.Mutation,
     ...communicationsResolver.Mutation,
+    ...userProfileResolvers.Mutation,
+    ...volunteersResolver.Mutation,
   },
 
   Shift: shiftResolvers.Shift,
+  UserProfile: userProfileResolvers.UserProfile,
 
   DashboardOverview: dashboardResolver.DashboardOverview,
   DashboardVolunteers: dashboardResolver.DashboardVolunteers,

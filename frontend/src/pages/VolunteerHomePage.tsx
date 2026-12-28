@@ -6,7 +6,7 @@ const cards = [
     title: 'Events',
     description: 'Explore and join volunteer events.',
     icon: CalendarDays,
-    to: '/events',
+    to: '/volunteer/events',
   },
   {
     title: 'Schedule',
