@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGetVolunteerProfileQuery } from '@/generated/graphql';
 import { VolunteerProfileDialog } from '@/features/volunteers/components/VolunteerProfileDialog';
 import { Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import { Button } from '@/shared/components/Button';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
@@ -14,7 +14,7 @@ import { VolunteerPagination } from '@/features/volunteers/components/VolunteerP
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import type { VolunteerFormValues } from '@/features/volunteers/components/AddVolunteerDialog';
 import type { VolunteerListFieldsFragment } from '@/generated/graphql';
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 const VOLUNTEER_TABS = [
   { value: 'my', label: 'My Volunteers' },
@@ -33,8 +33,7 @@ export function VolunteersPage() {
   const profileQuery = useGetVolunteerProfileQuery({
     variables: selectedVolunteerId !== null ? { volunteerId: selectedVolunteerId } : undefined,
     skip: selectedVolunteerId === null,
-    fetchPolicy: 'no-cache',
-  });
+    fetchPolicy: 'no-cache' });
 
   const {
     activeTab,
@@ -54,8 +53,7 @@ export function VolunteersPage() {
     changePage,
     isLoading,
     error,
-    refetchList,
-  } = useVolunteerList();
+    refetchList } = useVolunteerList();
 
   const {
     createVolunteer,
@@ -64,8 +62,7 @@ export function VolunteersPage() {
     isPending,
     notice,
     reportError,
-    clearNotice,
-  } = useVolunteerActions();
+    clearNotice } = useVolunteerActions();
 
   const [removeTarget, setRemoveTarget] = useState<Pick<
     VolunteerListFieldsFragment,
@@ -80,8 +77,7 @@ export function VolunteersPage() {
       dateOfBirth: values.dateOfBirth || undefined,
       gender: values.gender || undefined,
       location: values.location || undefined,
-      skillIds: values.skillIds,
-    });
+      skillIds: values.skillIds });
   }
 
   async function handleAdd(id: number) {
@@ -125,36 +121,16 @@ export function VolunteersPage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
-      <div
-        className="relative h-56 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
-      >
-        <div className="absolute inset-0 bg-black/55" />
+      <HeroBanner
+        title="VOLUNTEERS"
+        subtitle="Manage volunteer profiles and skills"
+      />
 
-        <div className="relative z-10 flex h-full flex-col items-center justify-center">
-          <div className="mx-auto max-w-4xl px-4 text-center text-white">
-            <h1
-              className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-              style={{ fontFamily: "'Lora', Georgia, serif" }}
-            >
-              VOLUNTEERS
-            </h1>
-            <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-              Manage volunteer profiles and skills
-            </p>
-          </div>
-        </div>
-      </div>
+
 
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
         <div className="mb-5">
-          <Link
-            to="/coordinator/homepage"
-            className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            &larr; Back to Home
-          </Link>
         </div>
 
         {/* Volunteer tabs and actions */}
@@ -213,24 +189,21 @@ export function VolunteersPage() {
                 allLabel: 'Location',
                 value: filters.location,
                 onChange: (value) => updateFilter('location', value),
-                options: locationOptions,
-              },
+                options: locationOptions },
               {
                 key: 'skill',
                 placeholder: 'Skills',
                 allLabel: 'Skills',
                 value: filters.skill,
                 onChange: (value) => updateFilter('skill', value),
-                options: skillOptions,
-              },
+                options: skillOptions },
               {
                 key: 'status',
                 placeholder: 'Status',
                 allLabel: 'Status',
                 value: filters.status,
                 onChange: (value) => updateFilter('status', value),
-                options: STATUS_OPTIONS,
-              },
+                options: STATUS_OPTIONS },
             ]}
             showReset={hasFilters}
             onReset={resetFilters}
