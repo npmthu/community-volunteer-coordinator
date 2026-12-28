@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { forbidden, notFound, unauthenticated } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validation.js';
 import type { AuthUser } from '../communications/communications.service.js';
-import type { NotificationCategory as GqlNotificationCategory } from '../../generated/resolver-types.js';
 import {
   createCoordinatorNotificationHelpers,
   type CreateCoordinatorNotificationInput,
@@ -18,6 +17,8 @@ export type {
   SyncWebhookErrorInput,
   UnderstaffedShiftInput,
 };
+
+export type NotificationCategory = 'EVENT' | 'SHIFT' | 'ATTENDANCE' | 'COMMUNICATION' | 'SYSTEM';
 
 const listNotificationsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
@@ -39,18 +40,18 @@ function requireAuthenticated(currentUser: AuthUser | null | undefined): AuthUse
 function inferCategory(
   type: NotificationType | null,
   coordinatorId: number | null,
-): GqlNotificationCategory {
+): NotificationCategory {
   if (coordinatorId === null || type === null) {
-    return 'SYSTEM' as GqlNotificationCategory;
+    return 'SYSTEM';
   }
 
   switch (type) {
     case 'BEFORE_EVENT':
-      return 'EVENT' as GqlNotificationCategory;
+      return 'EVENT';
     case 'THANK_YOU':
-      return 'COMMUNICATION' as GqlNotificationCategory;
+      return 'COMMUNICATION';
     default:
-      return 'COMMUNICATION' as GqlNotificationCategory;
+      return 'COMMUNICATION';
   }
 }
 
