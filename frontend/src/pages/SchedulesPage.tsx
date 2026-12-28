@@ -24,6 +24,7 @@ import {
   type ScheduleListItem } from '../features/schedules/components/ScheduleTable';
 import { getScheduleErrorMessage } from '../features/schedules/utils/scheduleErrors';
 
+import { HeroBanner } from '@/shared/components/HeroBanner';
 type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
 
 const PAGE_SIZE = 10;
@@ -340,15 +341,10 @@ export function SchedulesPage() {
   return (
     <>
       <section className="min-h-screen bg-[#e5eae6] pb-12">
-        {/* Page banner */}
-        <div className="relative flex min-h-52 items-center justify-center overflow-hidden bg-gradient-to-r from-[#17231b] via-[#314437] to-[#1c2920] px-6 text-center">
-          <div className="relative z-10 text-white">
-            <h1 className="text-4xl font-bold tracking-wide">SCHEDULES</h1>
-            <p className="mt-2 text-sm text-white/85">
-              Assign volunteers and manage event shift schedules
-            </p>
-          </div>
-        </div>
+        <HeroBanner
+          title="SCHEDULES"
+          subtitle="Assign volunteers and manage event shift schedules"
+        />
 
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           {/* Top navigation */}

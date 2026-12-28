@@ -10,6 +10,7 @@ import { ShiftTable } from '../features/shifts/components/ShiftTable';
 import { getErrorMessage } from '../features/shifts/utils/shiftErrors';
 import { useDeleteShiftMutation, useGetEventQuery, useGetShiftsQuery } from '../generated/graphql';
 import { normalizeDate } from '../features/shifts/utils/dateTime';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -126,20 +127,10 @@ export function EventDetailPage() {
   return (
     <>
       <section className="min-h-screen bg-[#e5eae6] pb-12">
-        {/* Page banner */}
-        <div className="relative flex min-h-52 items-center justify-center overflow-hidden bg-[#263d30] px-6 text-center">
-          <div className="absolute inset-0 bg-gradient-to-r from-black/65 to-black/35" />
-
-          <div className="relative z-10 text-white">
-            <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-100">
-              Coordinator workspace
-            </p>
-
-            <h1 className="mt-3 text-4xl font-bold tracking-wide">SHIFTS</h1>
-
-            <p className="mt-3 text-base text-white/85">Manage and track volunteer shifts</p>
-          </div>
-        </div>
+        <HeroBanner
+          title="SHIFTS"
+          subtitle="Manage and track volunteer shifts"
+        />
 
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           {/* Back button and Create Shift */}

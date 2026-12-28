@@ -31,6 +31,7 @@ import {
 } from '@/generated/graphql';
 import { EVENT_STATUS_OPTIONS } from '@/constants/events';
 
+import { HeroBanner } from '@/shared/components/HeroBanner';
 type StatusTab = 'ALL' | EventStatus;
 
 const STATUS_TABS = [
@@ -203,21 +204,11 @@ export function EventsManagementPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#E2EBE4] text-[#243026]">
-      <div className="relative overflow-hidden bg-[#1E2620] px-4 py-14 text-center text-white sm:py-16">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at top, rgba(88, 112, 92, 0.38),rgba(20, 26, 22, 0.92))',
-          }}
-        />
-        <div className="relative mx-auto max-w-4xl">
-          <h1 className="text-3xl font-extrabold tracking-wide uppercase sm:text-4xl">EVENTS</h1>
-          <p className="mt-2 text-sm text-white/80 sm:text-base">Manage and track event shifts</p>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#E9EFE6] pb-16">
+      <HeroBanner
+        title="EVENTS"
+        subtitle="Manage and track event shifts"
+      />
 
       <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#C6D1C9] pb-0 sm:flex-row sm:items-end">

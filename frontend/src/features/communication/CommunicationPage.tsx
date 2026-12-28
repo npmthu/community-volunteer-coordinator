@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { } from 'react-router-dom';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { countWords, MAX_MESSAGE_WORDS } from './communication.types';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 type NotificationType = 'BEFORE_EVENT' | 'THANK_YOU';
 
@@ -314,23 +314,10 @@ export function CommunicationPage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
 
-      <div
-        className="relative h-44 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
-      >
-        <div className="absolute inset-0 bg-black/55" />
-        <div className="relative z-10 flex h-full flex-col justify-center px-4 text-center text-white">
-          <h1
-            className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-            style={{ fontFamily: "'Lora', Georgia, serif" }}
-          >
-            COMMUNICATION
-          </h1>
-          <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-            Send updates, reminders and announcements to volunteers
-          </p>
-        </div>
-      </div>
+      <HeroBanner
+        title="COMMUNICATION"
+        subtitle="Send updates, reminders and announcements to volunteers"
+      />
 
       <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6 lg:px-8">
 

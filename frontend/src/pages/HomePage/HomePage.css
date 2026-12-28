@@ -1,7 +1,8 @@
 .home-page {
-  min-height: 100vh;
-  background-color: #f2f5f1;
-  padding: 2rem 1.25rem;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 @media (min-width: 640px) {

@@ -1,5 +1,6 @@
 import { CalendarDays, ClipboardList, FileText, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 import './HomePage.css';
 
 const cards = [
@@ -32,21 +33,16 @@ const cards = [
 export function VolunteerHomePage() {
   return (
     <main className="home-page">
+      <HeroBanner
+        title="Welcome to CoordiNet"
+      
+          subtitle="Explore shifts, track impact, and coordinate with your team"
+        />
+
       <section className="home-container">
-        <div className="home-hero">
-          <div className="home-hero-content home-hero-content--narrow">
-            <p className="home-hero-eyebrow">Volunteer space</p>
 
-            <h1 className="home-hero-title">Welcome to CoordiNet</h1>
-
-            <p className="home-hero-subtitle">
-              Discover meaningful events and make a difference in your community.
-            </p>
-          </div>
-
-          <div className="home-hero-blob-top" />
-          <div className="home-hero-blob-bottom" />
-        </div>
+          
+      
 
         <section className="home-grid">
           {cards.map(({ title, description, icon: Icon, to }) => (
