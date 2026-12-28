@@ -77,6 +77,7 @@ function serializeEvent<
     endDate: Date;
     createdAt: Date;
     updatedAt: Date;
+    shifts?: ShiftWindow[];
   },
 >(
   event: T,
@@ -87,9 +88,16 @@ function serializeEvent<
   createdAt: string;
   updatedAt: string;
 } {
+  const resolvedStatus = resolveStatusFromShifts({
+    current: event.status,
+    shifts: event.shifts ?? [],
+    fallbackStart: event.startDate,
+    fallbackEnd: event.endDate,
+  });
+
   return {
     ...event,
-    status: event.status as unknown as GraphQLEventStatus,
+    status: resolvedStatus as unknown as GraphQLEventStatus,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate.toISOString(),
     createdAt: event.createdAt.toISOString(),
