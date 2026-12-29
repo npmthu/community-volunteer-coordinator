@@ -18,15 +18,14 @@ import {
   useGetCurrentUserQuery,
   useCreateEventMutation,
   useUpdateEventMutation,
+  useCreateShiftMutation,
 } from '@/generated/graphql';
 
-const EVENT_STATUS_OPTIONS = [
-  { value: 'DRAFT', label: 'Draft' },
-  { value: 'UPCOMING', label: 'Upcoming' },
-  { value: 'IN_PROGRESS', label: 'In progress' },
-  { value: 'COMPLETED', label: 'Completed' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-] as const;
+import {
+  PendingShiftCalendar,
+  type PendingShift,
+} from '@/features/shifts/components/PendingShiftCalendar';
+import { EVENT_STATUS_OPTIONS, EVENT_CREATION_STATUS_OPTIONS } from '@/constants/events';
 
 const eventFormSchema = z
   .object({
@@ -87,10 +86,14 @@ export function EventFormPage() {
 
   const existing = eventData?.event;
 
+  const statusOptions = existing ? EVENT_STATUS_OPTIONS : EVENT_CREATION_STATUS_OPTIONS;
+
   const [createEventMutation, { loading: isCreating }] = useCreateEventMutation();
   const [updateEventMutation, { loading: isUpdating }] = useUpdateEventMutation();
+  const [createShiftMutation] = useCreateShiftMutation();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingShifts, setPendingShifts] = useState<PendingShift[]>([]);
 
   const {
     register,
@@ -130,6 +133,15 @@ export function EventFormPage() {
 
   const titleValue = watch('title') ?? '';
   const startDateValue = watch('startDate') ?? '';
+  const endDateValue = watch('endDate') ?? '';
+
+  const invalidPendingShifts = pendingShifts.filter(
+    (shift) =>
+      !startDateValue ||
+      !endDateValue ||
+      shift.shiftDate < startDateValue ||
+      shift.shiftDate > endDateValue,
+  );
 
   const fieldClass =
     'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -137,6 +149,20 @@ export function EventFormPage() {
 
   async function onSubmit(values: EventFormValues) {
     setSubmitError(null);
+
+    if (!existing && (values.status === 'COMPLETED' || values.status === 'CANCELLED')) {
+      setSubmitError('New events cannot have a completed or cancelled status.');
+      return;
+    }
+
+    if (!existing && invalidPendingShifts.length > 0) {
+      setSubmitError(
+        `These shifts are outside the event date range: ${invalidPendingShifts
+          .map((shift) => shift.shiftName)
+          .join(', ')}. Please update or remove them.`,
+      );
+      return;
+    }
 
     if (existing && !eventId) {
       setSubmitError('Unable to update this event because its ID is invalid.');
@@ -166,23 +192,57 @@ export function EventFormPage() {
         await updateEventMutation({
           variables: { id: eventId, input },
         });
-      } else {
-        const coordinatorId = currentUserData?.me?.id;
-        if (!coordinatorId) {
-          setSubmitError(
-            'Unable to create an event because your coordinator account could not be found.',
-          );
-          return;
-        }
 
-        await createEventMutation({
-          variables: {
-            input: {
-              ...input,
-              coordinatorId,
-            },
+        navigate('/coordinator/events');
+        return;
+      }
+
+      const coordinatorId = currentUserData?.me?.id;
+
+      if (!coordinatorId) {
+        setSubmitError(
+          'Unable to create an event because your coordinator account could not be found.',
+        );
+        return;
+      }
+
+      // Step 1: Create Event first
+      const eventResult = await createEventMutation({
+        variables: {
+          input: {
+            ...input,
+            coordinatorId,
           },
-        });
+        },
+      });
+
+      const createdEventId = eventResult.data?.createEvent.id;
+
+      if (!createdEventId) {
+        throw new Error('Event was created but its ID could not be retrieved.');
+      }
+
+      // Step 2: Create all pending Shifts under the new Event
+      const failedShifts: string[] = [];
+
+      for (const shift of pendingShifts) {
+        try {
+          await createShiftMutation({
+            variables: {
+              input: {
+                ...shift,
+                eventId: createdEventId,
+              },
+            },
+          });
+        } catch (error) {
+          console.error(`Failed to create shift "${shift.shiftName}":`, error);
+          failedShifts.push(shift.shiftName);
+        }
+      }
+
+      if (failedShifts.length > 0) {
+        console.error('Failed to create shifts:', failedShifts);
       }
 
       navigate('/coordinator/events');
@@ -414,6 +474,25 @@ export function EventFormPage() {
           </div>
         </div>
 
+        {!existing && (
+          <>
+            <PendingShiftCalendar
+              shifts={pendingShifts}
+              eventStartDate={startDateValue}
+              eventEndDate={endDateValue}
+              onChange={setPendingShifts}
+              disabled={isSubmitting}
+            />
+
+            {invalidPendingShifts.length > 0 && (
+              <p className="text-sm font-medium text-red-600" role="alert">
+                Some shifts are outside the event date range. Please update or remove:{' '}
+                {invalidPendingShifts.map((shift) => shift.shiftName).join(', ')}.
+              </p>
+            )}
+          </>
+        )}
+
         <div>
           <label className={labelClass} htmlFor="event-status">
             Status
@@ -430,7 +509,7 @@ export function EventFormPage() {
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                  {EVENT_STATUS_OPTIONS.map((option) => (
+                  {statusOptions.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>

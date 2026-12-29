@@ -1,0 +1,106 @@
+@keyframes lp-arch-orbit {
+  0% {
+    transform: rotate(-28deg);
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 1;
+  }
+
+  50% {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+
+  92% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: rotate(28deg);
+    opacity: 0;
+  }
+}
+
+.lp-arch-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 8%,
+    #000 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+
+.lp-arch-orbit-item {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  margin-left: -88px;
+  transform-origin: 50% 1320px;
+  animation: lp-arch-orbit 24s linear infinite;
+  animation-delay: var(--orbit-delay, 0s);
+  will-change: transform, opacity;
+}
+
+@media (max-width: 639px) {
+  .lp-arch-stage {
+    height: 310px;
+  }
+
+  .lp-arch-orbit-item {
+    margin-left: -72px;
+    transform-origin: 50% 960px;
+  }
+}
+
+.lp-arch-stage:hover .lp-arch-orbit-item,
+.lp-arch-stage:focus-within .lp-arch-orbit-item {
+  animation-play-state: paused;
+}
+
+.lp-hero-hand-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(
+    ellipse 74% 72% at 48% 52%,
+    #000 52%,
+    rgba(0, 0, 0, 0.45) 76%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 74% 72% at 48% 52%,
+    #000 52%,
+    rgba(0, 0, 0, 0.45) 76%,
+    transparent 100%
+  );
+}
+
+.lp-hero-hand-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 52% 54%;
+  filter: grayscale(100%) contrast(1.04) brightness(0.97);
+}
+
+.lp-arch-card {
+  border: 0.5px solid #2c4a2d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-arch-orbit-item {
+    animation: none;
+    opacity: 1;
+    transform: rotate(var(--static-angle, 0deg));
+  }
+}

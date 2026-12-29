@@ -11,6 +11,7 @@ import { cn } from '@/shared/utils/cn';
 
 export interface FilterOption {
   label: string;
+  description?: string;
   value: string;
 }
 
@@ -31,6 +32,7 @@ interface SearchFilterBarProps {
   filters?: FilterConfig[];
   onReset?: () => void;
   showReset?: boolean;
+  resetIconOnly?: boolean;
   className?: string;
   children?: React.ReactNode;
 }
@@ -42,6 +44,7 @@ export function SearchFilterBar({
   filters = [],
   onReset,
   showReset = false,
+  resetIconOnly = false,
   className,
   children,
 }: SearchFilterBarProps) {
@@ -80,7 +83,14 @@ export function SearchFilterBar({
               {filter.allLabel && <SelectItem value="ALL">{filter.allLabel}</SelectItem>}
               {filter.options.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {opt.description ? (
+                    <span className="flex flex-col text-left">
+                      <span>{opt.label}</span>
+                      <span className="text-xs text-slate-500">{opt.description}</span>
+                    </span>
+                  ) : (
+                    opt.label
+                  )}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -93,10 +103,16 @@ export function SearchFilterBar({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          aria-label="Reset filters"
+          title="Reset filters"
+          className={cn(
+            resetIconOnly
+              ? 'inline-flex shrink-0 items-center justify-center p-1 text-slate-400 transition hover:text-slate-700'
+              : 'inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50',
+          )}
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          <span>Reset</span>
+          {!resetIconOnly && <span>Reset</span>}
         </button>
       )}
 

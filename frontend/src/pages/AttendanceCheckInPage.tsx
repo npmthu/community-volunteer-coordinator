@@ -1,19 +1,26 @@
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectAuth } from '@/app/store';
-import { Button } from '@/shared/components/Button';
+import { extractQRToken } from '@/features/attendance/qr-token.utils';
+import {
+  VolunteerCheckInNotice,
+  VolunteerCheckInResult,
+} from '@/features/attendance/components/qr/VolunteerCheckInResult';
 
 export function AttendanceCheckInPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { token, user, status } = useSelector(selectAuth);
+  const qrToken = extractQRToken(searchParams);
 
-  const shiftId = searchParams.get('shiftId');
+  if (!qrToken) {
+    return <VolunteerCheckInNotice status="INVALID_QR" />;
+  }
 
-  if (token && status === 'hydrating') {
+  if (status === 'hydrating') {
     return (
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <p className="text-sm text-slate-500" role="status" aria-live="polite">
+      <section className="mx-auto max-w-lg px-4 py-16 text-center">
+        <p role="status" className="text-sm text-muted-foreground">
           Checking your session...
         </p>
       </section>
@@ -24,30 +31,11 @@ export function AttendanceCheckInPage() {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  if (user.role.trim().toUpperCase() !== 'VOLUNTEER') {
+    return <VolunteerCheckInNotice status="ACCESS_DENIED" />;
+  }
+
   return (
-    <div className="mx-auto flex min-h-[65vh] max-w-lg items-center justify-center px-4 py-12">
-      <div className="w-full rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900">QR Check-in Unavailable</h1>
-
-        <p className="mt-3 text-sm text-slate-600">
-          QR check-in is currently unavailable. Backend QR token verification has not been
-          integrated yet.
-        </p>
-
-        {shiftId && <p className="mt-2 text-xs text-slate-500">Shift ID: {shiftId}</p>}
-
-        <div className="mt-6 flex justify-center gap-3">
-          <Link to="/events">
-            <Button type="button" variant="outline">
-              Back to Events
-            </Button>
-          </Link>
-
-          <Link to="/">
-            <Button type="button">Home</Button>
-          </Link>
-        </div>
-      </div>
-    </div>
+    <VolunteerCheckInResult key={`${user.id}:${qrToken}`} qrToken={qrToken} volunteerId={user.id} />
   );
 }

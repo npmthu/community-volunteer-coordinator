@@ -97,6 +97,9 @@ export const authResolver: Resolvers = {
       if (!isValid) {
         throw unauthenticated('Invalid email or password');
       }
+      if (user.status !== UserStatus.ACTIVE) {
+        throw unauthenticated('Account is inactive');
+      }
 
       const token = signAuthToken(user);
       return {
@@ -132,10 +135,24 @@ export const authResolver: Resolvers = {
             fullName: googleProfile.fullName,
             role: assignedRole,
             isAvailable: assignedRole === PrismaUserRole.VOLUNTEER ? true : null,
+            isEmailVerified: true,
           },
         });
-      } else if (user.status !== UserStatus.ACTIVE) {
-        throw unauthenticated('Account is inactive');
+      } else {
+        if (user.status !== UserStatus.ACTIVE) {
+          throw unauthenticated('Account is inactive');
+        }
+
+        if (!user.isEmailVerified || user.emailVerifyToken) {
+          user = await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              isEmailVerified: true,
+              emailVerifyToken: null,
+              emailVerifyExpiresAt: null,
+            },
+          });
+        }
       }
 
       const token = signAuthToken(user);

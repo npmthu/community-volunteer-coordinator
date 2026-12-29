@@ -1,5 +1,4 @@
-﻿import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
@@ -7,6 +6,7 @@ import { useAttendance } from '@/features/attendance/hooks/useAttendance';
 import { useQRCheckIn } from '@/features/attendance/hooks/useQRCheckIn';
 import { Input } from '@/shared/components/Input';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 export function AttendancePage() {
   const {
@@ -22,11 +22,19 @@ export function AttendancePage() {
     filterDate,
     filterShift,
     updateFilter,
-  } = useAttendance();
+    resetFilters,
+    hasFilters } = useAttendance();
 
-  const { isModalOpen, buttonState, session, openModal, closeModal } = useQRCheckIn({
-    selectedShift,
-  });
+  const {
+    isModalOpen,
+    buttonState,
+    allowedFromLabel,
+    isDisabled,
+    error: qrError,
+    session,
+    openModal,
+    closeModal } = useQRCheckIn({
+    selectedShift });
 
   return (
     <div
@@ -34,36 +42,16 @@ export function AttendancePage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
-      <div
-        className="relative h-56 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
-      >
-        <div className="absolute inset-0 bg-black/55" />
+      <HeroBanner
+        title="ATTENDANCE"
+        subtitle="Track volunteer check-ins and attendance status"
+      />
 
-        <div className="relative z-10 flex h-full flex-col items-center justify-center">
-          <div className="mx-auto max-w-4xl px-4 text-center text-white">
-            <h1
-              className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-              style={{ fontFamily: "'Lora', Georgia, serif" }}
-            >
-              ATTENDANCE
-            </h1>
-            <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-              Track volunteer check-ins and attendance status
-            </p>
-          </div>
-        </div>
-      </div>
+
 
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
         <div className="mb-5">
-          <Link
-            to="/"
-            className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            ← Back to Home
-          </Link>
         </div>
 
         {/* Search and Filters */}
@@ -80,8 +68,7 @@ export function AttendancePage() {
                 value: filterEvent,
                 onChange: (value) => updateFilter('eventId', value),
                 options: eventOptions,
-                className: 'w-36',
-              },
+                className: 'min-w-0 w-1/6 flex-none' },
               {
                 key: 'shift',
                 placeholder: 'Shift',
@@ -89,10 +76,11 @@ export function AttendancePage() {
                 value: filterShift,
                 onChange: (value) => updateFilter('shift', value),
                 options: shiftOptions,
-                className: 'w-44',
-              },
+                className: 'w-44' },
             ]}
-            showReset={false}
+            showReset={hasFilters}
+            onReset={resetFilters}
+            resetIconOnly
           >
             <div className="w-40">
               <Input
@@ -106,10 +94,17 @@ export function AttendancePage() {
 
             <QRCheckInButton
               buttonState={buttonState}
-              allowedFromLabel={selectedShift?.allowedFromLabel}
+              allowedFromLabel={allowedFromLabel}
+              disabled={isDisabled}
               onClick={openModal}
             />
           </SearchFilterBar>
+
+          {qrError && (
+            <p role="alert" className="coordinator-theme mt-2 text-sm text-destructive">
+              {qrError}
+            </p>
+          )}
         </div>
 
         {/* Attendance Statistics */}

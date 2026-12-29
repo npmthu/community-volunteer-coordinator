@@ -3,7 +3,7 @@ import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
 import { VolunteerRoute } from './VolunteerRoute';
 
-import { LandingPage } from '../pages/LandingPage';
+import { LandingPage } from '../pages/LandingPage/LandingPage';
 import { EventsPage } from '../pages/EventsPage';
 import { EventDetailPage } from '../pages/EventDetailPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -14,15 +14,20 @@ import { VerifyEmailPage } from '../pages/VerifyEmailPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
+import { VolunteersPage } from '../pages/VolunteersPage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
-import { VolunteerHomePage } from '../pages/VolunteerHomePage';
-import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
+import { VolunteerHomePage } from '../pages/HomePage/VolunteerHomePage';
+import { CoordinatorHomePage } from '../pages/HomePage/CoordinatorHomePage';
+import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
+import { MyProfilePage } from '../features/profile/MyProfilePage';
 
 import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
 import { EventFormPage } from '../features/coordinator/events/EventFormPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { CommunicationPage } from '../features/communication/CommunicationPage';
 
 export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
@@ -32,8 +37,10 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <LandingPage /> },
-
+      {
+        element: <CoordinatorRoute />,
+        children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
+      },
       {
         element: <VolunteerRoute />,
         children: [
@@ -41,19 +48,17 @@ export const router = createBrowserRouter([
             path: '/volunteer/homepage',
             element: <VolunteerHomePage />,
           },
+          {
+            path: '/volunteer/events',
+            element: <VolunteerShiftsPage />,
+          },
         ],
       },
 
       { path: '/events', element: <EventsPage /> },
-      // TODO (Dashboard): '/events/:id' is still referenced in:
-      // - src/features/dashboard/operations/AttentionRequired.tsx:149
-      // - src/features/dashboard/overview/UpcomingEventsTable.tsx:120, 155
-      // PublicEventDetailPage does not exist; EventDetailPage is now available at
-      // '/coordinator/events/:id/shifts'.
-      // Keep this route commented out. Dashboard links will be updated in a follow-up PR
-      // per Athule's request.
-      // { path: '/events/:id', element: <PublicEventDetailPage /> },
+      { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+      { path: '/profile', element: <MyProfilePage /> },
 
       {
         element: <CoordinatorRoute />,
@@ -69,6 +74,7 @@ export const router = createBrowserRouter([
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/volunteers', element: <VolunteersPage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
           {
             path: '/coordinator/events/:id/shifts',

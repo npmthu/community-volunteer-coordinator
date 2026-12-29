@@ -60,3 +60,17 @@ export function formatShiftDate(value: string): string {
     year: 'numeric',
   }).format(date);
 }
+
+/**
+ * Check whether a shift starts strictly in the future (Vietnam UTC+7).
+ */
+export function isShiftStartInFuture(date: string, time: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return false;
+
+  const shiftStart = new Date(`${date}T${time}:00+07:00`);
+
+  if (Number.isNaN(shiftStart.getTime())) return false;
+
+  return shiftStart.getTime() > Date.now();
+}

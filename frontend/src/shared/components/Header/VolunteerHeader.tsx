@@ -1,8 +1,9 @@
 import { Bell, ChevronDown, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import logo from '../../assets/logo.svg';
-import { UserAvatar } from './UserAvatar';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import logo from '../../../assets/logo.svg';
+import { UserAvatar } from '@/shared/components/UserAvatar';
+import './Header.css';
 
 type VolunteerHeaderProps = {
   user: {
@@ -13,17 +14,25 @@ type VolunteerHeaderProps = {
   };
   onSignOut?: () => void;
   isSigningOut?: boolean;
+  minimal?: boolean;
 };
 
 const navItems = [
-  { label: 'Home', to: '/volunteer/homepage' },
-  { label: 'Events', to: '/events' },
+  { label: 'Events', to: '/volunteer/events' },
   { label: 'Schedule', to: '/volunteer/schedule' },
 ];
 
-export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: VolunteerHeaderProps) {
+export function VolunteerHeader({
+  user,
+  onSignOut,
+  isSigningOut = false,
+  minimal = false,
+}: VolunteerHeaderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+
+  const showNavLinks = !minimal && pathname !== '/volunteer/homepage';
 
   const displayName = user.fullName || 'Volunteer';
   const role = user.role?.trim().toUpperCase() || 'VOLUNTEER';
@@ -48,46 +57,43 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-700 bg-[#18251D] text-white shadow-lg">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-3">
-        <div className="flex min-w-0 items-center gap-6">
-          <NavLink
-            to="/volunteer/homepage"
-            className="flex shrink-0 items-center gap-2 text-lg font-bold text-white"
-          >
-            <img src={logo} alt="CoordiNet logo" className="h-8 w-8 object-contain" />
-            <span>CoordiNet</span>
+    <header className="coordi-topbar sticky top-0 z-50 border-b">
+      <nav className="flex w-full items-center justify-between gap-4 pl-2 pr-6 py-1.5">
+        <div className="flex shrink-0 items-center">
+          <NavLink to="/volunteer/homepage" className="flex shrink-0 items-center gap-2">
+            <img src={logo} alt="CoordiNet logo" className="coordi-logo-mark object-contain" />
+            <span className="coordi-logo">CoordiNet</span>
           </NavLink>
+        </div>
 
-          <div className="hidden items-center gap-5 lg:flex">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `text-sm transition ${
-                    isActive ? 'font-semibold text-white' : 'text-slate-300 hover:text-white'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </div>
+        <div className="hidden flex-1 items-center justify-center lg:flex">
+          {showNavLinks && (
+            <div className="flex items-center gap-12 xl:gap-20">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `whitespace-nowrap transition ${isActive ? 'is-active' : ''} coordi-nav-link`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-4">
           <button
             type="button"
             aria-label="Notifications"
-            className="rounded-full p-2 text-yellow-300 transition hover:bg-white/10"
+            className="rounded-full p-2 text-[var(--coordi-header-ink)] transition hover:bg-accent"
           >
             <Bell className="h-5 w-5" />
           </button>
 
-          <span className="hidden text-sm font-medium text-white md:inline">
-            Hello, {displayName}
-          </span>
+          <span className="coordi-greeting hidden md:inline">Hello, {displayName}</span>
 
           <div className="relative" ref={dropdownRef}>
             <button
@@ -96,7 +102,7 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
               aria-expanded={isOpen}
               aria-haspopup="menu"
               aria-label="Open account menu"
-              className="flex items-center gap-1 rounded-full p-1 transition hover:bg-white/10"
+              className="flex items-center gap-1 rounded-full p-1 transition hover:bg-accent"
             >
               <UserAvatar name={user.fullName} avatarUrl={user.avatarUrl} size="xs" />
 
@@ -108,14 +114,16 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
             {isOpen && (
               <div
                 role="menu"
-                className="absolute right-0 z-50 mt-2 w-60 rounded-2xl bg-white p-2 text-slate-800 shadow-xl"
+                className="absolute right-0 z-50 mt-2 w-60 rounded-2xl bg-popover p-2 text-popover-foreground shadow-xl"
               >
-                <div className="rounded-xl bg-slate-50 px-3 py-2">
+                <div className="rounded-xl bg-muted px-3 py-2">
                   <p className="truncate text-sm font-bold">{displayName}</p>
 
-                  {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+                  {user.email && (
+                    <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                  )}
 
-                  <span className="mt-2 inline-flex rounded-full bg-[#E1EBDD] px-2 py-1 text-[10px] font-bold uppercase text-[#3D552C]">
+                  <span className="mt-2 inline-flex rounded-full bg-secondary px-2 py-1 text-xs font-bold uppercase text-primary">
                     {role}
                   </span>
                 </div>
@@ -123,7 +131,7 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
                 <Link
                   to="/profile"
                   onClick={() => setIsOpen(false)}
-                  className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-100"
+                  className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-accent"
                 >
                   <User className="h-4 w-4" />
                   Profile
