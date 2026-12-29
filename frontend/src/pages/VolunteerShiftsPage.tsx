@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { } from 'react-router-dom';
 import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
   useGetMySchedulesQuery,
+  useGetEventsQuery,
 } from '../generated/graphql';
 import { ShiftApplyModal } from '../features/shifts/components/ShiftApplyModal';
 import { ShiftEventCard, type ShiftEventItem } from '../features/shifts/components/ShiftEventCard';
 
+import { HeroBanner } from '@/shared/components/HeroBanner';
 export function VolunteerShiftsPage() {
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
@@ -19,17 +21,43 @@ export function VolunteerShiftsPage() {
   const volunteerId = authData?.me?.id ?? null;
 
   const { data: mySchedulesData, refetch: refetchMySchedules } = useGetMySchedulesQuery({
-    skip: !volunteerId,
-  });
+    skip: !volunteerId });
   const {
     data,
     loading,
     error,
-    refetch: refetchAvailableShifts,
-  } = useAvailableShiftsQuery({
+    refetch: refetchAvailableShifts } = useAvailableShiftsQuery({
     variables: { filter: { search: search.trim() || undefined, onlyAvailable } },
     fetchPolicy: 'cache-and-network',
   });
+  const { data: eventsData } = useGetEventsQuery({
+    fetchPolicy: 'cache-and-network',
+  });
+
+  const eventMetaById = useMemo(() => {
+    const map = new Map<
+      number,
+      {
+        title: string;
+        status: string;
+        category: { categoryName: string } | null;
+        location: string | null;
+        startDate?: string | null;
+        endDate?: string | null;
+      }
+    >();
+    for (const ev of eventsData?.events ?? []) {
+      map.set(ev.id, {
+        title: ev.title,
+        status: String(ev.status),
+        category: ev.category ? { categoryName: ev.category.categoryName } : null,
+        location: ev.location ?? null,
+        startDate: ev.startDate,
+        endDate: ev.endDate,
+      });
+    }
+    return map;
+  }, [eventsData]);
 
   const signedUpShiftIds = useMemo(
     () =>
@@ -44,28 +72,31 @@ export function VolunteerShiftsPage() {
     for (const shift of data?.availableShifts ?? []) {
       const isSignedUp = shift.viewerSignedUp || signedUpShiftIds.has(shift.id);
       const conflict = !isSignedUp && shift.hasTimeConflict;
+      const meta = eventMetaById.get(shift.eventId);
       const existing = grouped.get(shift.eventId);
 
       if (!existing) {
         grouped.set(shift.eventId, {
           id: shift.eventId,
-          title: `Event #${shift.eventId}`,
-          status: 'PUBLISHED',
-          category: null,
-          location: null,
-          startDate: shift.shiftDate,
-          endDate: shift.shiftDate,
+          title: meta?.title?.trim() || `Event #${shift.eventId}`,
+          status: meta?.status ?? '',
+          category: meta?.category ?? null,
+          location: meta?.location ?? null,
+          startDate: meta?.startDate ?? shift.shiftDate,
+          endDate: meta?.endDate ?? shift.shiftDate,
           description: shift.description,
           shifts: [shift],
           totalSlotsLeft: Math.max(shift.slotsLeft, 0),
           hasConflict: conflict,
-          hasSignedUp: isSignedUp,
-        });
+          hasSignedUp: isSignedUp });
       } else {
         existing.shifts.push(shift);
         existing.totalSlotsLeft += Math.max(shift.slotsLeft, 0);
         existing.hasConflict = existing.hasConflict || conflict;
         existing.hasSignedUp = existing.hasSignedUp || isSignedUp;
+        if (!existing.location && meta?.location) existing.location = meta.location;
+        if (!existing.category && meta?.category) existing.category = meta.category;
+        if (existing.title.startsWith('Event #') && meta?.title) existing.title = meta.title;
         if (shift.shiftDate < (existing.startDate ?? shift.shiftDate))
           existing.startDate = shift.shiftDate;
         if (shift.shiftDate > (existing.endDate ?? shift.shiftDate))
@@ -74,7 +105,7 @@ export function VolunteerShiftsPage() {
       }
     }
     return Array.from(grouped.values());
-  }, [data?.availableShifts, signedUpShiftIds]);
+  }, [data?.availableShifts, eventMetaById, signedUpShiftIds]);
 
   const locationOptions = useMemo(
     () => Array.from(new Set(allEvents.map((e) => e.location).filter(Boolean) as string[])).sort(),
@@ -118,25 +149,12 @@ export function VolunteerShiftsPage() {
 
   return (
     <main className="min-h-screen bg-[#E9EFE6] pb-16">
-      <section className="bg-[#18251D] px-6 py-12 text-center text-white">
-        <div className="mx-auto max-w-3xl">
-          <h1 className="text-3xl font-bold uppercase tracking-wider sm:text-4xl">
-            Volunteer Shifts
-          </h1>
-          <p className="mt-2 text-sm text-[#C9D8C5]">
-            Browse community opportunities, click any event card to inspect shift slots, and apply
-            in one click.
-          </p>
-        </div>
-      </section>
+      <HeroBanner
+        title="VOLUNTEER SHIFTS"
+        subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply in one click."
+      />
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
-        <Link
-          to="/volunteer/homepage"
-          className="text-sm font-medium text-[#243026] underline-offset-4 hover:underline"
-        >
-          &larr; Back to Home
-        </Link>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
           <input

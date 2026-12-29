@@ -16,8 +16,8 @@ import { SchedulesPage } from '../pages/SchedulesPage';
 import { AttendancePage } from '../pages/AttendancePage';
 import { VolunteersPage } from '../pages/VolunteersPage';
 import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
-import { VolunteerHomePage } from '../pages/VolunteerHomePage';
-import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
+import { VolunteerHomePage } from '../pages/HomePage/VolunteerHomePage';
+import { CoordinatorHomePage } from '../pages/HomePage/CoordinatorHomePage';
 import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
 import { MyProfilePage } from '../features/profile/MyProfilePage';
 
@@ -35,12 +35,12 @@ export const router = createBrowserRouter([
   { path: '/reset-password', element: <ResetPasswordPage /> },
 
   {
-    element: <CoordinatorRoute />,
-    children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
-  },
-  {
     element: <AppLayout />,
     children: [
+      {
+        element: <CoordinatorRoute />,
+        children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
+      },
       {
         element: <VolunteerRoute />,
         children: [
