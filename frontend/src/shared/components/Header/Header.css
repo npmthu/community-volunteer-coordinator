@@ -1,0 +1,76 @@
+.coordi-topbar {
+  background-color: var(--coordi-header-bg, #ffffff);
+  border-color: var(--coordi-header-border, #e2e8f0);
+  color: var(--coordi-header-ink, #3d552c);
+  font-family: 'Lora', Georgia, serif;
+}
+
+.coordi-logo-mark {
+  height: 2.25rem;
+  width: 2.25rem;
+}
+
+.coordi-logo {
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1.875rem; /* 30px */
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  background: linear-gradient(135deg, #3d552c 0%, #6f8f70 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.coordi-nav-link {
+  position: relative;
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1rem; /* 16px */
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--coordi-header-ink, #3d552c);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1.5px solid transparent;
+  box-sizing: border-box;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.coordi-nav-link:hover,
+.coordi-nav-link.is-active {
+  color: var(--coordi-nav-active-ink, #3d552c);
+  border-bottom-color: var(--coordi-nav-underline, #3d552c);
+}
+
+.coordi-greeting {
+  font-family: 'Lora', Georgia, serif;
+  font-size: 0.875rem; /* 14px */
+  font-style: italic;
+  font-weight: 500;
+  color: var(--coordi-header-ink, #3d552c);
+}
+
+.coordi-topbar--inverted {
+  --coordi-header-bg: #3d552c;
+  --coordi-header-border: rgba(255, 255, 255, 0.16);
+  --coordi-header-ink: #ffffff;
+  --coordi-nav-active-ink: #ffffff;
+  --coordi-nav-underline: #ffffff;
+}
+
+.coordi-topbar--inverted .coordi-logo {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: #ffffff;
+}
+
+.coordi-nav-slot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem; /* khớp .coordi-logo-mark */
+}

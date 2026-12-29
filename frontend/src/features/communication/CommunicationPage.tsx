@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import {} from 'react-router-dom';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { Header } from '@/shared/components/Header';
 import { countWords, MAX_MESSAGE_WORDS } from './communication.types';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 type NotificationType = 'BEFORE_EVENT' | 'THANK_YOU';
 
@@ -324,36 +323,12 @@ export function CommunicationPage() {
       className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-      <Header />
-
-      <div
-        className="relative h-44 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
-      >
-        <div className="absolute inset-0 bg-black/55" />
-        <div className="relative z-10 flex h-full flex-col justify-center px-4 text-center text-white">
-          <h1
-            className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-            style={{ fontFamily: "'Lora', Georgia, serif" }}
-          >
-            COMMUNICATION
-          </h1>
-          <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-            Send updates, reminders and announcements to volunteers
-          </p>
-        </div>
-      </div>
+      <HeroBanner
+        title="COMMUNICATION"
+        subtitle="Send updates, reminders and announcements to volunteers"
+      />
 
       <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6 lg:px-8">
-        <div className="mb-5">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            ← Back to Home
-          </Link>
-        </div>
-
         <form
           onSubmit={handleSubmit}
           className="rounded-3xl border border-[#c6d1c9] bg-white p-6 shadow-sm sm:p-8"

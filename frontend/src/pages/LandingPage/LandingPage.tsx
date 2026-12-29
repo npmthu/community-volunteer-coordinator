@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { PublicHeader } from '../../shared/components/PublicHeader';
+import { PublicHeader } from '../../shared/components/Header';
 import landingHandsImg from '../../assets/landing-page/landing-page-7.jpg';
 import landingImg1 from '../../assets/landing-page/landing-page-1.jpg';
 import landingImg2 from '../../assets/landing-page/landing-page-2.jpg';
