@@ -1,5 +1,5 @@
 ﻿import { useState, type FormEvent } from 'react';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import type { ComboboxOption } from '@/shared/components/Combobox';
 import type { UpdateUserProfileMutationVariables } from '@/generated/graphql';
 import { normalizePhone, validateFullName, validatePhone } from '../profileValidation';

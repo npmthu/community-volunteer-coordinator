@@ -3,7 +3,7 @@ import { useGetVolunteerProfileQuery } from '@/generated/graphql';
 import { VolunteerProfileDialog } from '@/features/volunteers/components/VolunteerProfileDialog';
 import { Plus } from 'lucide-react';
 import {} from 'react-router-dom';
-import { Button } from '@/shared/components/Button';
+import { ActionButton } from '@/shared/components/button';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
 import { AddVolunteerDialog } from '@/features/volunteers/components/AddVolunteerDialog';
@@ -163,15 +163,14 @@ export function VolunteersPage() {
           </div>
 
           <div className="pb-3">
-            <Button
+            <ActionButton
               type="button"
               onClick={() => setIsAddDialogOpen(true)}
               disabled={isPending}
-              className="h-auto rounded-full bg-[#3F5139] px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#33422E]"
             >
               <Plus className="h-4 w-4" />
               Add Volunteer
-            </Button>
+            </ActionButton>
           </div>
         </div>
 

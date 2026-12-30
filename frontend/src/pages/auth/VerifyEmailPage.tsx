@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { apolloClient } from '../lib/apollo-client';
-import { VerifyEmailDocument } from '../generated/graphql';
+import { apolloClient } from '../../lib/apollo-client';
+import { VerifyEmailDocument } from '../../generated/graphql';
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();

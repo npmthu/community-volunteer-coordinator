@@ -1,7 +1,7 @@
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Checkbox } from '@/shared/components/Checkbox';
 import { Dialog } from '@/shared/components/Dialog';
 import { Input } from '@/shared/components/Input';

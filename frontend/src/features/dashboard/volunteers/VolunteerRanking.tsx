@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
 import { useGetVolunteerRankingQuery } from '@/generated/graphql';
 

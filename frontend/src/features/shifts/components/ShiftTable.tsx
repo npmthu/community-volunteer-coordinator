@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Badge } from '@/shared/components/Badge';
 import {
   Table,

@@ -4,27 +4,26 @@ import { CoordinatorRoute } from './CoordinatorRoute';
 import { VolunteerRoute } from './VolunteerRoute';
 
 import { LandingPage } from '../pages/LandingPage/LandingPage';
-import { EventsPage } from '../pages/EventsPage';
-import { EventDetailPage } from '../pages/EventDetailPage';
-import { LoginPage } from '../pages/LoginPage';
-import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '../pages/ResetPasswordPage';
-import { RegisterPage } from '../pages/RegisterPage';
-import { VerifyEmailPage } from '../pages/VerifyEmailPage';
-import { NotFoundPage } from '../pages/NotFoundPage';
-import { SchedulesPage } from '../pages/SchedulesPage';
-import { AttendancePage } from '../pages/AttendancePage';
-import { VolunteersPage } from '../pages/VolunteersPage';
-import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
-import { VolunteerHomePage } from '../pages/HomePage/VolunteerHomePage';
-import { CoordinatorHomePage } from '../pages/HomePage/CoordinatorHomePage';
-import { VolunteerShiftsPage } from '../pages/VolunteerShiftsPage';
-import { MyProfilePage } from '../features/profile/MyProfilePage';
+import { EventsPage } from '../pages/coordinator/EventsPage';
+import { EventDetailPage } from '../pages/coordinator/EventDetailPage';
+import { LoginPage } from '../pages/auth/LoginPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
+import { RegisterPage } from '../pages/auth/RegisterPage';
+import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage';
+import { NotFoundPage } from '../pages/auth/NotFoundPage';
+import { SchedulesPage } from '../pages/coordinator/SchedulesPage';
+import { AttendancePage } from '../pages/coordinator/AttendancePage';
+import { VolunteersPage } from '../pages/coordinator/VolunteersPage';
+import { AttendanceCheckInPage } from '../pages/coordinator/AttendanceCheckInPage';
+import { CoordinatorHomePage } from '../pages/coordinator/CoordinatorHomePage';
+import { VolunteerShiftsPage } from '../pages/volunteer/VolunteerShiftsPage';
+import { MyProfilePage } from '../pages/auth/MyProfilePage';
 
-import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
-import { EventFormPage } from '../features/coordinator/events/EventFormPage';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
-import { CommunicationPage } from '../features/communication/CommunicationPage';
+import { EventsManagementPage } from '../pages/coordinator/EventsManagementPage';
+import { EventFormPage } from '../pages/coordinator/EventFormPage';
+import { DashboardPage } from '../pages/coordinator/DashboardPage';
+import { CommunicationPage } from '../pages/coordinator/CommunicationPage';
 
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
@@ -44,10 +43,6 @@ export const router = createBrowserRouter([
       {
         element: <VolunteerRoute />,
         children: [
-          {
-            path: '/volunteer/homepage',
-            element: <VolunteerHomePage />,
-          },
           {
             path: '/volunteer/events',
             element: <VolunteerShiftsPage />,

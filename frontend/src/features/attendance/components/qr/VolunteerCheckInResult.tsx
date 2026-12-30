@@ -1,7 +1,7 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { cn } from '@/shared/utils/cn';
 import { useVolunteerCheckIn } from '../../hooks/useVolunteerCheckIn';
 import type { VolunteerCheckInState } from '../../hooks/useVolunteerCheckIn';
@@ -59,7 +59,7 @@ function getGuidance(state: VolunteerCheckInState) {
 function VolunteerCheckInCard({
   status,
   children,
-  backTo = '/volunteer/homepage',
+  backTo = '/volunteer/events',
   backLabel = 'Back to Home',
   onRetry,
 }: VolunteerCheckInCardProps) {

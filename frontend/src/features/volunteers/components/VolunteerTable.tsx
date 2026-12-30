@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import {
   Table,
   TableBody,

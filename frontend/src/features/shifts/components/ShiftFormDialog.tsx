@@ -4,7 +4,7 @@ import {
   useUpdateShiftMutation,
   type GetShiftsQuery,
 } from '../../../generated/graphql';
-import { Button } from '@/shared/components/Button';
+import { Button, ActionButton } from '@/shared/components/button';
 import { Input } from '@/shared/components/Input';
 import { Dialog } from '@/shared/components/Dialog';
 import { getErrorMessage } from '../utils/shiftErrors';
@@ -330,9 +330,9 @@ export function ShiftFormDialog({
             Cancel
           </Button>
 
-          <Button type="submit" disabled={isSaving}>
+          <ActionButton type="submit" disabled={isSaving}>
             {isSaving ? 'Saving...' : shift ? 'Save Changes' : 'Create Shift'}
-          </Button>
+          </ActionButton>
         </div>
       </form>
     </Dialog>

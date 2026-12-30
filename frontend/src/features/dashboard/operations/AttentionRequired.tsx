@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowRight, CalendarDays, Clock, CheckCircle } from 'luc
 
 import { Link } from 'react-router-dom';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
 import { ChartCard } from '../components/ChartCard';
 import { StaffingProgress } from '../components/StaffingProgress';

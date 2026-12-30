@@ -3,7 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getQRLoginRedirect } from '@/features/attendance/qr-login-redirect';
 import { useDispatch, useSelector } from 'react-redux';
-import { apolloClient } from '../lib/apollo-client';
+import { apolloClient } from '../../lib/apollo-client';
 import {
   LoginDocument,
   AuthMeDocument,
@@ -11,12 +11,13 @@ import {
   type LoginMutationVariables,
   type AuthMeQuery,
   type AuthMeQueryVariables,
-} from '../generated/graphql';
-import { clearSession, selectAuth, sessionEstablished } from '../app/store';
-import { LOGIN_WITH_GOOGLE_MUTATION } from '../features/auth/graphql/auth.operations';
-import { GoogleIcon } from '../shared/components/GoogleIcon';
-import logo from '../assets/logo.svg';
-import loginShape from '../assets/login-shape.svg';
+} from '../../generated/graphql';
+import { clearSession, selectAuth, sessionEstablished } from '../../app/store';
+import { LOGIN_WITH_GOOGLE_MUTATION } from '../../features/auth/graphql/auth.operations';
+import { GoogleIcon } from '../../shared/components/GoogleIcon';
+import logo from '../../assets/logo.svg';
+import loginShape from '../../assets/login-shape.svg';
+import { ActionButton } from '@/shared/components/button';
 
 interface GoogleCredentialResponse {
   credential?: string;
@@ -71,7 +72,7 @@ function getErrorMessage(error: unknown): string {
 function getPostLoginPath(role: string, state: unknown): string {
   return (
     getQRLoginRedirect(role, state) ??
-    (role.trim().toUpperCase() === 'COORDINATOR' ? '/coordinator/homepage' : '/volunteer/homepage')
+    (role.trim().toUpperCase() === 'COORDINATOR' ? '/coordinator/homepage' : '/volunteer/events')
   );
 }
 
@@ -338,13 +339,15 @@ export function LoginPage() {
               </Link>
             </div>
 
-            <button
+            <ActionButton
+              size="lg"
               type="submit"
               disabled={busy}
-              className="h-14 w-full rounded-xl bg-[#3D552C] font-semibold text-white transition hover:bg-[#2F4224] disabled:cursor-not-allowed disabled:opacity-60"
+              variant="default"
+              className="h-14 w-full"
             >
               {isSubmitting ? 'Logging in...' : 'Log In'}
-            </button>
+            </ActionButton>
 
             {authError && (
               <p role="alert" className="text-center text-sm font-medium text-red-700">

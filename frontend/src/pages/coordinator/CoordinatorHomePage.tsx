@@ -8,8 +8,6 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HeroBanner } from '@/shared/components/HeroBanner';
-import './HomePage.css';
-
 const coordinatorFeatures = [
   {
     title: 'Events',
@@ -54,15 +52,13 @@ export function CoordinatorHomePage() {
     <main className="home-page">
       <HeroBanner
         title="Welcome to CoordiNet"
-      
-          subtitle="Manage events, schedules, and volunteer teams in one place"
-        />
+
+        subtitle="Manage events, schedules, and volunteer teams in one place"
+      />
 
       <div className="home-container">
-
-          <div className="home-hero-blob-top" />
-          <div className="home-hero-blob-bottom" />
-        
+        <div className="home-hero-blob-top" />
+        <div className="home-hero-blob-bottom" />
 
         <section className="home-grid home-grid--coordinator">
           {coordinatorFeatures.map(({ title, description, href, icon: Icon }) => (
