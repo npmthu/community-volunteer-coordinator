@@ -1,4 +1,4 @@
-import { } from 'react-router-dom';
+import {} from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
@@ -23,7 +23,8 @@ export function AttendancePage() {
     filterShift,
     updateFilter,
     resetFilters,
-    hasFilters } = useAttendance();
+    hasFilters,
+  } = useAttendance();
 
   const {
     isModalOpen,
@@ -33,8 +34,10 @@ export function AttendancePage() {
     error: qrError,
     session,
     openModal,
-    closeModal } = useQRCheckIn({
-    selectedShift });
+    closeModal,
+  } = useQRCheckIn({
+    selectedShift,
+  });
 
   return (
     <div
@@ -42,17 +45,11 @@ export function AttendancePage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
-      <HeroBanner
-        title="ATTENDANCE"
-        subtitle="Track volunteer check-ins and attendance status"
-      />
-
-
+      <HeroBanner title="ATTENDANCE" subtitle="Track volunteer check-ins and attendance status" />
 
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
-        <div className="mb-5">
-        </div>
+        <div className="mb-5"></div>
 
         {/* Search and Filters */}
         <div className="mb-6">
@@ -68,7 +65,8 @@ export function AttendancePage() {
                 value: filterEvent,
                 onChange: (value) => updateFilter('eventId', value),
                 options: eventOptions,
-                className: 'min-w-0 w-1/6 flex-none' },
+                className: 'min-w-0 w-1/6 flex-none',
+              },
               {
                 key: 'shift',
                 placeholder: 'Shift',
@@ -76,7 +74,8 @@ export function AttendancePage() {
                 value: filterShift,
                 onChange: (value) => updateFilter('shift', value),
                 options: shiftOptions,
-                className: 'w-44' },
+                className: 'w-44',
+              },
             ]}
             showReset={hasFilters}
             onReset={resetFilters}

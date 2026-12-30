@@ -2,7 +2,7 @@ import { ArrowUpRight, CalendarDays, MapPin } from 'lucide-react';
 
 import { Link } from 'react-router-dom';
 
-import { Button } from '@/shared/components/Button';
+import { Button, LinkButton } from '@/shared/components/button';
 
 import { ChartCard } from '../components/ChartCard';
 import { StaffingProgress } from '../components/StaffingProgress';
@@ -51,12 +51,12 @@ export function UpcomingEventsTable({
       title="Upcoming Events"
       description="Monitor upcoming events and staffing readiness"
       action={
-        <Button asChild size="sm" className="rounded-sm">
+        <LinkButton asChild>
           <Link to="/coordinator/events">
             View All Events
             <ArrowUpRight size={15} />
           </Link>
-        </Button>
+        </LinkButton>
       }
     >
       {data.length === 0 ? (

@@ -1,16 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Button } from '@/shared/components/Button';
+import { useParams } from 'react-router-dom';
+import { Button, ActionButton } from '@/shared/components/button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
-import { type Shift, ShiftFormDialog } from '../features/shifts/components/ShiftFormDialog';
-import { ShiftTable } from '../features/shifts/components/ShiftTable';
-import { getErrorMessage } from '../features/shifts/utils/shiftErrors';
-import { useDeleteShiftMutation, useGetEventQuery, useGetShiftsQuery } from '../generated/graphql';
-import { normalizeDate } from '../features/shifts/utils/dateTime';
+import { type Shift, ShiftFormDialog } from '../../features/shifts/components/ShiftFormDialog';
+import { ShiftTable } from '../../features/shifts/components/ShiftTable';
+import { getErrorMessage } from '../../features/shifts/utils/shiftErrors';
+import {
+  useDeleteShiftMutation,
+  useGetEventQuery,
+  useGetShiftsQuery,
+} from '../../generated/graphql';
+import { normalizeDate } from '../../features/shifts/utils/dateTime';
 import { HeroBanner } from '@/shared/components/HeroBanner';
+
+import { BackToEventsButton } from '@/shared/components/button/BackToEventsButton';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -117,9 +123,7 @@ export function EventDetailPage() {
       <section className="mx-auto max-w-6xl px-6 py-20">
         <p className="text-red-600">Invalid event ID.</p>
 
-        <Link to="/coordinator/events" className="mt-4 inline-block text-emerald-800 underline">
-          Back to Events
-        </Link>
+        <BackToEventsButton className="mt-4" />
       </section>
     );
   }
@@ -127,28 +131,19 @@ export function EventDetailPage() {
   return (
     <>
       <section className="min-h-screen bg-[#e5eae6] pb-12">
-        <HeroBanner
-          title="SHIFTS"
-          subtitle="Manage and track volunteer shifts"
-        />
+        <HeroBanner title="SHIFTS" subtitle="Manage and track volunteer shifts" />
 
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           {/* Back button and Create Shift */}
           <div className="flex flex-wrap items-center justify-between gap-4 py-5">
-            <Link
-              to="/coordinator/events"
-              className="font-semibold text-slate-800 underline underline-offset-4 hover:text-emerald-800"
-            >
-              ← Back to Events
-            </Link>
+            <BackToEventsButton />
 
-            <Button
+            <ActionButton
               disabled={!event || eventLoading || Boolean(eventError)}
               onClick={() => setFormDialog({ shift: null })}
-              className="rounded-full bg-[#365b35] px-6 text-white hover:bg-[#29472a]"
             >
               + Create Shift
-            </Button>
+            </ActionButton>
           </div>
 
           {/* Search and date filter (dùng chung SearchFilterBar + date input) */}
@@ -250,9 +245,15 @@ export function EventDetailPage() {
             >
               <span>{pageError}</span>
 
-              <button type="button" onClick={() => setPageError('')} className="font-semibold">
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={() => setPageError('')}
+                className="h-auto px-0 font-semibold"
+              >
                 Dismiss
-              </button>
+              </Button>
             </div>
           )}
 

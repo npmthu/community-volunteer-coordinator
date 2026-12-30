@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Clock, CalendarDays, Users, AlertCircle, LoaderCircle } from 'lucide-react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { useGetDashboardOperationsQuery } from '@/generated/graphql';
 
 import { MetricCard } from '../components/MetricCard';

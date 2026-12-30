@@ -1,6 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Header } from '@/shared/components/Header';
+import { Header } from '@/shared/components/Header/Header';
 import { apolloClient } from '../lib/apollo-client';
 import { clearSession, selectAuth } from './store';
 

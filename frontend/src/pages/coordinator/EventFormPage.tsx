@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft } from 'lucide-react';
+
 import { Controller, useForm } from 'react-hook-form';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { Button } from '@/shared/components/Button';
+import { Button, ActionButton } from '@/shared/components/button';
 import {
   Select,
   SelectContent,
@@ -26,6 +26,8 @@ import {
   type PendingShift,
 } from '@/features/shifts/components/PendingShiftCalendar';
 import { EVENT_STATUS_OPTIONS, EVENT_CREATION_STATUS_OPTIONS } from '@/constants/events';
+
+import { BackToEventsButton } from '@/shared/components/button/BackToEventsButton';
 
 const eventFormSchema = z
   .object({
@@ -272,16 +274,15 @@ export function EventFormPage() {
         <p className="mt-2 text-sm text-red-600" role="alert">
           {eventError.message}
         </p>
-        <button
+        <ActionButton
           type="button"
           onClick={() => void refetchEvent()}
-          className="mt-4 text-sm font-semibold text-blue-600"
+          variant="link"
+          className="mt-4"
         >
           Try again
-        </button>
-        <Link className="mt-4 ml-4 inline-block text-blue-600" to="/coordinator/events">
-          Back to events
-        </Link>
+        </ActionButton>
+        <BackToEventsButton className="mt-4 ml-4" />
       </section>
     );
   }
@@ -290,9 +291,7 @@ export function EventFormPage() {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16">
         <h1 className="text-2xl font-bold">Invalid event ID</h1>
-        <Link className="mt-4 inline-block text-blue-600" to="/coordinator/events">
-          Back to events
-        </Link>
+        <BackToEventsButton className="mt-4" />
       </section>
     );
   }
@@ -301,22 +300,14 @@ export function EventFormPage() {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16">
         <h1 className="text-2xl font-bold">Event not found</h1>
-        <Link className="mt-4 inline-block text-blue-600" to="/coordinator/events">
-          Back to events
-        </Link>
+        <BackToEventsButton className="mt-4" />
       </section>
     );
   }
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Link
-        to="/coordinator/events"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-blue-600"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to events
-      </Link>
+      <BackToEventsButton className="mt-4" />
 
       <div className="mt-5">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">

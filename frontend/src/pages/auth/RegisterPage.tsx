@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { apolloClient } from '../lib/apollo-client';
-import { RegisterDocument } from '../generated/graphql';
-import logo from '../assets/logo.svg';
+import { apolloClient } from '../../lib/apollo-client';
+import { RegisterDocument } from '../../generated/graphql';
+import logo from '../../assets/logo.svg';
+import { ActionButton } from '@/shared/components/button';
 
 type RegisterRole = 'VOLUNTEER' | 'COORDINATOR';
 
@@ -185,13 +186,15 @@ export function RegisterPage() {
           <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{message}</p>
         )}
 
-        <button
+        <ActionButton
+          size="lg"
           type="submit"
           disabled={loading}
-          className="h-14 w-full rounded-full bg-[#4F6D3A] font-semibold text-white transition hover:bg-[#354d2b] disabled:cursor-not-allowed disabled:opacity-60"
+          variant="default"
+          className="h-14 w-full"
         >
           {loading ? 'Creating account...' : 'Sign up'}
-        </button>
+        </ActionButton>
 
         <p className="mt-5 text-center text-sm text-slate-600">
           Already have an account?{' '}

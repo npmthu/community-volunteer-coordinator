@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { } from 'react-router-dom';
+import {} from 'react-router-dom';
 import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
   useGetMySchedulesQuery,
   useGetEventsQuery,
-} from '../generated/graphql';
-import { ShiftApplyModal } from '../features/shifts/components/ShiftApplyModal';
-import { ShiftEventCard, type ShiftEventItem } from '../features/shifts/components/ShiftEventCard';
+} from '../../generated/graphql';
+import { ShiftApplyModal } from '../../features/shifts/components/ShiftApplyModal';
+import {
+  ShiftEventCard,
+  type ShiftEventItem,
+} from '../../features/shifts/components/ShiftEventCard';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
 export function VolunteerShiftsPage() {
@@ -21,12 +24,14 @@ export function VolunteerShiftsPage() {
   const volunteerId = authData?.me?.id ?? null;
 
   const { data: mySchedulesData, refetch: refetchMySchedules } = useGetMySchedulesQuery({
-    skip: !volunteerId });
+    skip: !volunteerId,
+  });
   const {
     data,
     loading,
     error,
-    refetch: refetchAvailableShifts } = useAvailableShiftsQuery({
+    refetch: refetchAvailableShifts,
+  } = useAvailableShiftsQuery({
     variables: { filter: { search: search.trim() || undefined, onlyAvailable } },
     fetchPolicy: 'cache-and-network',
   });
@@ -88,7 +93,8 @@ export function VolunteerShiftsPage() {
           shifts: [shift],
           totalSlotsLeft: Math.max(shift.slotsLeft, 0),
           hasConflict: conflict,
-          hasSignedUp: isSignedUp });
+          hasSignedUp: isSignedUp,
+        });
       } else {
         existing.shifts.push(shift);
         existing.totalSlotsLeft += Math.max(shift.slotsLeft, 0);
@@ -155,7 +161,6 @@ export function VolunteerShiftsPage() {
       />
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
-
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
           <input
             type="search"

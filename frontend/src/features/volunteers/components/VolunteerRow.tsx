@@ -1,6 +1,6 @@
 import { Check, Eye, UserMinus, UserPlus } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { TableCell, TableRow } from '@/shared/components/Table';
 
 import type { VolunteerListFieldsFragment } from '@/generated/graphql';

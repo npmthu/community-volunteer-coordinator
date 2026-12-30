@@ -8,7 +8,8 @@ import {
   useUpdateUserProfileMutation,
   type UpdateUserProfileMutationVariables,
 } from '../../generated/graphql';
-import { ProfileForm } from './components/ProfileForm';
+import { ProfileForm } from '../../features/profile/components/ProfileForm';
+import { Button } from '@/shared/components/button';
 
 export function MyProfilePage() {
   const { user, status } = useSelector(selectAuth);
@@ -52,9 +53,14 @@ export function MyProfilePage() {
         <p className="text-sm text-destructive" role="alert">
           {error?.message ?? 'Unable to load your profile.'}
         </p>
-        <button type="button" className="mt-3 underline" onClick={() => void refetch()}>
+        <Button
+          type="button"
+          variant="link"
+          className="mt-3 h-auto px-0"
+          onClick={() => void refetch()}
+        >
           Retry
-        </button>
+        </Button>
       </div>
     );
   }

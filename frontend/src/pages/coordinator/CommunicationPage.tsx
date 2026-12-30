@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { } from 'react-router-dom';
+import {} from 'react-router-dom';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
-import { countWords, MAX_MESSAGE_WORDS } from './communication.types';
+import { countWords, MAX_MESSAGE_WORDS } from '../../features/communication/communication.types';
 import { HeroBanner } from '@/shared/components/HeroBanner';
+import { ActionButton, Button } from '@/shared/components/button';
 
 type NotificationType = 'BEFORE_EVENT' | 'THANK_YOU';
 
@@ -126,21 +127,24 @@ const TEMPLATE_OPTIONS: Array<{
     audienceHint: 'Auto-loaded from assigned volunteers',
     subject: (title) => `Reminder: ${title}`,
     message: (title, date) =>
-      `This is a reminder that you are scheduled to volunteer for "${title}"${date ? ` on ${date}` : ''}. \n\nPlease arrive on time and check in with the coordinator upon arrival. \n\nWe look forward to seeing you there!\n\nBest regards,\nCoordinator` },
+      `This is a reminder that you are scheduled to volunteer for "${title}"${date ? ` on ${date}` : ''}. \n\nPlease arrive on time and check in with the coordinator upon arrival. \n\nWe look forward to seeing you there!\n\nBest regards,\nCoordinator`,
+  },
   {
     value: 'THANK_YOU',
     label: 'Thank you email (Present volunteers)',
     audienceHint: 'Auto-loaded from present volunteers',
     subject: (title) => `Thank you for joining ${title}`,
     message: (title, date) =>
-      `We sincerely appreciate your participation and support for "${title}"${date ? ` on ${date}` : ''}. \n\nThank you for bringing such energy and reliability to the team.\n\nBest regards,\nCoordinator` },
+      `We sincerely appreciate your participation and support for "${title}"${date ? ` on ${date}` : ''}. \n\nThank you for bringing such energy and reliability to the team.\n\nBest regards,\nCoordinator`,
+  },
 ];
 
 export function CommunicationPage() {
   const {
     data: eventsData,
     loading: eventsLoading,
-    error: eventsError } = useQuery<{ events: EventOption[] }>(GET_COMMUNICATION_EVENTS);
+    error: eventsError,
+  } = useQuery<{ events: EventOption[] }>(GET_COMMUNICATION_EVENTS);
   const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
 
   const [selectedDate, setSelectedDate] = useState('');
@@ -199,14 +203,17 @@ export function CommunicationPage() {
   const {
     data: recipientsData,
     loading: recipientsLoading,
-    error: recipientsError } = useQuery<{ eventCommunicationRecipients: RecipientPreview[] }>(
+    error: recipientsError,
+  } = useQuery<{ eventCommunicationRecipients: RecipientPreview[] }>(
     EVENT_COMMUNICATION_RECIPIENTS,
     {
       variables: {
         eventId: parsedEventId ?? 0,
-        type: templateType },
+        type: templateType,
+      },
       skip: !parsedEventId,
-      fetchPolicy: 'network-only' },
+      fetchPolicy: 'network-only',
+    },
   );
 
   const recipients = recipientsData?.eventCommunicationRecipients ?? [];
@@ -216,7 +223,8 @@ export function CommunicationPage() {
   }>(EVENT_COMMUNICATIONS, {
     variables: { eventId: parsedEventId ?? 0 },
     skip: !parsedEventId,
-    fetchPolicy: 'cache-and-network' });
+    fetchPolicy: 'cache-and-network',
+  });
 
   const logs = logsData?.eventCommunications ?? [];
 
@@ -277,7 +285,10 @@ export function CommunicationPage() {
             eventId: parsedEventId,
             type: templateType,
             subject: subject.trim(),
-            message: message.trim() } } });
+            message: message.trim(),
+          },
+        },
+      });
 
       const sentLog = res.data?.sendEventEmail;
       if (sentLog && sentLog.sentCount === 0) {
@@ -313,14 +324,12 @@ export function CommunicationPage() {
       className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-
       <HeroBanner
         title="COMMUNICATION"
         subtitle="Send updates, reminders and announcements to volunteers"
       />
 
       <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6 lg:px-8">
-
         <form
           onSubmit={handleSubmit}
           className="rounded-3xl border border-[#c6d1c9] bg-white p-6 shadow-sm sm:p-8"
@@ -363,8 +372,8 @@ export function CommunicationPage() {
                     : eventsError
                       ? 'Failed to load events'
                       : filteredEvents.length === 0
-                      ? 'No events found'
-                      : 'Select event'}
+                        ? 'No events found'
+                        : 'Select event'}
                 </option>
                 {filteredEvents.map((ev) => (
                   <option key={ev.id} value={ev.id}>
@@ -440,29 +449,31 @@ export function CommunicationPage() {
                 Subject
               </label>
               {isDraftDirty && selectedEvent && (
-                <button
+                <Button
+                  variant="link"
+                  size="sm"
                   type="button"
                   onClick={() => applyTemplateDraft(templateType, eventTitleLabel, eventDateLabel)}
                   className="mt-1 inline-flex items-center gap-1 text-xs text-[#3f5139] underline"
                 >
                   <RotateCcw className="size-3" />
                   Reset template
-                </button>
+                </Button>
               )}
             </div>
             <div>
               <input
-              id="comm-subject"
-              type="text"
+                id="comm-subject"
+                type="text"
                 maxLength={MAX_SUBJECT_LENGTH}
-              value={subject}
-              onChange={(e) => {
-                setSubject(e.target.value);
-                setIsDraftDirty(true);
-              }}
-              placeholder="Auto-filled from template"
-              className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
-            />
+                value={subject}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  setIsDraftDirty(true);
+                }}
+                placeholder="Auto-filled from template"
+                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+              />
               <p
                 className={`mt-1 text-right text-xs ${
                   isSubjectTooLong ? 'font-semibold text-[#b94a48]' : 'text-[#5a685d]'
@@ -509,23 +520,19 @@ export function CommunicationPage() {
               {successNotice}
             </p>
           )}
-      {logsRefreshError && (
-        <div className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {logsRefreshError}
-          </div>
-        </div>
-      )}
+          {logsRefreshError && (
+            <div className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {logsRefreshError}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex justify-center">
-            <button
-              type="submit"
-              disabled={!canSend}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#3f5139] px-8 text-sm font-semibold text-white hover:bg-[#33422e] disabled:opacity-60"
-            >
+            <ActionButton type="submit" disabled={!canSend} className="h-11 rounded-full px-8">
               <Send className="size-4" />
               {isSending ? 'Sending...' : 'Send message'}
-            </button>
+            </ActionButton>
           </div>
         </form>
 
