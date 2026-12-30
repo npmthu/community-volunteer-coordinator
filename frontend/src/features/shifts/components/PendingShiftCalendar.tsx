@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import type { CreateShiftMutationVariables } from '@/generated/graphql';
+import { ShiftSkillsSelector } from './ShiftSkillsSelector';
 import { isShiftStartInFuture } from '../utils/dateTime';
 import { ActionButton, Button } from '@/shared/components/button';
 
@@ -89,7 +90,10 @@ export function PendingShiftCalendar({
   }
 
   function editShift(index: number) {
-    setForm(shifts[index]);
+    setForm({
+      ...shifts[index],
+      skillIds: shifts[index].skillIds ?? [],
+    });
     setEditingIndex(index);
     setError('');
   }
@@ -217,6 +221,11 @@ export function PendingShiftCalendar({
           Previous experience required
         </label>
       </div>
+      <ShiftSkillsSelector
+        selectedIds={form.skillIds ?? []}
+        onChange={(skillIds) => update('skillIds', skillIds)}
+        disabled={disabled}
+      />
 
       <label className="block text-sm font-medium">
         Description
