@@ -2,7 +2,6 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from 'c
 import { Check, ChevronsUpDown, Plus, X } from 'lucide-react';
 import * as React from 'react';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/Popover';
 import { cn } from '@/shared/utils/cn';
 
@@ -18,6 +17,8 @@ export interface ComboboxProps {
   onToggle: (id: number) => void;
   onSuggest?: (name: string) => void;
   placeholder?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
   disabled?: boolean;
   error?: boolean;
   onBlur?: () => void;
@@ -29,6 +30,8 @@ export function Combobox({
   onToggle,
   onSuggest,
   placeholder = 'Select options...',
+  searchPlaceholder = 'Search...',
+  emptyText = 'No options found.',
   disabled = false,
   error = false,
   onBlur,
@@ -62,27 +65,30 @@ export function Combobox({
         onOpenChange={disabled ? undefined : handleOpenChange}
       >
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <button
+            type="button"
             role="combobox"
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'w-full justify-between h-auto min-h-[40px] px-3 py-2 text-left font-normal border hover:bg-background disabled:opacity-70 disabled:cursor-not-allowed transition-all duration-200',
+              'flex h-auto min-h-[42px] w-full items-center justify-between rounded-xl border bg-white px-3.5 py-2 text-left font-sans text-sm font-normal text-[#243026] transition-all duration-200 outline-none',
+              'hover:border-[#9EB398] focus-visible:border-[#273B2E] focus-visible:ring-2 focus-visible:ring-[#273B2E]/15',
+              'disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-70',
+              open && 'border-[#273B2E] ring-2 ring-[#273B2E]/15',
               error
-                ? 'border-red-500 ring-1 ring-red-500/20 focus-visible:ring-red-500 focus-visible:border-red-500'
-                : 'border-input focus-visible:ring-primary/20',
+                ? 'border-red-500 ring-1 ring-red-500/20 focus-visible:border-red-500 focus-visible:ring-red-500'
+                : !open && 'border-gray-200',
             )}
           >
-            <div className="flex flex-wrap gap-1.5 items-center max-w-[90%]">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pr-2">
               {selectedOptions.length > 0 ? (
                 selectedOptions.map((opt) => (
                   <Badge
                     key={opt.id}
                     variant="secondary"
                     className={cn(
-                      'flex items-center gap-1 py-0.5 pl-2 pr-1 text-xs',
-                      disabled ? 'cursor-not-allowed pr-2 opacity-80' : 'cursor-pointer',
+                      'flex items-center gap-1 rounded-full bg-[#EEF4EC] py-0.5 pl-2.5 pr-1 text-xs font-medium text-[#243026] hover:bg-[#E1EBDD]',
+                      disabled ? 'cursor-not-allowed pr-2.5 opacity-80' : 'cursor-pointer',
                     )}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -92,23 +98,23 @@ export function Combobox({
                   >
                     {opt.name}
                     {!disabled && (
-                      <span className="rounded-full hover:bg-muted p-0.5">
-                        <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                      <span className="rounded-full p-0.5 hover:bg-[#C9D8C5]">
+                        <X className="h-3 w-3 text-[#5A685D] hover:text-[#18251D]" />
                       </span>
                     )}
                   </Badge>
                 ))
               ) : (
-                <span className="text-muted-foreground">{placeholder}</span>
+                <span className="text-gray-400">{placeholder}</span>
               )}
             </div>
-            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 ml-2" />
-          </Button>
+            <ChevronsUpDown className="h-4 w-4 shrink-0 text-gray-400" />
+          </button>
         </PopoverTrigger>
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
           <Command className="w-full">
             <CommandInput
-              placeholder="Search category..."
+              placeholder={searchPlaceholder}
               value={search}
               onValueChange={setSearch}
               className="flex h-10 w-full border-b border-border bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
@@ -154,15 +160,13 @@ export function Combobox({
               </CommandGroup>
 
               {filteredOptions.length === 0 && !showSuggest && (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  No categories found.
-                </div>
+                <div className="py-6 text-center text-sm text-muted-foreground">{emptyText}</div>
               )}
 
               {showSuggest && (
                 <button
                   type="button"
-                  className="relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-2 text-sm outline-none text-primary hover:bg-accent hover:text-accent-foreground font-medium border-t border-border mt-1 text-left bg-transparent border-0"
+                  className="relative mt-1 flex w-full cursor-pointer select-none items-center rounded-sm border-0 border-t border-border bg-transparent px-2 py-2 text-left text-sm font-medium text-primary outline-none hover:bg-accent hover:text-accent-foreground"
                   onClick={() => {
                     if (onSuggest) {
                       onSuggest(search.trim());

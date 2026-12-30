@@ -10,6 +10,7 @@ import { Dialog } from '@/shared/components/Dialog';
 import { getErrorMessage } from '../utils/shiftErrors';
 import { isShiftStartInFuture, normalizeDate, normalizeTime } from '../utils/dateTime';
 import { ShiftSkillsSelector } from './ShiftSkillsSelector';
+
 export type Shift = GetShiftsQuery['shifts'][number];
 
 type Props = {
@@ -40,6 +41,7 @@ function formatDate(value: string) {
 }
 
 function toForm(shift: Shift | null) {
+  const expRequired = shift?.expRequired ?? false;
   return {
     shiftName: shift?.shiftName ?? '',
     shiftDate: normalizeDate(shift?.shiftDate),
@@ -47,8 +49,8 @@ function toForm(shift: Shift | null) {
     endTime: normalizeTime(shift?.endTime),
     quota: String(shift?.quota ?? 1),
     description: shift?.description ?? '',
-    expRequired: shift?.expRequired ?? false,
-    skillIds: shift?.requiredSkills.map((skill) => skill.id) ?? [],
+    expRequired,
+    skillIds: expRequired ? (shift?.requiredSkills.map((skill) => skill.id) ?? []) : [],
   };
 }
 
@@ -124,6 +126,15 @@ export function ShiftFormDialog({
     setFormError('');
   }
 
+  function handleExpRequiredChange(checked: boolean) {
+    setForm((previous) => ({
+      ...previous,
+      expRequired: checked,
+      skillIds: checked ? previous.skillIds : [],
+    }));
+    setFormError('');
+  }
+
   function handleClose() {
     if (!isSaving) onClose();
   }
@@ -146,7 +157,7 @@ export function ShiftFormDialog({
       quota: Number(form.quota),
       description: form.description.trim() || null,
       expRequired: form.expRequired,
-      skillIds: form.skillIds,
+      skillIds: form.expRequired ? form.skillIds : [],
     };
 
     try {
@@ -171,7 +182,7 @@ export function ShiftFormDialog({
       className="max-w-xl"
       closeOnOutsideClick={!isSaving}
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         {/* Parent event context */}
         <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
@@ -310,18 +321,21 @@ export function ShiftFormDialog({
             <input
               type="checkbox"
               checked={form.expRequired}
-              onChange={(e) => updateForm('expRequired', e.target.checked)}
+              onChange={(e) => handleExpRequiredChange(e.target.checked)}
               className="size-4 accent-emerald-700"
             />
             Previous experience is required
           </label>
-          <div className="mt-4">
-            <ShiftSkillsSelector
-              selectedIds={form.skillIds}
-              onChange={(skillIds) => updateForm('skillIds', skillIds)}
-              disabled={isSaving}
-            />
-          </div>
+
+          {form.expRequired && (
+            <div className="mt-4">
+              <ShiftSkillsSelector
+                selectedIds={form.skillIds}
+                onChange={(skillIds) => updateForm('skillIds', skillIds)}
+                disabled={isSaving}
+              />
+            </div>
+          )}
         </section>
 
         {/* Validation / API error */}
