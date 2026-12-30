@@ -1,10 +1,30 @@
 import type { EventStatus, PrismaClient } from '@prisma/client';
 
-export type ShiftWindow = { startTime: Date; endTime: Date };
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+export type ShiftWindow = { shiftDate?: Date; startTime: Date; endTime: Date };
 
 export interface SyncEventStatusesResult {
   scanned: number;
   updatedCount: number;
+}
+
+function combineShiftInstant(shiftDate: Date | undefined, time: Date): Date {
+  if (!shiftDate) {
+    return time;
+  }
+
+  return new Date(
+    Date.UTC(
+      shiftDate.getUTCFullYear(),
+      shiftDate.getUTCMonth(),
+      shiftDate.getUTCDate(),
+      time.getUTCHours(),
+      time.getUTCMinutes(),
+      time.getUTCSeconds(),
+      time.getUTCMilliseconds(),
+    ) - VIETNAM_OFFSET_MS,
+  );
 }
 
 export function computeExpectedEventStatus(params: {
@@ -23,8 +43,14 @@ export function computeExpectedEventStatus(params: {
   let end = params.fallbackEnd;
 
   if (params.shifts.length > 0) {
-    start = new Date(Math.min(...params.shifts.map((s) => s.startTime.getTime())));
-    end = new Date(Math.max(...params.shifts.map((s) => s.endTime.getTime())));
+    start = new Date(
+      Math.min(
+        ...params.shifts.map((s) => combineShiftInstant(s.shiftDate, s.startTime).getTime()),
+      ),
+    );
+    end = new Date(
+      Math.max(...params.shifts.map((s) => combineShiftInstant(s.shiftDate, s.endTime).getTime())),
+    );
   }
 
   if (now < start) return 'UPCOMING';
@@ -43,7 +69,7 @@ export async function syncEventStatuses(
       status: true,
       startDate: true,
       endDate: true,
-      shifts: { select: { startTime: true, endTime: true } },
+      shifts: { select: { shiftDate: true, startTime: true, endTime: true } },
     },
   });
 
