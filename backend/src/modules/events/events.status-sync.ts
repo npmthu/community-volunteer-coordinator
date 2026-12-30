@@ -1,10 +1,46 @@
 import type { EventStatus, PrismaClient } from '@prisma/client';
 
-export type ShiftWindow = { startTime: Date; endTime: Date };
+export type ShiftWindow = {
+  shiftDate: Date;
+  startTime: Date;
+  endTime: Date;
+};
 
 export interface SyncEventStatusesResult {
   scanned: number;
   updatedCount: number;
+}
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function toVnDateParts(date: Date) {
+  const shifted = new Date(date.getTime() + VN_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth(),
+    day: shifted.getUTCDate(),
+  };
+}
+
+function buildShiftInstant(shiftDate: Date, timePart: Date): Date {
+  const { year, month, day } = toVnDateParts(shiftDate);
+  const hours = timePart.getUTCHours();
+  const minutes = timePart.getUTCMinutes();
+  const seconds = timePart.getUTCSeconds();
+  const ms = timePart.getUTCMilliseconds();
+
+  return new Date(Date.UTC(year, month, day, hours, minutes, seconds, ms) - VN_OFFSET_MS);
+}
+
+function toStartOfVnDay(date: Date): Date {
+  const { year, month, day } = toVnDateParts(date);
+  return new Date(Date.UTC(year, month, day, 0, 0, 0, 0) - VN_OFFSET_MS);
+}
+
+function toEndOfVnDay(date: Date): Date {
+  const { year, month, day } = toVnDateParts(date);
+  return new Date(Date.UTC(year, month, day, 23, 59, 59, 999) - VN_OFFSET_MS);
 }
 
 export function computeExpectedEventStatus(params: {
@@ -19,12 +55,21 @@ export function computeExpectedEventStatus(params: {
   }
 
   const now = params.now ?? new Date();
-  let start = params.fallbackStart;
-  let end = params.fallbackEnd;
+  let start = toStartOfVnDay(params.fallbackStart);
+  let end = toEndOfVnDay(params.fallbackEnd);
 
   if (params.shifts.length > 0) {
-    start = new Date(Math.min(...params.shifts.map((s) => s.startTime.getTime())));
-    end = new Date(Math.max(...params.shifts.map((s) => s.endTime.getTime())));
+    const windows = params.shifts.map((s) => {
+      const shiftStart = buildShiftInstant(s.shiftDate, s.startTime);
+      let shiftEnd = buildShiftInstant(s.shiftDate, s.endTime);
+      if (shiftEnd.getTime() <= shiftStart.getTime()) {
+        shiftEnd = new Date(shiftEnd.getTime() + DAY_MS);
+      }
+      return { start: shiftStart.getTime(), end: shiftEnd.getTime() };
+    });
+
+    start = new Date(Math.min(...windows.map((w) => w.start)));
+    end = new Date(Math.max(...windows.map((w) => w.end)));
   }
 
   if (now < start) return 'UPCOMING';
@@ -43,7 +88,7 @@ export async function syncEventStatuses(
       status: true,
       startDate: true,
       endDate: true,
-      shifts: { select: { startTime: true, endTime: true } },
+      shifts: { select: { shiftDate: true, startTime: true, endTime: true } },
     },
   });
 

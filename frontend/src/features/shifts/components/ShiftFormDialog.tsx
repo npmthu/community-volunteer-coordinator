@@ -41,7 +41,6 @@ function formatDate(value: string) {
 }
 
 function toForm(shift: Shift | null) {
-  const expRequired = shift?.expRequired ?? false;
   return {
     shiftName: shift?.shiftName ?? '',
     shiftDate: normalizeDate(shift?.shiftDate),
@@ -49,8 +48,8 @@ function toForm(shift: Shift | null) {
     endTime: normalizeTime(shift?.endTime),
     quota: String(shift?.quota ?? 1),
     description: shift?.description ?? '',
-    expRequired,
-    skillIds: expRequired ? (shift?.requiredSkills.map((skill) => skill.id) ?? []) : [],
+    expRequired: shift?.expRequired ?? false,
+    skillIds: shift?.requiredSkills.map((skill) => skill.id) ?? [],
   };
 }
 
@@ -126,15 +125,6 @@ export function ShiftFormDialog({
     setFormError('');
   }
 
-  function handleExpRequiredChange(checked: boolean) {
-    setForm((previous) => ({
-      ...previous,
-      expRequired: checked,
-      skillIds: checked ? previous.skillIds : [],
-    }));
-    setFormError('');
-  }
-
   function handleClose() {
     if (!isSaving) onClose();
   }
@@ -157,7 +147,7 @@ export function ShiftFormDialog({
       quota: Number(form.quota),
       description: form.description.trim() || null,
       expRequired: form.expRequired,
-      skillIds: form.expRequired ? form.skillIds : [],
+      skillIds: form.skillIds,
     };
 
     try {
@@ -321,21 +311,19 @@ export function ShiftFormDialog({
             <input
               type="checkbox"
               checked={form.expRequired}
-              onChange={(e) => handleExpRequiredChange(e.target.checked)}
+              onChange={(e) => updateForm('expRequired', e.target.checked)}
               className="size-4 accent-emerald-700"
             />
             Previous experience is required
           </label>
 
-          {form.expRequired && (
-            <div className="mt-4">
-              <ShiftSkillsSelector
-                selectedIds={form.skillIds}
-                onChange={(skillIds) => updateForm('skillIds', skillIds)}
-                disabled={isSaving}
-              />
-            </div>
-          )}
+          <div className="mt-4">
+            <ShiftSkillsSelector
+              selectedIds={form.skillIds}
+              onChange={(skillIds) => updateForm('skillIds', skillIds)}
+              disabled={isSaving}
+            />
+          </div>
         </section>
 
         {/* Validation / API error */}
