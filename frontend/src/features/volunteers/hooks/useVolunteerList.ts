@@ -1,8 +1,9 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import {
   useGetMyVolunteersQuery,
   useGetAllVolunteersQuery,
   useGetVolunteerFilterOptionsQuery,
+  type GetMyVolunteersQuery,
   type VolunteerListInput,
 } from '@/generated/graphql';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
@@ -19,11 +20,13 @@ const INITIAL_FILTERS = {
 };
 
 type VolunteerFilters = typeof INITIAL_FILTERS;
+type VolunteerListPage = GetMyVolunteersQuery['myVolunteers'];
 
 export function useVolunteerList() {
   const [activeTab, setActiveTab] = useState<VolunteerTab>('my');
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
+  const [paginationFallback, setPaginationFallback] = useState<VolunteerListPage | null>(null);
 
   const search = filters.search.trim();
   const debouncedSearch = useDebouncedValue(search);
@@ -63,6 +66,15 @@ export function useVolunteerList() {
 
   const isLoading = isSearchPending || activeQuery.loading;
 
+  const retainedPage = isLoading && !activeQuery.error ? paginationFallback : null;
+
+  const displayedPage = retainedPage ?? listPage;
+  const isPageTransition = retainedPage !== null;
+
+  if (paginationFallback && (!isLoading || activeQuery.error)) {
+    setPaginationFallback(null);
+  }
+
   const lastPage = Math.max(1, listPage?.totalPages ?? 1);
 
   const needsPageCorrection =
@@ -97,24 +109,38 @@ export function useVolunteerList() {
   function changeTab(tab: VolunteerTab) {
     if (tab === activeTab) return;
 
+    setPaginationFallback(null);
     setActiveTab(tab);
     setPage(1);
   }
 
   function updateFilter(key: keyof VolunteerFilters, value: string) {
+    setPaginationFallback(null);
     setFilters((previous) => ({ ...previous, [key]: value }));
     setPage(1);
   }
 
   function resetFilters() {
+    setPaginationFallback(null);
     setFilters(INITIAL_FILTERS);
     setPage(1);
   }
 
   function changePage(nextPage: number) {
-    if (nextPage >= 1 && nextPage <= lastPage) {
-      setPage(nextPage);
+    if (
+      isLoading ||
+      needsPageCorrection ||
+      activeQuery.error ||
+      !listPage ||
+      nextPage === page ||
+      nextPage < 1 ||
+      nextPage > lastPage
+    ) {
+      return;
     }
+
+    setPaginationFallback(listPage);
+    setPage(nextPage);
   }
 
   async function refetchList() {
@@ -137,12 +163,14 @@ export function useVolunteerList() {
     filtersError: filterQuery.error,
     filtersLoading: filterQuery.loading,
     refetchFilterOptions: filterQuery.refetch,
-    items: listPage?.items ?? [],
+    items: displayedPage?.items ?? [],
     tabCounts,
     page,
-    pageSize: listPage?.pageSize ?? PAGE_SIZE,
-    totalPages: listPage?.totalPages ?? 0,
+    displayedPageNumber: displayedPage?.page ?? page,
+    pageSize: displayedPage?.pageSize ?? PAGE_SIZE,
+    totalPages: displayedPage?.totalPages ?? 0,
     changePage,
+    isPageTransition,
     isLoading: isLoading || needsPageCorrection,
     error: activeQuery.error,
     refetchList,

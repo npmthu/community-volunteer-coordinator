@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGetVolunteerProfileQuery } from '@/generated/graphql';
 import { VolunteerProfileDialog } from '@/features/volunteers/components/VolunteerProfileDialog';
 import { Plus } from 'lucide-react';
-import { } from 'react-router-dom';
+import {} from 'react-router-dom';
 import { Button } from '@/shared/components/Button';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
@@ -33,7 +33,8 @@ export function VolunteersPage() {
   const profileQuery = useGetVolunteerProfileQuery({
     variables: selectedVolunteerId !== null ? { volunteerId: selectedVolunteerId } : undefined,
     skip: selectedVolunteerId === null,
-    fetchPolicy: 'no-cache' });
+    fetchPolicy: 'no-cache',
+  });
 
   const {
     activeTab,
@@ -47,13 +48,15 @@ export function VolunteersPage() {
     filtersError,
     tabCounts,
     items,
-    page,
+    displayedPageNumber,
     pageSize,
     totalPages,
     changePage,
+    isPageTransition,
     isLoading,
     error,
-    refetchList } = useVolunteerList();
+    refetchList,
+  } = useVolunteerList();
 
   const {
     createVolunteer,
@@ -62,7 +65,8 @@ export function VolunteersPage() {
     isPending,
     notice,
     reportError,
-    clearNotice } = useVolunteerActions();
+    clearNotice,
+  } = useVolunteerActions();
 
   const [removeTarget, setRemoveTarget] = useState<Pick<
     VolunteerListFieldsFragment,
@@ -77,7 +81,8 @@ export function VolunteersPage() {
       dateOfBirth: values.dateOfBirth || undefined,
       gender: values.gender || undefined,
       location: values.location || undefined,
-      skillIds: values.skillIds });
+      skillIds: values.skillIds,
+    });
   }
 
   async function handleAdd(id: number) {
@@ -121,17 +126,11 @@ export function VolunteersPage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
-      <HeroBanner
-        title="VOLUNTEERS"
-        subtitle="Manage volunteer profiles and skills"
-      />
-
-
+      <HeroBanner title="VOLUNTEERS" subtitle="Manage volunteer profiles and skills" />
 
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
-        <div className="mb-5">
-        </div>
+        <div className="mb-5"></div>
 
         {/* Volunteer tabs and actions */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#C6D1C9]">
@@ -189,21 +188,24 @@ export function VolunteersPage() {
                 allLabel: 'Location',
                 value: filters.location,
                 onChange: (value) => updateFilter('location', value),
-                options: locationOptions },
+                options: locationOptions,
+              },
               {
                 key: 'skill',
                 placeholder: 'Skills',
                 allLabel: 'Skills',
                 value: filters.skill,
                 onChange: (value) => updateFilter('skill', value),
-                options: skillOptions },
+                options: skillOptions,
+              },
               {
                 key: 'status',
                 placeholder: 'Status',
                 allLabel: 'Status',
                 value: filters.status,
                 onChange: (value) => updateFilter('status', value),
-                options: STATUS_OPTIONS },
+                options: STATUS_OPTIONS,
+              },
             ]}
             showReset={hasFilters}
             onReset={resetFilters}
@@ -242,6 +244,8 @@ export function VolunteersPage() {
 
         <VolunteerTable
           isLoading={isLoading}
+          isPageTransition={isPageTransition}
+          pageSize={pageSize}
           errorMessage={error ? 'Unable to load volunteers. Please try again.' : undefined}
           onRetry={() => {
             void refetchList().catch(() => undefined);
@@ -258,7 +262,7 @@ export function VolunteersPage() {
             <VolunteerRow
               key={volunteer.id}
               volunteer={volunteer}
-              rowNumber={(page - 1) * pageSize + index + 1}
+              rowNumber={(displayedPageNumber - 1) * pageSize + index + 1}
               activeTab={activeTab}
               onView={setSelectedVolunteerId}
               onAdd={handleAdd}
@@ -268,12 +272,12 @@ export function VolunteersPage() {
           ))}
         </VolunteerTable>
 
-        {!isLoading && !error && (
+        {(!isLoading || isPageTransition) && !error && (
           <VolunteerPagination
-            currentPage={page}
+            currentPage={displayedPageNumber}
             totalPages={totalPages}
             onPageChange={changePage}
-            isLoading={isPending}
+            isLoading={isLoading || isPending}
           />
         )}
 
