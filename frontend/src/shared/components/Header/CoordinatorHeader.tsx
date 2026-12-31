@@ -6,6 +6,7 @@ import logo from '../../../assets/logo.svg';
 import './Header.css';
 import { HeaderNotificationsSlot } from '@/features/notifications/components/HeaderNotificationsSlot';
 import { NOTIFICATIONS_ROUTE, navigateToUrl } from '@/app/router';
+import { notificationsDataSource } from '@/features/notifications/notifications.dataSource';
 
 type CoordinatorHeaderProps = {
   user: {
@@ -93,6 +94,7 @@ export function CoordinatorHeader({
         <div className="flex shrink-0 items-center gap-4">
           <div className="text-yellow-300">
             <HeaderNotificationsSlot
+              dataSource={notificationsDataSource}
               enabled
               onNavigate={(url) => navigateToUrl(url, navigate)}
               onSeeAll={() => navigateToUrl(NOTIFICATIONS_ROUTE, navigate)}
