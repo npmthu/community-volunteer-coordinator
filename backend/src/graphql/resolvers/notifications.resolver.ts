@@ -1,11 +1,28 @@
 import type { GraphQLContext } from '../context.js';
 import type { NotificationType as GqlNotificationType } from '../../generated/resolver-types.js';
 import { createNotificationsService } from '../../modules/notifications/notifications.service.js';
+import { NotificationCategory } from '../../generated/resolver-types.js';
 
-function mapInAppNotificationToGql<T extends { type: string | null }>(item: T) {
+function mapNotificationCategory(category: string): NotificationCategory {
+  switch (category) {
+    case 'EVENT':
+      return NotificationCategory.Event;
+    case 'SHIFT':
+      return NotificationCategory.Shift;
+    case 'ATTENDANCE':
+      return NotificationCategory.Attendance;
+    case 'COMMUNICATION':
+      return NotificationCategory.Communication;
+    default:
+      return NotificationCategory.System;
+  }
+}
+
+function mapInAppNotificationToGql<T extends { type: string | null; category: string }>(item: T) {
   return {
     ...item,
     type: item.type ? (item.type as GqlNotificationType) : null,
+    category: mapNotificationCategory(item.category),
   };
 }
 

@@ -68,7 +68,10 @@ async function notifyCoordinatorsOnProfileChange(
         shifts: {
           some: {
             schedules: {
-              some: { volunteerId: volunteer.id },
+              some: {
+                volunteerId: volunteer.id,
+                isAssigned: true,
+              },
             },
           },
         },
