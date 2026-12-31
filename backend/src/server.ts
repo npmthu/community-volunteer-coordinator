@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import { createContext, type GraphQLContext } from './graphql/context.js';
 import { resolvers } from './graphql/resolvers/index.js';
 import { prisma } from './lib/prisma.js';
+import { startEventStatusCron } from './modules/events/events.status-sync.js';
 import { errorHandler } from './middleware/error-handler.js';
 
 const schemaDirectory = new URL('./graphql/schema/', import.meta.url);
@@ -95,7 +96,16 @@ const httpServer = app.listen(env.BACKEND_PORT, () => {
   console.log(`Backend listening at http://localhost:${env.BACKEND_PORT}`);
 });
 
+const stopStatusCron =
+  process.env.DISABLE_EVENT_STATUS_CRON === 'true'
+    ? () => {}
+    : startEventStatusCron({
+        prisma,
+        intervalMs: Number(process.env.EVENT_STATUS_CRON_INTERVAL_MS) || 5 * 60 * 1000,
+      });
+
 async function shutdown(): Promise<void> {
+  stopStatusCron();
   httpServer.close();
   await apollo.stop();
   await prisma.$disconnect();

@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useGetVolunteerProfileQuery } from '@/generated/graphql';
 import { VolunteerProfileDialog } from '@/features/volunteers/components/VolunteerProfileDialog';
 import { Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { Button } from '@/shared/components/Button';
+import {} from 'react-router-dom';
+import { ActionButton } from '@/shared/components/button';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
 import { AddVolunteerDialog } from '@/features/volunteers/components/AddVolunteerDialog';
@@ -14,7 +14,7 @@ import { VolunteerPagination } from '@/features/volunteers/components/VolunteerP
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import type { VolunteerFormValues } from '@/features/volunteers/components/AddVolunteerDialog';
 import type { VolunteerListFieldsFragment } from '@/generated/graphql';
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 const VOLUNTEER_TABS = [
   { value: 'my', label: 'My Volunteers' },
@@ -48,10 +48,11 @@ export function VolunteersPage() {
     filtersError,
     tabCounts,
     items,
-    page,
+    displayedPageNumber,
     pageSize,
     totalPages,
     changePage,
+    isPageTransition,
     isLoading,
     error,
     refetchList,
@@ -125,37 +126,11 @@ export function VolunteersPage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
-      <div
-        className="relative h-56 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
-      >
-        <div className="absolute inset-0 bg-black/55" />
-
-        <div className="relative z-10 flex h-full flex-col items-center justify-center">
-          <div className="mx-auto max-w-4xl px-4 text-center text-white">
-            <h1
-              className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-              style={{ fontFamily: "'Lora', Georgia, serif" }}
-            >
-              VOLUNTEERS
-            </h1>
-            <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-              Manage volunteer profiles and skills
-            </p>
-          </div>
-        </div>
-      </div>
+      <HeroBanner title="VOLUNTEERS" subtitle="Manage volunteer profiles and skills" />
 
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
-        <div className="mb-5">
-          <Link
-            to="/coordinator/homepage"
-            className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            &larr; Back to Home
-          </Link>
-        </div>
+        <div className="mb-5"></div>
 
         {/* Volunteer tabs and actions */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#C6D1C9]">
@@ -188,15 +163,14 @@ export function VolunteersPage() {
           </div>
 
           <div className="pb-3">
-            <Button
+            <ActionButton
               type="button"
               onClick={() => setIsAddDialogOpen(true)}
               disabled={isPending}
-              className="h-auto rounded-full bg-[#3F5139] px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#33422E]"
             >
               <Plus className="h-4 w-4" />
               Add Volunteer
-            </Button>
+            </ActionButton>
           </div>
         </div>
 
@@ -269,6 +243,8 @@ export function VolunteersPage() {
 
         <VolunteerTable
           isLoading={isLoading}
+          isPageTransition={isPageTransition}
+          pageSize={pageSize}
           errorMessage={error ? 'Unable to load volunteers. Please try again.' : undefined}
           onRetry={() => {
             void refetchList().catch(() => undefined);
@@ -285,7 +261,7 @@ export function VolunteersPage() {
             <VolunteerRow
               key={volunteer.id}
               volunteer={volunteer}
-              rowNumber={(page - 1) * pageSize + index + 1}
+              rowNumber={(displayedPageNumber - 1) * pageSize + index + 1}
               activeTab={activeTab}
               onView={setSelectedVolunteerId}
               onAdd={handleAdd}
@@ -295,12 +271,12 @@ export function VolunteersPage() {
           ))}
         </VolunteerTable>
 
-        {!isLoading && !error && (
+        {(!isLoading || isPageTransition) && !error && (
           <VolunteerPagination
-            currentPage={page}
+            currentPage={displayedPageNumber}
             totalPages={totalPages}
             onPageChange={changePage}
-            isLoading={isPending}
+            isLoading={isLoading || isPending}
           />
         )}
 

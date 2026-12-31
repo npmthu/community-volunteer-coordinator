@@ -4,7 +4,7 @@ import {
   useGetShiftsQuery,
   useUpdateScheduleMutation,
 } from '@/generated/graphql';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Input } from '@/shared/components/Input';
 import { Label } from '@/shared/components/Label';
 import {

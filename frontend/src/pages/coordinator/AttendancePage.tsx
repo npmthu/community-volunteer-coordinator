@@ -1,5 +1,4 @@
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
-import { Link } from 'react-router-dom';
+import {} from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
 import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
@@ -7,6 +6,7 @@ import { useAttendance } from '@/features/attendance/hooks/useAttendance';
 import { useQRCheckIn } from '@/features/attendance/hooks/useQRCheckIn';
 import { Input } from '@/shared/components/Input';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
+import { HeroBanner } from '@/shared/components/HeroBanner';
 
 export function AttendancePage() {
   const {
@@ -45,37 +45,11 @@ export function AttendancePage() {
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
-      <div
-        className="relative h-56 w-full bg-cover bg-center"
-        style={{ backgroundImage: `url(${ATTENDANCE_HERO_BANNER_IMAGE})` }}
-      >
-        <div className="absolute inset-0 bg-black/55" />
-
-        <div className="relative z-10 flex h-full flex-col items-center justify-center">
-          <div className="mx-auto max-w-4xl px-4 text-center text-white">
-            <h1
-              className="text-3xl font-bold tracking-[0.08em] text-white uppercase sm:text-4xl"
-              style={{ fontFamily: "'Lora', Georgia, serif" }}
-            >
-              ATTENDANCE
-            </h1>
-            <p className="mt-1.5 text-sm font-normal text-slate-100 sm:text-base">
-              Track volunteer check-ins and attendance status
-            </p>
-          </div>
-        </div>
-      </div>
+      <HeroBanner title="ATTENDANCE" subtitle="Track volunteer check-ins and attendance status" />
 
       {/* Main container */}
       <div className="mx-auto max-w-6xl px-6 pt-5">
-        <div className="mb-5">
-          <Link
-            to="/coordinator/homepage"
-            className="text-sm font-semibold text-slate-900 underline-offset-4 hover:underline"
-          >
-            ← Back to Home
-          </Link>
-        </div>
+        <div className="mb-5"></div>
 
         {/* Search and Filters */}
         <div className="mb-6">

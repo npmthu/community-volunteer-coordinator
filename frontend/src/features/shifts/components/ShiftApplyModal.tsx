@@ -5,6 +5,7 @@ import {
   useSignUpForShiftMutation,
 } from '../../../generated/graphql';
 import type { ShiftEventItem } from './ShiftEventCard';
+import { ActionButton, Button } from '@/shared/components/button';
 
 type ShiftApplyModalProps = {
   event: ShiftEventItem | null;
@@ -148,13 +149,15 @@ export function ShiftApplyModal({
               {event.title}
             </h2>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onClose}
-            className="rounded-lg border border-[#C9D8C5] px-2.5 py-1 text-xs font-medium hover:bg-[#F3F7F1]"
+            className="rounded-lg px-2.5 py-1 text-xs font-medium"
           >
             Close
-          </button>
+          </Button>
         </div>
 
         <dl className="mt-3 grid grid-cols-1 gap-1.5 rounded-xl bg-[#F5F8F4] p-3 text-xs sm:grid-cols-2">
@@ -270,20 +273,20 @@ export function ShiftApplyModal({
           {!volunteerId ? (
             <p className="text-xs text-[#5A685D]">Sign in as a volunteer to apply for shifts.</p>
           ) : isSignedUp ? (
-            <button
+            <ActionButton
               type="button"
               disabled={busy}
               onClick={handleCancel}
-              className="rounded-xl bg-red-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              variant="destructive"
             >
               {cancelling ? 'Cancelling...' : 'Cancel registration'}
-            </button>
+            </ActionButton>
           ) : (
-            <button
+            <ActionButton
               type="button"
               disabled={busy || !selectedShift || !canApply}
               onClick={handleApply}
-              className="rounded-xl bg-[#273B2E] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#18251D] disabled:opacity-50"
+              variant="default"
             >
               {applying
                 ? 'Applying...'
@@ -292,7 +295,7 @@ export function ShiftApplyModal({
                   : hasConflict
                     ? 'Conflict'
                     : 'Apply'}
-            </button>
+            </ActionButton>
           )}
         </div>
       </div>

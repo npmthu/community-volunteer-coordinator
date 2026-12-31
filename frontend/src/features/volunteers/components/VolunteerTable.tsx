@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import {
   Table,
   TableBody,
@@ -13,6 +13,8 @@ interface VolunteerTableProps {
   children?: ReactNode;
   emptyMessage?: string;
   isLoading?: boolean;
+  isPageTransition?: boolean;
+  pageSize: number;
   errorMessage?: string;
   onRetry?: () => void;
 }
@@ -30,6 +32,8 @@ export function VolunteerTable({
   children,
   emptyMessage = 'No volunteers to display.',
   isLoading = false,
+  isPageTransition = false,
+  pageSize,
   errorMessage,
   onRetry,
 }: VolunteerTableProps) {
@@ -50,9 +54,9 @@ export function VolunteerTable({
           </TableRow>
         </TableHeader>
 
-        <TableBody aria-busy={isLoading}>
-          {isLoading ? (
-            Array.from({ length: 3 }, (_, index) => (
+        <TableBody aria-busy={isLoading} inert={isPageTransition}>
+          {isLoading && !isPageTransition ? (
+            Array.from({ length: pageSize }, (_, index) => (
               <TableRow key={index} className="hover:bg-transparent">
                 {COLUMNS.map((column) => (
                   <TableCell key={column.label} className="py-3.5">

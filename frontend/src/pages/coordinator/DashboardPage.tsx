@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import {} from 'lucide-react';
+import {} from 'react-router-dom';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
-import { DashboardHeader } from './components/DashboardHeader';
-import { DashboardDateFilter } from './components/DashboardDateFilter';
+import { DashboardHeader } from '../../features/dashboard/components/DashboardHeader';
+import { DashboardDateFilter } from '../../features/dashboard/components/DashboardDateFilter';
 
-import { useDashboardDateRange } from './hooks/useDashboardDateRange';
+import { useDashboardDateRange } from '../../features/dashboard/hooks/useDashboardDateRange';
 
-import { OverviewDashboard } from './overview/OverviewDashboard';
-import { VolunteersDashboard } from './volunteers/VolunteersDashboard';
-import { OperationsDashboard } from './operations/OperationsDashboard';
+import { OverviewDashboard } from '../../features/dashboard/overview/OverviewDashboard';
+import { VolunteersDashboard } from '../../features/dashboard/volunteers/VolunteersDashboard';
+import { OperationsDashboard } from '../../features/dashboard/operations/OperationsDashboard';
 
 const tabs = ['Overview', 'Volunteers', 'Operations'] as const;
 
@@ -28,12 +28,7 @@ export function DashboardPage() {
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <Button asChild variant="ghost" className="text-primary">
-            <Link to="/coordinator/homepage">
-              <ArrowLeft />
-              Back to Home
-            </Link>
-          </Button>
+          <Button asChild variant="ghost" className="text-primary"></Button>
 
           <DashboardDateFilter
             period={period}

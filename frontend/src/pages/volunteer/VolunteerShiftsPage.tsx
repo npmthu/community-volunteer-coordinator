@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import {} from 'react-router-dom';
 import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
   useGetMySchedulesQuery,
   useGetEventsQuery,
-} from '../generated/graphql';
-import { ShiftApplyModal } from '../features/shifts/components/ShiftApplyModal';
-import { ShiftEventCard, type ShiftEventItem } from '../features/shifts/components/ShiftEventCard';
+} from '../../generated/graphql';
+import { ShiftApplyModal } from '../../features/shifts/components/ShiftApplyModal';
+import {
+  ShiftEventCard,
+  type ShiftEventItem,
+} from '../../features/shifts/components/ShiftEventCard';
 
+import { HeroBanner } from '@/shared/components/HeroBanner';
 export function VolunteerShiftsPage() {
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
@@ -151,26 +155,12 @@ export function VolunteerShiftsPage() {
 
   return (
     <main className="min-h-screen bg-[#E9EFE6] pb-16">
-      <section className="bg-[#18251D] px-6 py-12 text-center text-white">
-        <div className="mx-auto max-w-3xl">
-          <h1 className="text-3xl font-bold uppercase tracking-wider sm:text-4xl">
-            Volunteer Shifts
-          </h1>
-          <p className="mt-2 text-sm text-[#C9D8C5]">
-            Browse community opportunities, click any event card to inspect shift slots, and apply
-            in one click.
-          </p>
-        </div>
-      </section>
+      <HeroBanner
+        title="VOLUNTEER SHIFTS"
+        subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply in one click."
+      />
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
-        <Link
-          to="/volunteer/homepage"
-          className="text-sm font-medium text-[#243026] underline-offset-4 hover:underline"
-        >
-          &larr; Back to Home
-        </Link>
-
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
           <input
             type="search"

@@ -2,7 +2,7 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from 'c
 import { Check, ChevronsUpDown, Plus, X } from 'lucide-react';
 import * as React from 'react';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/Popover';
 import { cn } from '@/shared/utils/cn';
 
