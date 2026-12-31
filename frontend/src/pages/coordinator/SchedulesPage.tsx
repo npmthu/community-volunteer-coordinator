@@ -6,7 +6,7 @@ import {
   useGetScheduleFormOptionsQuery,
   useGetSchedulesQuery,
 } from '@/generated/graphql';
-import { Button } from '@/shared/components/Button';
+import { Button, ActionButton } from '@/shared/components/Button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
 import {
@@ -21,12 +21,12 @@ import {
   type ExistingScheduleSlot,
   type ScheduleDialogState,
   type VolunteerOption,
-} from '../features/schedules/components/ScheduleFormDialog';
+} from '../../features/schedules/components/ScheduleFormDialog';
 import {
   ScheduleTable,
   type ScheduleListItem,
-} from '../features/schedules/components/ScheduleTable';
-import { getScheduleErrorMessage } from '../features/schedules/utils/scheduleErrors';
+} from '../../features/schedules/components/ScheduleTable';
+import { getScheduleErrorMessage } from '../../features/schedules/utils/scheduleErrors';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
 type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
@@ -404,7 +404,7 @@ export function SchedulesPage() {
             </div>
 
             <div className="pb-2">
-              <Button
+              <ActionButton
                 type="button"
                 onClick={() =>
                   setFormDialog({
@@ -412,10 +412,9 @@ export function SchedulesPage() {
                     defaultEventId: selectedEventId,
                   })
                 }
-                className="rounded-full bg-[#3d523e] px-6 text-white hover:bg-[#2f4030]"
               >
                 + Assign
-              </Button>
+              </ActionButton>
             </div>
           </div>
 
@@ -473,13 +472,15 @@ export function SchedulesPage() {
 
           {hasActiveFilters && (
             <div className="mb-4 flex justify-end">
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={clearFilters}
-                className="cursor-pointer text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-emerald-800"
+                className="h-auto cursor-pointer px-0 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-emerald-800"
               >
                 Clear filters
-              </button>
+              </Button>
             </div>
           )}
 
@@ -516,9 +517,15 @@ export function SchedulesPage() {
               className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
             >
               <span>{pageError}</span>
-              <button type="button" onClick={() => setPageError('')} className="font-semibold">
+              <Button
+                variant="link"
+                size="sm"
+                type="button"
+                onClick={() => setPageError('')}
+                className="font-semibold"
+              >
                 Dismiss
-              </button>
+              </Button>
             </div>
           )}
 
@@ -541,21 +548,23 @@ export function SchedulesPage() {
             </p>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 disabled={safePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 aria-label="Previous page"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-8 w-8 rounded-full"
               >
                 <ChevronLeft className="h-4 w-4" />
-              </button>
+              </Button>
 
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#3d523e] text-xs font-semibold text-white">
                 {safePage}
               </span>
 
-              <button
+              <Button
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
@@ -563,7 +572,7 @@ export function SchedulesPage() {
                 className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
           </div>
         </div>

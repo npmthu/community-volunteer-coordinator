@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import type { CreateShiftMutationVariables } from '@/generated/graphql';
+import { ShiftSkillsSelector } from './ShiftSkillsSelector';
 import { isShiftStartInFuture } from '../utils/dateTime';
+import { ActionButton, Button } from '@/shared/components/button';
 
 export type PendingShift = Omit<CreateShiftMutationVariables['input'], 'eventId'>;
 
@@ -88,7 +90,10 @@ export function PendingShiftCalendar({
   }
 
   function editShift(index: number) {
-    setForm(shifts[index]);
+    setForm({
+      ...shifts[index],
+      skillIds: shifts[index].skillIds ?? [],
+    });
     setEditingIndex(index);
     setError('');
   }
@@ -216,6 +221,11 @@ export function PendingShiftCalendar({
           Previous experience required
         </label>
       </div>
+      <ShiftSkillsSelector
+        selectedIds={form.skillIds ?? []}
+        onChange={(skillIds) => update('skillIds', skillIds)}
+        disabled={disabled}
+      />
 
       <label className="block text-sm font-medium">
         Description
@@ -241,20 +251,21 @@ export function PendingShiftCalendar({
         </p>
       )}
 
-      <button
-        type="button"
-        disabled={disabled || dateRangeInvalid}
-        onClick={saveShift}
-        className="inline-flex items-center gap-2 rounded-lg bg-[#3F5139] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-      >
+      <ActionButton type="button" disabled={disabled || dateRangeInvalid} onClick={saveShift}>
         <Plus className="h-4 w-4" />
         {editingIndex === null ? 'Add Shift' : 'Save Shift'}
-      </button>
+      </ActionButton>
 
       {editingIndex !== null && (
-        <button type="button" onClick={resetForm} className="ml-2 text-sm text-slate-500">
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          onClick={resetForm}
+          className="ml-2 h-auto px-0 text-sm text-slate-500"
+        >
           Cancel edit
-        </button>
+        </Button>
       )}
     </section>
   );

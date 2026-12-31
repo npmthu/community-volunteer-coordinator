@@ -5,9 +5,12 @@ import {
   useAvailableShiftsQuery,
   useGetMySchedulesQuery,
   useGetEventsQuery,
-} from '../generated/graphql';
-import { ShiftApplyModal } from '../features/shifts/components/ShiftApplyModal';
-import { ShiftEventCard, type ShiftEventItem } from '../features/shifts/components/ShiftEventCard';
+} from '../../generated/graphql';
+import { ShiftApplyModal } from '../../features/shifts/components/ShiftApplyModal';
+import {
+  ShiftEventCard,
+  type ShiftEventItem,
+} from '../../features/shifts/components/ShiftEventCard';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
 export function VolunteerShiftsPage() {

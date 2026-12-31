@@ -2,16 +2,16 @@ import { useState } from 'react';
 import {} from 'lucide-react';
 import {} from 'react-router-dom';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
-import { DashboardHeader } from './components/DashboardHeader';
-import { DashboardDateFilter } from './components/DashboardDateFilter';
+import { DashboardHeader } from '../../features/dashboard/components/DashboardHeader';
+import { DashboardDateFilter } from '../../features/dashboard/components/DashboardDateFilter';
 
-import { useDashboardDateRange } from './hooks/useDashboardDateRange';
+import { useDashboardDateRange } from '../../features/dashboard/hooks/useDashboardDateRange';
 
-import { OverviewDashboard } from './overview/OverviewDashboard';
-import { VolunteersDashboard } from './volunteers/VolunteersDashboard';
-import { OperationsDashboard } from './operations/OperationsDashboard';
+import { OverviewDashboard } from '../../features/dashboard/overview/OverviewDashboard';
+import { VolunteersDashboard } from '../../features/dashboard/volunteers/VolunteersDashboard';
+import { OperationsDashboard } from '../../features/dashboard/operations/OperationsDashboard';
 
 const tabs = ['Overview', 'Volunteers', 'Operations'] as const;
 

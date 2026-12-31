@@ -32,6 +32,7 @@ import {
 import { EVENT_STATUS_OPTIONS } from '@/constants/events';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
+import { ActionButton, Button, LinkButton } from '@/shared/components/button';
 type StatusTab = 'ALL' | EventStatus;
 
 const STATUS_TABS = [
@@ -235,13 +236,12 @@ export function EventsManagementPage() {
           </div>
 
           <div className="pb-3">
-            <Link
-              to="/coordinator/events/new"
-              className="inline-flex items-center gap-2 rounded-full bg-[#3F5139] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#33422E]"
-            >
-              <Plus className="h-4 w-4" />
-              Create Event
-            </Link>
+            <LinkButton asChild>
+              <Link to="/coordinator/events/new">
+                <Plus className="h-4 w-4" />
+                Create Event
+              </Link>
+            </LinkButton>
           </div>
         </div>
 
@@ -371,14 +371,16 @@ export function EventsManagementPage() {
           </div>
 
           {hasActiveFilter && (
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#B8C4BA] bg-white px-4 text-xs font-semibold text-[#243026] transition hover:bg-[#F3F6F4]"
+              className="h-10 rounded-full px-4"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
-            </button>
+            </Button>
           )}
         </div>
 
@@ -401,13 +403,9 @@ export function EventsManagementPage() {
               <p className="mt-1 text-sm text-[#5A685D]" role="alert">
                 {eventsError.message}
               </p>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="mt-4 rounded-full bg-[#3F5139] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#32432D]"
-              >
+              <ActionButton type="button" onClick={() => refetch()} className="mt-4">
                 Try again
-              </button>
+              </ActionButton>
             </div>
           ) : paginatedEvents.length === 0 ? (
             <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-2xs">
@@ -417,14 +415,10 @@ export function EventsManagementPage() {
                 Try adjusting your filters or create a new event.
               </p>
               {hasActiveFilter && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#3F5139] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#33422E]"
-                >
+                <ActionButton type="button" onClick={handleResetFilters} className="mt-4">
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset filters
-                </button>
+                </ActionButton>
               )}
             </div>
           ) : (

@@ -3,7 +3,7 @@ import { useGetVolunteerProfileQuery } from '@/generated/graphql';
 import { VolunteerProfileDialog } from '@/features/volunteers/components/VolunteerProfileDialog';
 import { Plus } from 'lucide-react';
 import {} from 'react-router-dom';
-import { Button } from '@/shared/components/Button';
+import { ActionButton } from '@/shared/components/Button';
 import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
 import { AddVolunteerDialog } from '@/features/volunteers/components/AddVolunteerDialog';
@@ -48,10 +48,11 @@ export function VolunteersPage() {
     filtersError,
     tabCounts,
     items,
-    page,
+    displayedPageNumber,
     pageSize,
     totalPages,
     changePage,
+    isPageTransition,
     isLoading,
     error,
     refetchList,
@@ -162,15 +163,14 @@ export function VolunteersPage() {
           </div>
 
           <div className="pb-3">
-            <Button
+            <ActionButton
               type="button"
               onClick={() => setIsAddDialogOpen(true)}
               disabled={isPending}
-              className="h-auto rounded-full bg-[#3F5139] px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#33422E]"
             >
               <Plus className="h-4 w-4" />
               Add Volunteer
-            </Button>
+            </ActionButton>
           </div>
         </div>
 
@@ -243,6 +243,8 @@ export function VolunteersPage() {
 
         <VolunteerTable
           isLoading={isLoading}
+          isPageTransition={isPageTransition}
+          pageSize={pageSize}
           errorMessage={error ? 'Unable to load volunteers. Please try again.' : undefined}
           onRetry={() => {
             void refetchList().catch(() => undefined);
@@ -259,7 +261,7 @@ export function VolunteersPage() {
             <VolunteerRow
               key={volunteer.id}
               volunteer={volunteer}
-              rowNumber={(page - 1) * pageSize + index + 1}
+              rowNumber={(displayedPageNumber - 1) * pageSize + index + 1}
               activeTab={activeTab}
               onView={setSelectedVolunteerId}
               onAdd={handleAdd}
@@ -269,12 +271,12 @@ export function VolunteersPage() {
           ))}
         </VolunteerTable>
 
-        {!isLoading && !error && (
+        {(!isLoading || isPageTransition) && !error && (
           <VolunteerPagination
-            currentPage={page}
+            currentPage={displayedPageNumber}
             totalPages={totalPages}
             onPageChange={changePage}
-            isLoading={isPending}
+            isLoading={isLoading || isPending}
           />
         )}
 

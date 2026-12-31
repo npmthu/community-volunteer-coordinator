@@ -1,7 +1,7 @@
 import { CalendarIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { DateRange } from 'react-day-picker';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Calendar } from '@/shared/components/Calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/Popover';
 import { cn } from '@/shared/utils/cn';

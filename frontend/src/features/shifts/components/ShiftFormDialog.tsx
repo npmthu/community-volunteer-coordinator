@@ -4,11 +4,12 @@ import {
   useUpdateShiftMutation,
   type GetShiftsQuery,
 } from '../../../generated/graphql';
-import { Button } from '@/shared/components/Button';
+import { Button, ActionButton } from '@/shared/components/button';
 import { Input } from '@/shared/components/Input';
 import { Dialog } from '@/shared/components/Dialog';
 import { getErrorMessage } from '../utils/shiftErrors';
 import { isShiftStartInFuture, normalizeDate, normalizeTime } from '../utils/dateTime';
+import { ShiftSkillsSelector } from './ShiftSkillsSelector';
 export type Shift = GetShiftsQuery['shifts'][number];
 
 type Props = {
@@ -47,6 +48,7 @@ function toForm(shift: Shift | null) {
     quota: String(shift?.quota ?? 1),
     description: shift?.description ?? '',
     expRequired: shift?.expRequired ?? false,
+    skillIds: shift?.requiredSkills.map((skill) => skill.id) ?? [],
   };
 }
 
@@ -144,6 +146,7 @@ export function ShiftFormDialog({
       quota: Number(form.quota),
       description: form.description.trim() || null,
       expRequired: form.expRequired,
+      skillIds: form.skillIds,
     };
 
     try {
@@ -312,6 +315,13 @@ export function ShiftFormDialog({
             />
             Previous experience is required
           </label>
+          <div className="mt-4">
+            <ShiftSkillsSelector
+              selectedIds={form.skillIds}
+              onChange={(skillIds) => updateForm('skillIds', skillIds)}
+              disabled={isSaving}
+            />
+          </div>
         </section>
 
         {/* Validation / API error */}
@@ -330,9 +340,9 @@ export function ShiftFormDialog({
             Cancel
           </Button>
 
-          <Button type="submit" disabled={isSaving}>
+          <ActionButton type="submit" disabled={isSaving}>
             {isSaving ? 'Saving...' : shift ? 'Save Changes' : 'Create Shift'}
-          </Button>
+          </ActionButton>
         </div>
       </form>
     </Dialog>

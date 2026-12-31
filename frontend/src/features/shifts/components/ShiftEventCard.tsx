@@ -1,4 +1,5 @@
 import type { AvailableShiftsQuery } from '../../../generated/graphql';
+import { Button } from '@/shared/components/button';
 
 type AvailableShiftRow = AvailableShiftsQuery['availableShifts'][number];
 
@@ -83,13 +84,13 @@ export function ShiftEventCard({ event, onView }: ShiftEventCardProps) {
           </dl>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={() => onView(event)}
           className="mt-4 w-full rounded-xl bg-[#273B2E] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#18251D]"
         >
           View
-        </button>
+        </Button>
       </div>
     </article>
   );

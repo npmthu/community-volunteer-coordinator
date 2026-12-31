@@ -8,8 +8,6 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HeroBanner } from '@/shared/components/HeroBanner';
-import './HomePage.css';
-
 const coordinatorFeatures = [
   {
     title: 'Events',

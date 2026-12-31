@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Users, ClipboardList, UserCheck, AlertCircle, LoaderCircle } from 'lucide-react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
 import { useGetDashboardVolunteersQuery } from '@/generated/graphql';
 

@@ -1,4 +1,4 @@
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
 interface ProfileHeaderProps {
   fullName: string;

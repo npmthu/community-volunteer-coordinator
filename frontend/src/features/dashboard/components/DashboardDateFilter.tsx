@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { DateRangePicker } from '@/shared/components/DateRangePicker';
 import {
   Select,

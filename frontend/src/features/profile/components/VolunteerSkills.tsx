@@ -1,4 +1,4 @@
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Combobox, type ComboboxOption } from '@/shared/components/Combobox';
 
 interface VolunteerSkillsProps {

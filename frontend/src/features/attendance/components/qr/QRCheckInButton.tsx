@@ -1,5 +1,5 @@
 import { Clock, Lock, QrCode } from 'lucide-react';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import type { CoordinatorQRButtonState } from '../../attendance.types';
 
 interface QRCheckInButtonProps {

@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { apolloClient } from '../lib/apollo-client';
-import { ForgotPasswordDocument } from '../generated/graphql';
+import { apolloClient } from '../../lib/apollo-client';
+import { ForgotPasswordDocument } from '../../generated/graphql';
+import { ActionButton } from '@/shared/components/button';
+import { LinkButton } from '@/shared/components/button/LinkButton';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -45,19 +47,23 @@ export function ForgotPasswordPage() {
           className="mb-4 h-14 w-full rounded-full border px-5 outline-none focus:border-[#4F6D3A]"
         />
 
-        <button
+        <ActionButton
+          size="lg"
           type="submit"
           disabled={loading}
-          className="h-14 w-full rounded-full bg-[#4F6D3A] font-semibold text-white disabled:opacity-60"
+          variant="default"
+          className="h-14 w-full"
         >
           {loading ? 'Sending...' : 'Send reset link'}
-        </button>
+        </ActionButton>
 
         {message && <p className="mt-4 text-sm text-[#4F6D3A]">{message}</p>}
 
-        <Link to="/login" className="mt-5 block text-center text-sm font-semibold text-[#4F6D3A]">
-          Back to login
-        </Link>
+        <div className="mt-5 flex justify-center">
+          <LinkButton asChild variant="link" className="px-0 text-sm font-semibold text-[#4F6D3A]">
+            <Link to="/login">Back to login</Link>
+          </LinkButton>
+        </div>
       </form>
     </main>
   );

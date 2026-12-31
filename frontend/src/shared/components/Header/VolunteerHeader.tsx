@@ -1,6 +1,6 @@
 import { ChevronDown, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import logo from '../../../assets/logo.svg';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 import './Header.css';
@@ -19,23 +19,10 @@ type VolunteerHeaderProps = {
   minimal?: boolean;
 };
 
-const navItems = [
-  { label: 'Events', to: '/volunteer/events' },
-  { label: 'Schedule', to: '/volunteer/schedule' },
-];
-
-export function VolunteerHeader({
-  user,
-  onSignOut,
-  isSigningOut = false,
-  minimal = false,
-}: VolunteerHeaderProps) {
+export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: VolunteerHeaderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-
-  const showNavLinks = !minimal && pathname !== '/volunteer/homepage';
 
   const displayName = user.fullName || 'Volunteer';
   const role = user.role?.trim().toUpperCase() || 'VOLUNTEER';
@@ -62,30 +49,10 @@ export function VolunteerHeader({
   return (
     <header className="coordi-topbar sticky top-0 z-50 border-b">
       <nav className="flex w-full items-center justify-between gap-4 pl-2 pr-6 py-1.5">
-        <div className="flex shrink-0 items-center">
-          <NavLink to="/volunteer/homepage" className="flex shrink-0 items-center gap-2">
-            <img src={logo} alt="CoordiNet logo" className="coordi-logo-mark object-contain" />
-            <span className="coordi-logo">CoordiNet</span>
-          </NavLink>
-        </div>
-
-        <div className="hidden flex-1 items-center justify-center lg:flex">
-          {showNavLinks && (
-            <div className="flex items-center gap-12 xl:gap-20">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `whitespace-nowrap transition ${isActive ? 'is-active' : ''} coordi-nav-link`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          )}
-        </div>
+        <Link to="/volunteer/events" className="flex shrink-0 items-center gap-2">
+          <img src={logo} alt="CoordiNet logo" className="coordi-logo-mark object-contain" />
+          <span className="coordi-logo">CoordiNet</span>
+        </Link>
 
         <div className="flex shrink-0 items-center gap-4">
           <div className="text-yellow-300">

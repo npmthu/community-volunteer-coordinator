@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/Popover';
 import { cn } from '@/shared/utils/cn';
 

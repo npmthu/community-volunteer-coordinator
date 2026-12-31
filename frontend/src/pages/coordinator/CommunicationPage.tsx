@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import {} from 'react-router-dom';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
-import { countWords, MAX_MESSAGE_WORDS } from './communication.types';
+import { countWords, MAX_MESSAGE_WORDS } from '../../features/communication/communication.types';
 import { HeroBanner } from '@/shared/components/HeroBanner';
+import { ActionButton, Button } from '@/shared/components/button';
 
 type NotificationType = 'BEFORE_EVENT' | 'THANK_YOU';
 
@@ -448,14 +449,16 @@ export function CommunicationPage() {
                 Subject
               </label>
               {isDraftDirty && selectedEvent && (
-                <button
+                <Button
+                  variant="link"
+                  size="sm"
                   type="button"
                   onClick={() => applyTemplateDraft(templateType, eventTitleLabel, eventDateLabel)}
                   className="mt-1 inline-flex items-center gap-1 text-xs text-[#3f5139] underline"
                 >
                   <RotateCcw className="size-3" />
                   Reset template
-                </button>
+                </Button>
               )}
             </div>
             <div>
@@ -526,14 +529,10 @@ export function CommunicationPage() {
           )}
 
           <div className="mt-6 flex justify-center">
-            <button
-              type="submit"
-              disabled={!canSend}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#3f5139] px-8 text-sm font-semibold text-white hover:bg-[#33422e] disabled:opacity-60"
-            >
+            <ActionButton type="submit" disabled={!canSend} className="h-11 rounded-full px-8">
               <Send className="size-4" />
               {isSending ? 'Sending...' : 'Send message'}
-            </button>
+            </ActionButton>
           </div>
         </form>
 
