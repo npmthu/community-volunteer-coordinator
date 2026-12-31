@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 import {
   Select,

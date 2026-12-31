@@ -1,7 +1,7 @@
 import { Bell } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/Popover';
 
 interface NotificationBellProps {

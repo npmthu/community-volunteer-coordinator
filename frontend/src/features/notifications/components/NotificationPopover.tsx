@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Badge } from '../../../shared/components/Badge';
-import { Button } from '../../../shared/components/Button';
+import { Button } from '../../../shared/components/button';
 import { UserAvatar } from '../../../shared/components/UserAvatar';
 import type { AppNotification, NotificationFilterTab } from '../types';
 

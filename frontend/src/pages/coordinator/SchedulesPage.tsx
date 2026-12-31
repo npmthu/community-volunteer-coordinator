@@ -6,7 +6,7 @@ import {
   useGetScheduleFormOptionsQuery,
   useGetSchedulesQuery,
 } from '@/generated/graphql';
-import { Button, ActionButton } from '@/shared/components/Button';
+import { Button, ActionButton } from '@/shared/components/button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
 import {
