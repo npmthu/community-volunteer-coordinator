@@ -110,7 +110,11 @@ Demo credentials are for local development only.
 | volunteer14 | Cross-coordinator schedule  |
 | volunteer15 | Future signup cancellation  |
 
-Account emails follow this format:
+Four additional accounts are reserved for [schedule planning](../../docs/schedule-planning.md).
+Their emails use the names `tutor`, `returning`, `newcomer` and `helper` in place of
+`volunteer<number>`. They have the same demo password rules and are excluded from ordinary fills.
+
+Numbered account emails follow this format:
 
     cvc.demo.volunteer<number>@example.com
 

@@ -4,16 +4,12 @@ import { QR_TOKEN_BYTES, QR_TOKEN_ENCODING } from '../src/modules/attendance/qr/
 import { getQRTimeWindow } from '../src/modules/attendance/qr/qr.time.js';
 import { toDbTime } from '../src/modules/shifts/shifts.time.js';
 import { addDays, ensureDemoEvent, ensureDemoShift, todayInVietnam } from './seed-events.js';
-import type { DemoUsers } from './seed-users.js';
+import { ensurePlanningVolunteers, type DemoUsers } from './seed-users.js';
 
 export const PLANNING_KEY = 'WAITLIST';
 
 export async function seedDemoPlanning(tx: Prisma.TransactionClient, users: DemoUsers, now: Date) {
-  // These accounts are outside the ordinary fill pool. V3 has Leadership and Teaching.
-  const skilled = users.volunteers[2];
-  const newcomer = users.volunteers[3];
-  const experienced = users.volunteers[9];
-  const assigned = users.volunteers[10];
+  const [skilled, experienced, newcomer, assigned] = await ensurePlanningVolunteers(tx);
   const categoryId = users.categoryIds.get('Education');
   const required = ['Leadership', 'Teaching'].map((name) => {
     const id = users.skillIds.get(name);
@@ -21,6 +17,10 @@ export async function seedDemoPlanning(tx: Prisma.TransactionClient, users: Demo
     return id;
   });
   if (!categoryId) throw new Error('Missing Education category');
+  await tx.volunteerSkill.createMany({
+    data: required.map((skillId) => ({ volunteerId: skilled.id, skillId })),
+    skipDuplicates: true,
+  });
   const common = {
     coordinatorId: users.coordinators[0].id,
     categoryId,
