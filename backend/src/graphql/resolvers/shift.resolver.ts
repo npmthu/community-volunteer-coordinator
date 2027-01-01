@@ -17,6 +17,8 @@ type DbShift = {
   viewerSignedUp?: boolean;
   hasTimeConflict?: boolean;
   canApply?: boolean;
+  viewerWaitlisted?: boolean;
+  canJoinWaitlist?: boolean;
   conflictingShifts?: ShiftConflict[];
 };
 
@@ -37,6 +39,8 @@ function mapShift(shift: DbShift): Shift {
     viewerSignedUp: shift.viewerSignedUp ?? false,
     hasTimeConflict: shift.hasTimeConflict ?? false,
     canApply: shift.canApply ?? false,
+    viewerWaitlisted: shift.viewerWaitlisted ?? false,
+    canJoinWaitlist: shift.canJoinWaitlist ?? false,
     conflictingShifts: shift.conflictingShifts ?? [],
   };
 }

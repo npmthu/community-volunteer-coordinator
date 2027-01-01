@@ -216,43 +216,15 @@ export function createShiftsService(
       const currentTime = (ctx.now ?? (() => new Date()))();
       const trimmedSearch = filter?.search?.trim();
 
-      const [shifts, activeSchedules] = await Promise.all([
-        prisma.shift.findMany({
-          where: {
-            ...(filter?.eventId ? { eventId: filter.eventId } : {}),
-            ...(trimmedSearch
-              ? { shiftName: { contains: trimmedSearch, mode: 'insensitive' } }
-              : {}),
-            event: {
-              status: { in: [EventStatus.UPCOMING, EventStatus.IN_PROGRESS] },
-            },
-          },
-          include: {
-            event: { select: { id: true, title: true, status: true } },
-            schedules: {
-              where: { isAssigned: true },
-              select: { volunteerId: true },
-            },
-          },
-          orderBy: [{ shiftDate: 'asc' }, { startTime: 'asc' }],
-        }),
-        prisma.schedule.findMany({
-          where: { volunteerId: user.userId, isAssigned: true },
-          include: {
-            shift: {
-              select: {
-                id: true,
-                shiftName: true,
-                shiftDate: true,
-                startTime: true,
-                endTime: true,
-              },
-            },
-          },
-        }),
+      const [shifts, viewer] = await Promise.all([
+        repository.findOpenShifts(filter?.eventId, trimmedSearch),
+        repository.findVolunteerAvailability(user.userId),
       ]);
-
-      const activeShiftTimes = activeSchedules.map((entry) => entry.shift);
+      const schedules = viewer?.schedules ?? [];
+      const activeShiftTimes = schedules.filter((row) => row.isAssigned).map((row) => row.shift);
+      const waiting = new Set(
+        schedules.filter((row) => !row.isAssigned && row.waitlistedAt).map((row) => row.shift.id),
+      );
 
       return shifts
         .filter((shift) => shiftStartInstant(shift) > currentTime)
@@ -271,7 +243,9 @@ export function createShiftsService(
             }));
 
           const hasTimeConflict = conflictingShifts.length > 0;
-          const canApply = !viewerSignedUp && slotsLeft > 0 && !hasTimeConflict;
+          const viewerWaitlisted = waiting.has(shift.id);
+          const eligible = viewer?.status === 'ACTIVE' && !viewerSignedUp && !hasTimeConflict;
+          const canApply = eligible && slotsLeft > 0;
 
           return {
             ...shift,
@@ -280,6 +254,8 @@ export function createShiftsService(
             viewerSignedUp,
             hasTimeConflict,
             canApply,
+            viewerWaitlisted,
+            canJoinWaitlist: eligible && !viewerWaitlisted,
             conflictingShifts,
           };
         })

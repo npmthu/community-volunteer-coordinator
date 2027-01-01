@@ -34,6 +34,49 @@ async function requireKnownSkills(tx: Prisma.TransactionClient, skillIds: number
 
 export function createShiftsRepository(prisma: PrismaClient) {
   return {
+    findOpenShifts(eventId?: number | null, trimmedSearch?: string) {
+      return prisma.shift.findMany({
+        where: {
+          ...(eventId ? { eventId: eventId } : {}),
+          ...(trimmedSearch ? { shiftName: { contains: trimmedSearch, mode: 'insensitive' } } : {}),
+          event: {
+            status: { in: ['UPCOMING', 'IN_PROGRESS'] },
+          },
+        },
+        include: {
+          event: { select: { id: true, title: true, status: true } },
+          schedules: {
+            where: { isAssigned: true },
+            select: { volunteerId: true },
+          },
+        },
+        orderBy: [{ shiftDate: 'asc' }, { startTime: 'asc' }],
+      });
+    },
+    findVolunteerAvailability(id: number) {
+      return prisma.user.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          schedules: {
+            where: { OR: [{ isAssigned: true }, { waitlistedAt: { not: null } }] },
+            select: {
+              isAssigned: true,
+              waitlistedAt: true,
+              shift: {
+                select: {
+                  id: true,
+                  shiftName: true,
+                  shiftDate: true,
+                  startTime: true,
+                  endTime: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    },
     findById(id: number) {
       return prisma.shift.findUnique({
         where: { id },

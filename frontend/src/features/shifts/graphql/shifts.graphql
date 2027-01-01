@@ -70,6 +70,8 @@ query AvailableShifts($filter: AvailableShiftsFilterInput) {
     viewerSignedUp
     hasTimeConflict
     canApply
+    viewerWaitlisted
+    canJoinWaitlist
     conflictingShifts {
       shiftId
       shiftName
