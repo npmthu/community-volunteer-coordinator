@@ -141,3 +141,19 @@ mutation CancelSignup($shiftId: Int!, $note: String) {
     notes
   }
 }
+
+mutation JoinShiftWaitlist($shiftId: Int!) {
+  joinShiftWaitlist(shiftId: $shiftId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+
+mutation LeaveShiftWaitlist($shiftId: Int!) {
+  leaveShiftWaitlist(shiftId: $shiftId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
