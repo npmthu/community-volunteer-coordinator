@@ -4,6 +4,7 @@ import { overlaps, shiftStartInstant } from '../shifts/shifts.time.js';
 import { formatScheduleRecord } from './schedules.mapper.js';
 import { createSchedulesRepository } from './schedules.repository.js';
 import { validateCancelNote, validateShiftId } from './schedules.validation.js';
+import { createNotificationsService } from '../notifications/notifications.service.js';
 
 export type MyShiftsFilter = 'UPCOMING' | 'PAST' | 'ALL';
 
@@ -57,7 +58,7 @@ export function createApplyService(
     async signUpForShift(shiftId: number, ctx: ScheduleServiceContext) {
       const validShiftId = validateShiftId(shiftId);
       const user = await requireActiveVolunteer(ctx);
-      requireEligibleShift(await repository.findShift(validShiftId));
+      const shiftMeta = requireEligibleShift(await repository.findShift(validShiftId));
 
       const schedule = await prisma.$transaction(async (tx) => {
         await repository.lockUser(tx, user.userId);
@@ -101,7 +102,26 @@ export function createApplyService(
         }
         return repository.activateOrCreate(tx, user.userId, validShiftId);
       });
-
+      try {
+        if (typeof prisma.event?.findUnique === 'function') {
+          const event = await prisma.event.findUnique({
+            where: { id: shiftMeta.eventId },
+            select: { id: true, coordinatorId: true, title: true },
+          });
+          if (event?.coordinatorId) {
+            await createNotificationsService(prisma).createCoordinatorNotification({
+              eventId: event.id,
+              coordinatorId: event.coordinatorId,
+              recipientIds: [event.coordinatorId],
+              subject: `New shift application #${validShiftId}`,
+              message: `Volunteer #${user.userId} applied for shift #${validShiftId} in "${event.title}".`,
+              type: 'BEFORE_EVENT',
+            });
+          }
+        }
+      } catch (error) {
+        console.warn('[notifications] failed to notify coordinator on shift sign-up:', error);
+      }
       return formatScheduleRecord(schedule);
     },
 
