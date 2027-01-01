@@ -64,68 +64,34 @@ export function createSchedulesService(prisma: PrismaClient) {
     },
 
     async create(input: CreateScheduleDto) {
-      const [volunteer, shift, existing] = await Promise.all([
-        prisma.user.findUnique({ where: { id: input.volunteerId } }),
-        prisma.shift.findUnique({
-          where: { id: input.shiftId },
-          include: {
-            _count: {
-              select: { schedules: { where: { isAssigned: true } } },
-            },
-          },
-        }),
-        prisma.schedule.findUnique({
-          where: {
-            volunteerId_shiftId: {
-              volunteerId: input.volunteerId,
-              shiftId: input.shiftId,
-            },
-          },
-        }),
-      ]);
+      const { volunteerId, shiftId } = input;
+      return withScheduleLocks(volunteerId, shiftId, async (tx) => {
+        const volunteer = await repository.findUserStatusInTransaction(tx, volunteerId);
+        if (!volunteer) throw notFound('Volunteer not found');
+        if (volunteer.role !== 'VOLUNTEER') {
+          throw badUserInput('Only users with VOLUNTEER role can be scheduled');
+        }
 
-      if (!volunteer) {
-        throw new GraphQLError('Volunteer not found', {
-          extensions: { code: 'NOT_FOUND' },
-        });
-      }
+        const shift = await repository.findShiftInTransaction(tx, shiftId);
+        if (!shift) throw notFound('Shift not found');
+        if (await repository.findSchedule(tx, volunteerId, shiftId)) {
+          throw conflict('Volunteer is already scheduled for this shift');
+        }
 
-      if (volunteer.role !== 'VOLUNTEER') {
-        throw new GraphQLError('Only users with VOLUNTEER role can be scheduled', {
-          extensions: { code: 'BAD_USER_INPUT' },
-        });
-      }
+        const willAssign = input.isAssigned ?? true;
+        if (willAssign && (await repository.countActive(tx, shiftId)) >= shift.quota) {
+          throw badUserInput('Shift has reached maximum volunteer quota');
+        }
 
-      if (!shift) {
-        throw new GraphQLError('Shift not found', {
-          extensions: { code: 'NOT_FOUND' },
-        });
-      }
-
-      if (existing) {
-        throw new GraphQLError('Volunteer is already scheduled for this shift', {
-          extensions: { code: 'CONFLICT' },
-        });
-      }
-
-      const willAssign = input.isAssigned ?? true;
-      if (willAssign && shift._count.schedules >= shift.quota) {
-        throw new GraphQLError('Shift has reached maximum volunteer quota', {
-          extensions: { code: 'BAD_USER_INPUT' },
-        });
-      }
-
-      const created = await prisma.schedule.create({
-        data: {
-          volunteerId: input.volunteerId,
-          shiftId: input.shiftId,
+        const created = await repository.createSchedule(tx, {
+          volunteerId,
+          shiftId,
           isAssigned: willAssign,
           notes: input.notes ?? null,
-        },
-        include: scheduleReadInclude,
+        });
+        if (willAssign) await repository.clearOverlappingWaitlists(tx, volunteerId, shift);
+        return formatScheduleRecord(created);
       });
-
-      return formatScheduleRecord(created);
     },
 
     async update(volunteerId: number, shiftId: number, input: UpdateScheduleDto) {

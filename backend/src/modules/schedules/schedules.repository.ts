@@ -34,7 +34,7 @@ export function createSchedulesRepository(prisma: PrismaClient) {
     },
 
     findUserStatusInTransaction(tx: Prisma.TransactionClient, userId: number) {
-      return tx.user.findUnique({ where: { id: userId }, select: { status: true } });
+      return tx.user.findUnique({ where: { id: userId }, select: { status: true, role: true } });
     },
 
     findShift(shiftId: number) {
@@ -58,6 +58,13 @@ export function createSchedulesRepository(prisma: PrismaClient) {
         where: { volunteerId_shiftId: { volunteerId, shiftId } },
         include: scheduleInclude,
       });
+    },
+
+    createSchedule(
+      tx: Prisma.TransactionClient,
+      data: { volunteerId: number; shiftId: number; isAssigned: boolean; notes: string | null },
+    ) {
+      return tx.schedule.create({ data, include: scheduleReadInclude });
     },
 
     updateSchedule(

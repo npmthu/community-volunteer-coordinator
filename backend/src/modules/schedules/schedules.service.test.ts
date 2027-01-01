@@ -27,17 +27,66 @@ function setup(waitlistedAt: Date | null) {
   const schedule = {
     findUnique: vi.fn().mockResolvedValue(existing),
     count: vi.fn().mockResolvedValue(0),
+    create: vi.fn(({ data }: { data: Partial<typeof existing> }) =>
+      Promise.resolve({ ...existing, ...data }),
+    ),
     update: vi.fn(({ data }: { data: Partial<typeof existing> }) =>
       Promise.resolve({ ...existing, ...data }),
     ),
     findMany: vi.fn().mockResolvedValue([]),
   };
-  const tx = { schedule, $queryRaw: vi.fn() };
+  const tx = {
+    schedule,
+    $queryRaw: vi.fn(),
+    user: { findUnique: vi.fn().mockResolvedValue({ role: 'VOLUNTEER' }) },
+    shift: { findUnique: vi.fn().mockResolvedValue(shift) },
+  };
   const prisma = {
     $transaction: vi.fn((write: (client: typeof tx) => Promise<unknown>) => write(tx)),
   } as unknown as PrismaClient;
   return { service: createSchedulesService(prisma), tx, schedule };
 }
+
+describe('coordinator schedule creation', () => {
+  it('cleans up overlaps in the same transaction as a new assignment', async () => {
+    const { service, schedule, tx } = setup(null);
+    schedule.findUnique.mockResolvedValue(null);
+    await expect(service.create({ volunteerId: 9, shiftId: 7 })).resolves.toMatchObject({
+      state: 'ASSIGNED',
+    });
+    expect(tx.$queryRaw.mock.calls.map((call) => call[1])).toEqual([9, 7]);
+    expect(schedule.create).toHaveBeenCalledBefore(schedule.findMany);
+  });
+
+  it('leaves waitlists intact when creating an inactive row', async () => {
+    const { service, schedule } = setup(null);
+    schedule.findUnique.mockResolvedValue(null);
+    await expect(
+      service.create({ volunteerId: 9, shiftId: 7, isAssigned: false }),
+    ).resolves.toMatchObject({ state: 'INACTIVE' });
+    expect(schedule.findMany).not.toHaveBeenCalled();
+  });
+
+  it('still rejects an existing row including a waitlist entry', async () => {
+    const { service, schedule } = setup(new Date());
+    await expect(service.create({ volunteerId: 9, shiftId: 7 })).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT' },
+    });
+    expect(schedule.create).not.toHaveBeenCalled();
+  });
+
+  it('retains quota enforcement for creation and reactivation', async () => {
+    const { service, schedule } = setup(null);
+    schedule.findUnique.mockResolvedValueOnce(null);
+    schedule.count.mockResolvedValue(shift.quota);
+    const expected = { extensions: { code: 'BAD_USER_INPUT' } };
+    await expect(service.create({ volunteerId: 9, shiftId: 7 })).rejects.toMatchObject(expected);
+    await expect(service.update(9, 7, { isAssigned: true })).rejects.toMatchObject(expected);
+    expect(schedule.create).not.toHaveBeenCalled();
+    expect(schedule.update).not.toHaveBeenCalled();
+    expect(schedule.findMany).not.toHaveBeenCalled();
+  });
+});
 
 describe('coordinator schedule updates', () => {
   it('rejects direct assignment of a waitlisted volunteer before checking quota', async () => {
