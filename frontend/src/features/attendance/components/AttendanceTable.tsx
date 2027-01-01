@@ -39,25 +39,17 @@ export function AttendanceTable({ records }: AttendanceTableProps) {
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
-        <Table className="table-fixed min-w-[760px]">
+      <div className="overflow-x-auto px-0.5">
+        <Table className="table-fixed min-w-[760px] border-separate border-spacing-y-2.5">
           <TableHeader>
-            <TableRow className="border-b border-slate-300 hover:bg-transparent">
-              <TableHead className="w-[7%] py-3.5 text-center text-sm font-semibold text-slate-800">
-                No
-              </TableHead>
-              <TableHead className="w-[23%] py-3.5 text-sm font-semibold text-slate-800">
-                Volunteer
-              </TableHead>
-              <TableHead className="w-[30%] py-3.5 text-sm font-semibold text-slate-800">
-                Email
-              </TableHead>
-              <TableHead className="w-[17%] py-3.5 text-center text-sm font-semibold text-slate-800">
+            <TableRow>
+              <TableHead className="w-[7%] py-3.5 text-center text-sm font-semibold">No</TableHead>
+              <TableHead className="w-[23%] py-3.5 text-sm font-semibold">Volunteer</TableHead>
+              <TableHead className="w-[30%] py-3.5 text-sm font-semibold">Email</TableHead>
+              <TableHead className="w-[17%] py-3.5 text-center text-sm font-semibold">
                 Status
               </TableHead>
-              <TableHead className="py-3.5 pr-5 text-sm font-semibold text-slate-800">
-                Shifts
-              </TableHead>
+              <TableHead className="py-3.5 pr-5 text-sm font-semibold">Shifts</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

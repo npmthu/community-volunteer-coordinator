@@ -310,9 +310,6 @@ export function EventFormPage() {
       <BackToEventsButton className="mt-4" />
 
       <div className="mt-5">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">
-          Coordinator workspace
-        </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-950">
           {existing ? 'Edit event' : 'Create event'}
         </h1>

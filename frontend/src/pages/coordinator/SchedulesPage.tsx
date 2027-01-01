@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   useDeleteScheduleMutation,
   useGetScheduleFormOptionsQuery,
@@ -24,6 +23,7 @@ import {
   SearchFilter,
   DateFilter,
   FilterReset,
+  FilterTabs,
 } from '@/shared/components/filter';
 import { ActionButton, Button } from '@/shared/components/button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
@@ -394,16 +394,6 @@ export function SchedulesPage() {
     setCurrentPage(1);
   }
 
-  const tabs: Array<{ key: ScheduleTab; label: string; count: number }> = [
-    { key: 'ALL', label: 'ALL', count: tabCounts.ALL },
-    { key: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
-    { key: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
-    { key: 'CONFLICTS', label: 'CONFLICTS', count: tabCounts.CONFLICTS },
-  ];
-
-  const startIndex = visibleItems.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const endIndex = Math.min(safePage * PAGE_SIZE, visibleItems.length);
-
   return (
     <>
       <section className="min-h-screen bg-[#e5eae6] pb-12">
@@ -417,42 +407,26 @@ export function SchedulesPage() {
 
           {/* Status Tabs + Primary CTA (+ Assign) cùng một hàng ngang */}
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-slate-300/80">
-            <div className="flex flex-wrap items-center gap-7">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.key);
-                      setCurrentPage(1);
-                    }}
-                    className={`relative cursor-pointer pb-3 text-xs font-bold tracking-wider transition ${
-                      isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      {tab.label}
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] ${
-                          tab.key === 'CONFLICTS' && tab.count > 0
-                            ? 'bg-orange-100 text-orange-800'
-                            : isActive
-                              ? 'bg-[#3d523e] text-white'
-                              : 'bg-white/80 text-slate-600'
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    </span>
-                    {isActive && (
-                      <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-slate-900" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterTabs
+              ariaLabel="Schedule status"
+              value={activeTab}
+              onChange={(tab) => {
+                setActiveTab(tab);
+                setCurrentPage(1);
+              }}
+              className="border-b-0"
+              items={[
+                { value: 'ALL', label: 'ALL', count: tabCounts.ALL },
+                { value: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
+                { value: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
+                {
+                  value: 'CONFLICTS',
+                  label: 'CONFLICTS',
+                  count: tabCounts.CONFLICTS,
+                  tone: tabCounts.CONFLICTS > 0 ? 'danger' : 'default',
+                },
+              ]}
+            />
 
             <div className="pb-2">
               <ActionButton
@@ -570,13 +544,7 @@ export function SchedulesPage() {
           />
 
           {/* Footer pagination */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
-            <p>
-              Showing <span className="font-semibold text-slate-800">{startIndex}</span> to{' '}
-              <span className="font-semibold text-slate-800">{endIndex}</span> of{' '}
-              <span className="font-semibold text-slate-800">{visibleItems.length}</span> schedules
-            </p>
-
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-4 text-sm text-slate-600">
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"

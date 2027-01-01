@@ -19,6 +19,8 @@ import {
   DropdownFilter,
   FilterReset,
   type FilterOption,
+  FilterTabs,
+  type FilterTabItem,
 } from '@/shared/components/filter';
 
 const VOLUNTEER_TABS = [
@@ -149,33 +151,21 @@ export function VolunteersPage() {
 
         {/* Volunteer tabs and actions */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#C6D1C9]">
-          <div className="flex items-center gap-2 sm:gap-5">
-            {VOLUNTEER_TABS.map((tab) => {
-              const isActive = activeTab === tab.value;
-
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => changeTab(tab.value)}
-                  className={`cursor-pointer border-b-[3px] px-3 pb-2.5 text-xs font-bold tracking-wider transition ${
-                    isActive
-                      ? 'border-[#3F5139] text-[#243026]'
-                      : 'border-transparent text-[#5A685D] hover:text-[#243026]'
-                  }`}
-                >
-                  {tab.label}
-                  {tabCounts &&
-                    ` (${
-                      tab.value === 'my'
-                        ? tabCounts.myVolunteersCount
-                        : tabCounts.allVolunteersCount
-                    })`}
-                </button>
-              );
-            })}
-          </div>
+          <FilterTabs
+            ariaLabel="Volunteer scope"
+            value={activeTab}
+            onChange={changeTab}
+            className="border-b-0"
+            items={VOLUNTEER_TABS.map((tab): FilterTabItem<'my' | 'all'> => ({
+              value: tab.value,
+              label: tab.label,
+              count: tabCounts
+                ? tab.value === 'my'
+                  ? tabCounts.myVolunteersCount
+                  : tabCounts.allVolunteersCount
+                : undefined,
+            }))}
+          />
 
           <div className="pb-3">
             <ActionButton

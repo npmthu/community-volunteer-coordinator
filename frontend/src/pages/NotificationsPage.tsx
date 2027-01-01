@@ -1,17 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { ATTENDANCE_HERO_BANNER_IMAGE } from '@/constants/attendance';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/button';
 import { UserAvatar } from '@/shared/components/UserAvatar';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
-import { Input } from '@/shared/components/Input';
+import { HeroBanner } from '@/shared/components/HeroBanner';
+import { DropdownFilter, FilterReset, SearchFilter } from '@/shared/components/filter';
+import type { FilterOption } from '@/shared/components/filter';
 import type { AppNotification, NotificationCategory } from '@/features/notifications/types';
 
 interface NotificationsPageProps {
@@ -23,6 +16,20 @@ interface NotificationsPageProps {
 }
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+const CATEGORY_OPTIONS: FilterOption[] = [
+  { value: 'ALL', label: 'All categories' },
+  { value: 'EVENTS', label: 'Events' },
+  { value: 'SHIFTS', label: 'Shifts' },
+  { value: 'ATTENDANCE', label: 'Attendance' },
+  { value: 'COMMUNICATIONS', label: 'Communications' },
+  { value: 'SYSTEM', label: 'System' },
+];
+
+const STATUS_OPTIONS: FilterOption[] = [
+  { value: 'ALL', label: 'All statuses' },
+  { value: 'UNREAD', label: 'Unread only' },
+];
 
 export function NotificationsPage({
   items = [],
@@ -53,43 +60,24 @@ export function NotificationsPage({
   }, [last30DaysItems, category, readFilter, search]);
 
   const hasUnread = last30DaysItems.some((item) => item.readAt === null);
+  const hasActiveFilter = search.trim() !== '' || category !== 'ALL' || readFilter !== 'ALL';
+  const handleResetFilters = () => {
+    setSearch('');
+    setCategory('ALL');
+    setReadFilter('ALL');
+  };
 
   return (
     <div className="min-h-screen bg-[#F2F6F0]">
-      {/* Hero Banner đồng bộ với AttendancePage */}
-      <section className="relative flex h-44 w-full items-center justify-center overflow-hidden bg-[#1F3527] sm:h-52">
-        <img
-          src={ATTENDANCE_HERO_BANNER_IMAGE}
-          alt="Notifications banner"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-black/55" />
-
-        <div className="relative z-10 px-4 text-center text-white">
-          <h1 className="font-serif text-3xl font-bold uppercase tracking-wider sm:text-4xl">
-            NOTIFICATIONS
-          </h1>
-          <p className="mt-2 text-sm text-white/90 sm:text-base">
-            Showing notifications from the last 30 days
-          </p>
-        </div>
-      </section>
+      <HeroBanner title="NOTIFICATIONS" subtitle="Showing notifications from the last 30 days" />
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate?.('/')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition hover:text-[#2F4F3A]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Home
-          </button>
-
+        <div className="mb-4 flex items-center justify-end">
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={!hasUnread || !onMarkAllAsRead}
             onClick={() => onMarkAllAsRead?.()}
             className="border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -97,44 +85,32 @@ export function NotificationsPage({
             Mark all as read
           </Button>
         </div>
-
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Input
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <SearchFilter
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
             placeholder="Search notifications..."
-            className="bg-white"
+            ariaLabel="Search notifications"
+            className="min-w-[220px] flex-[1.45]"
           />
 
-          <Select
+          <DropdownFilter
+            label="Category"
+            placeholder="All categories"
             value={category}
-            onValueChange={(value) => setCategory(value as NotificationCategory | 'ALL')}
-          >
-            <SelectTrigger className="bg-white">
-              <SelectValue placeholder="All categories" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All categories</SelectItem>
-              <SelectItem value="EVENTS">Events</SelectItem>
-              <SelectItem value="SHIFTS">Shifts</SelectItem>
-              <SelectItem value="ATTENDANCE">Attendance</SelectItem>
-              <SelectItem value="COMMUNICATIONS">Communications</SelectItem>
-              <SelectItem value="SYSTEM">System</SelectItem>
-            </SelectContent>
-          </Select>
+            onChange={(value) => setCategory(value as NotificationCategory | 'ALL')}
+            options={CATEGORY_OPTIONS}
+          />
 
-          <Select
+          <DropdownFilter
+            label="Status"
+            placeholder="All statuses"
             value={readFilter}
-            onValueChange={(value) => setReadFilter(value as 'ALL' | 'UNREAD')}
-          >
-            <SelectTrigger className="bg-white">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All statuses</SelectItem>
-              <SelectItem value="UNREAD">Unread only</SelectItem>
-            </SelectContent>
-          </Select>
+            onChange={(value) => setReadFilter(value as 'ALL' | 'UNREAD')}
+            options={STATUS_OPTIONS}
+          />
+
+          {hasActiveFilter && <FilterReset onClick={handleResetFilters} label="Reset" />}
         </div>
 
         <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm">

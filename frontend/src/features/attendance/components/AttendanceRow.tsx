@@ -33,7 +33,7 @@ export function AttendanceRow({ index, record }: AttendanceRowProps) {
   const status = resolveDisplayStatus(record);
 
   return (
-    <TableRow className="border-b border-slate-200 last:border-b-0 hover:bg-slate-50/60">
+    <TableRow>
       <TableCell className="py-3.5 text-center text-sm text-slate-700">{index + 1}</TableCell>
       <TableCell className="py-3.5 text-sm text-slate-800">{record.volunteerName}</TableCell>
       <TableCell className="py-3.5 text-sm text-slate-700">{record.volunteerEmail}</TableCell>
