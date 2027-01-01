@@ -396,7 +396,7 @@ export function SchedulesPage() {
 
   return (
     <>
-      <section className="min-h-screen bg-[#e5eae6] pb-12">
+      <section className="min-h-screen bg-[#e2e8e4] pb-12">
         <HeroBanner
           title="SCHEDULES"
           subtitle="Assign volunteers and manage event shift schedules"

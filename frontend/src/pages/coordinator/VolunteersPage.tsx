@@ -139,7 +139,7 @@ export function VolunteersPage() {
 
   return (
     <div
-      className="coordinator-theme min-h-screen bg-background pb-12 text-slate-900"
+      className="coordinator-theme min-h-screen bg-[#e2e8e4] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}

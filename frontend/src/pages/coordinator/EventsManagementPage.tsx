@@ -215,7 +215,7 @@ export function EventsManagementPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#E9EFE6] pb-16">
+    <div className="min-h-screen bg-[#e2e8e4] pb-16">
       <HeroBanner title="EVENTS" subtitle="Manage and track event shifts" />
 
       <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">

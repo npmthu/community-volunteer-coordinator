@@ -74,7 +74,7 @@ const ORBIT_CYCLE_SECONDS = 24;
 
 export function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background text-[#284229]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#e2e8e4] text-[#284229]">
       <PublicHeader />
 
       <main className="flex-1">

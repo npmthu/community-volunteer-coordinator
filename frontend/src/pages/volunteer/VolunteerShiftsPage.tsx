@@ -166,7 +166,7 @@ export function VolunteerShiftsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background pb-16">
+    <main className="min-h-screen bg-[#e2e8e4] pb-16">
       <HeroBanner
         title="VOLUNTEER SHIFTS"
         subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply in one click."

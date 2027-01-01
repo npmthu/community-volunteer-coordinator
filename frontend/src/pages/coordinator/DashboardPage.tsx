@@ -24,7 +24,7 @@ export function DashboardPage() {
   const { period, dateRange, changePeriod, changeCustomRange } = useDashboardDateRange();
 
   return (
-    <div className="coordinator-theme min-h-screen bg-background text-foreground">
+    <div className="coordinator-theme min-h-screen bg-[#e2e8e4] text-foreground">
       <DashboardHeader />
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">

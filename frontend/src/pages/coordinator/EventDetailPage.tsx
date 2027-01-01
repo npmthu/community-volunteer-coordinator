@@ -129,7 +129,7 @@ export function EventDetailPage() {
 
   return (
     <>
-      <section className="min-h-screen bg-background pb-12">
+      <section className="min-h-screen bg-[#e2e8e4] pb-12">
         <HeroBanner title="SHIFTS" subtitle="Manage and track volunteer shifts" />
 
         <div className="mx-auto max-w-7xl px-5 sm:px-8">

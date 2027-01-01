@@ -16,7 +16,7 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-slate-950">
+    <div className="min-h-screen bg-[#e2e8e4] text-slate-950">
       <Header user={user} onSignOut={() => void handleSignOut()} />
 
       <main>
