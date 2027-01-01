@@ -39,6 +39,19 @@ const scheduleReadInclude = {
   attendance: { select: { status: true } },
 } satisfies Prisma.ScheduleInclude;
 
+function assertEventCanModifySchedule(eventStatus: string) {
+  if (eventStatus === 'COMPLETED' || eventStatus === 'CANCELLED') {
+    throw new GraphQLError(`Cannot modify schedules for a ${eventStatus.toLowerCase()} event`, {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+  }
+  if (eventStatus === 'DRAFT') {
+    throw new GraphQLError('Cannot schedule volunteers for a draft event', {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+  }
+}
+
 export function createSchedulesService(prisma: PrismaClient) {
   return {
     async list(filter?: ScheduleFilter) {
@@ -49,7 +62,7 @@ export function createSchedulesService(prisma: PrismaClient) {
           ...(filter?.isAssigned != null ? { isAssigned: filter.isAssigned } : {}),
         },
         include: scheduleReadInclude,
-        orderBy: [{ shiftId: 'asc' }, { createdAt: 'desc' }],
+        orderBy: [{ createdAt: 'desc' }, { updatedAt: 'desc' }],
       });
 
       return records.map(formatScheduleRecord);
@@ -72,6 +85,7 @@ export function createSchedulesService(prisma: PrismaClient) {
         prisma.shift.findUnique({
           where: { id: input.shiftId },
           include: {
+            event: { select: { status: true } },
             _count: {
               select: { schedules: { where: { isAssigned: true } } },
             },
@@ -105,6 +119,8 @@ export function createSchedulesService(prisma: PrismaClient) {
         });
       }
 
+      assertEventCanModifySchedule(shift.event.status);
+
       if (existing) {
         throw new GraphQLError('Volunteer is already scheduled for this shift', {
           extensions: { code: 'CONFLICT' },
@@ -137,6 +153,7 @@ export function createSchedulesService(prisma: PrismaClient) {
         include: {
           shift: {
             include: {
+              event: { select: { status: true } },
               _count: {
                 select: { schedules: { where: { isAssigned: true } } },
               },
@@ -150,6 +167,8 @@ export function createSchedulesService(prisma: PrismaClient) {
           extensions: { code: 'NOT_FOUND' },
         });
       }
+
+      assertEventCanModifySchedule(existing.shift.event.status);
 
       if (
         input.isAssigned === true &&
@@ -178,6 +197,13 @@ export function createSchedulesService(prisma: PrismaClient) {
     async delete(volunteerId: number, shiftId: number) {
       const existing = await prisma.schedule.findUnique({
         where: { volunteerId_shiftId: { volunteerId, shiftId } },
+        include: {
+          shift: {
+            include: {
+              event: { select: { status: true } },
+            },
+          },
+        },
       });
 
       if (!existing) {
@@ -185,6 +211,8 @@ export function createSchedulesService(prisma: PrismaClient) {
           extensions: { code: 'NOT_FOUND' },
         });
       }
+
+      assertEventCanModifySchedule(existing.shift.event.status);
 
       await prisma.schedule.delete({
         where: { volunteerId_shiftId: { volunteerId, shiftId } },
