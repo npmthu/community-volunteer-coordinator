@@ -16,16 +16,12 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f6fb] text-slate-950">
+    <div className="min-h-screen bg-[var(--background)] text-slate-950">
       <Header user={user} onSignOut={() => void handleSignOut()} />
 
       <main>
         <Outlet />
       </main>
-
-      <footer className="mx-auto max-w-6xl border-t border-slate-200 px-5 py-10 text-sm text-slate-500 sm:px-8">
-        Small acts make a stronger community.
-      </footer>
     </div>
   );
 }

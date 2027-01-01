@@ -1,21 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import {} from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   useDeleteScheduleMutation,
   useGetScheduleFormOptionsQuery,
   useGetSchedulesQuery,
 } from '@/generated/graphql';
-import { Button, ActionButton } from '@/shared/components/button';
-import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
-import { Input } from '@/shared/components/Input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
 import {
   ScheduleFormDialog,
   type ExistingScheduleSlot,
@@ -29,6 +18,15 @@ import {
 import { getScheduleErrorMessage } from '../../features/schedules/utils/scheduleErrors';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
+import {
+  DropdownFilter,
+  type FilterOption,
+  SearchFilter,
+  DateFilter,
+  FilterReset,
+} from '@/shared/components/filter';
+import { ActionButton, Button } from '@/shared/components/button';
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
 
 const PAGE_SIZE = 10;
@@ -419,70 +417,49 @@ export function SchedulesPage() {
           </div>
 
           {/* Filter bar — Search + Event + Date */}
-          <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_240px_190px]">
-            <div className="relative">
-              <Input
-                type="search"
-                aria-label="Search schedules"
-                placeholder="Search volunteer, shift, or event..."
-                value={searchKeyword}
-                onChange={(e) => {
-                  setSearchKeyword(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="h-11 rounded-full border-0 bg-white pr-10 pl-5"
-              />
-              <Search className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            </div>
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <SearchFilter
+              className="w-full sm:w-[340px]"
+              value={searchKeyword}
+              onChange={(value) => {
+                setSearchKeyword(value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search volunteer, shift, or event..."
+              ariaLabel="Search schedules"
+            />
 
-            <Select
+            <DropdownFilter
+              className="w-full sm:w-[200px]"
+              label="Filter by event"
+              placeholder="All events"
               value={selectedEventId}
-              onValueChange={(val) => {
+              onChange={(val) => {
                 setSelectedEventId(val);
                 setCurrentPage(1);
               }}
-            >
-              <SelectTrigger
-                aria-label="Filter by event"
-                className="h-11 rounded-full border-0 bg-white px-4"
-              >
-                <SelectValue placeholder="All events" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All events</SelectItem>
-                {eventOptions.map(([id, title]) => (
-                  <SelectItem key={id} value={String(id)}>
-                    {title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              options={[
+                { value: 'ALL', label: 'All events' },
+                ...eventOptions.map(([id, title]): FilterOption => ({
+                  value: String(id),
+                  label: title,
+                })),
+              ]}
+            />
 
-            <Input
-              type="date"
-              aria-label="Filter by date"
+            <DateFilter
+              className="w-full sm:w-[200px]"
               value={filterDate}
-              onChange={(e) => {
-                setFilterDate(e.target.value);
+              ariaLabel="Filter by date"
+              placeholder="Date"
+              onChange={(value) => {
+                setFilterDate(value);
                 setCurrentPage(1);
               }}
-              className="h-11 rounded-full border-0 bg-white px-4 text-slate-700"
             />
-          </div>
 
-          {hasActiveFilters && (
-            <div className="mb-4 flex justify-end">
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                onClick={clearFilters}
-                className="h-auto cursor-pointer px-0 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-emerald-800"
-              >
-                Clear filters
-              </Button>
-            </div>
-          )}
+            {hasActiveFilters && <FilterReset onClick={clearFilters} />}
+          </div>
 
           {/* Toast feedback */}
           {toastMessage && (

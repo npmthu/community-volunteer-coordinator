@@ -34,7 +34,7 @@ export function VerifyEmailPage() {
   }, [searchParams]);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#E2E8E4] px-5">
+    <main className="grid min-h-screen place-items-center bg-background px-5">
       <section className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-xl">
         <h1 className={`mb-4 text-2xl font-bold ${success ? 'text-green-700' : 'text-red-600'}`}>
           {success ? 'Email verified' : 'Email verification'}

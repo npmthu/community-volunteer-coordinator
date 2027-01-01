@@ -4,7 +4,6 @@ import { VolunteerProfileDialog } from '@/features/volunteers/components/Volunte
 import { Plus } from 'lucide-react';
 import {} from 'react-router-dom';
 import { ActionButton } from '@/shared/components/button';
-import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { VolunteerTable } from '@/features/volunteers/components/VolunteerTable';
 import { AddVolunteerDialog } from '@/features/volunteers/components/AddVolunteerDialog';
 import { useVolunteerList } from '@/features/volunteers/hooks/useVolunteerList';
@@ -15,6 +14,12 @@ import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import type { VolunteerFormValues } from '@/features/volunteers/components/AddVolunteerDialog';
 import type { VolunteerListFieldsFragment } from '@/generated/graphql';
 import { HeroBanner } from '@/shared/components/HeroBanner';
+import {
+  SearchFilter,
+  DropdownFilter,
+  FilterReset,
+  type FilterOption,
+} from '@/shared/components/filter';
 
 const VOLUNTEER_TABS = [
   { value: 'my', label: 'My Volunteers' },
@@ -120,9 +125,19 @@ export function VolunteersPage() {
     clearNotice();
   }
 
+  const isDefaultSentinel = (v?: string) => !v || v === 'ALL' || v === '__all__';
+  const hasActiveFilters =
+    Boolean(hasFilters) &&
+    Boolean(
+      filters?.search?.trim() ||
+      !isDefaultSentinel(filters?.location) ||
+      !isDefaultSentinel(filters?.skill) ||
+      !isDefaultSentinel(filters?.status),
+    );
+
   return (
     <div
-      className="coordinator-theme min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
+      className="coordinator-theme min-h-screen bg-background pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
@@ -176,40 +191,36 @@ export function VolunteersPage() {
 
         {/* Search and filters */}
         <div className="mt-5 mb-6">
-          <SearchFilterBar
-            searchValue={filters.search}
-            onSearchChange={(value) => updateFilter('search', value)}
-            searchPlaceholder="Search by name"
-            filters={[
-              {
-                key: 'location',
-                placeholder: 'Location',
-                allLabel: 'Location',
-                value: filters.location,
-                onChange: (value) => updateFilter('location', value),
-                options: locationOptions,
-              },
-              {
-                key: 'skill',
-                placeholder: 'Skills',
-                allLabel: 'Skills',
-                value: filters.skill,
-                onChange: (value) => updateFilter('skill', value),
-                options: skillOptions,
-              },
-              {
-                key: 'status',
-                placeholder: 'Status',
-                allLabel: 'Status',
-                value: filters.status,
-                onChange: (value) => updateFilter('status', value),
-                options: STATUS_OPTIONS,
-              },
-            ]}
-            showReset={hasFilters}
-            onReset={resetFilters}
-            resetIconOnly
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchFilter
+              value={filters.search}
+              onChange={(value) => updateFilter('search', value)}
+              placeholder="Search by name"
+              ariaLabel="Search by name"
+            />
+            <DropdownFilter
+              label="Location"
+              value={filters.location}
+              onChange={(value) => updateFilter('location', value)}
+              placeholder="Location"
+              options={locationOptions as FilterOption[]}
+            />
+            <DropdownFilter
+              label="Skills"
+              value={filters.skill}
+              onChange={(value) => updateFilter('skill', value)}
+              placeholder="Skills"
+              options={skillOptions as FilterOption[]}
+            />
+            <DropdownFilter
+              label="Status"
+              value={filters.status}
+              onChange={(value) => updateFilter('status', value)}
+              placeholder="Status"
+              options={STATUS_OPTIONS as FilterOption[]}
+            />
+            {hasActiveFilters && <FilterReset onClick={resetFilters} />}
+          </div>
 
           {filtersError && (
             <p role="alert" className="mt-2 text-sm text-red-600">

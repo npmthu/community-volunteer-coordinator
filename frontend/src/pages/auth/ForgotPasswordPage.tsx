@@ -30,7 +30,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#E2E8E4] px-5">
+    <main className="grid min-h-screen place-items-center bg-background px-5">
       <form onSubmit={handleSubmit} className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl">
         <h1 className="mb-2 text-3xl font-bold text-[#4F6D3A]">Forgot Password</h1>
 

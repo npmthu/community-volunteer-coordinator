@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { SearchFilter, DropdownFilter, type FilterOption } from '@/shared/components/filter';
 
 import { Button } from '@/shared/components/button';
 
@@ -81,33 +82,25 @@ export function VolunteerRankingTable({
         <h3 className="text-base font-semibold text-foreground">Leaderboard</h3>
 
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="relative min-w-0 flex-1 sm:w-60">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
+          <SearchFilter
+            value={search}
+            onChange={(value) => onSearchChange(value.slice(0, 100))}
+            placeholder="Search volunteers..."
+            ariaLabel="Search volunteers"
+          />
 
-            <input
-              type="search"
-              aria-label="Search volunteers"
-              placeholder="Search volunteers..."
-              value={search}
-              maxLength={100}
-              onChange={(event) => onSearchChange(event.target.value)}
-              className="h-9 w-full rounded-sm border border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-
-          <select
-            aria-label="Ranking range"
+          <DropdownFilter
+            label="Ranking range"
             value={mode}
-            onChange={(event) => onModeChange(event.target.value as RankingMode)}
-            className="h-9 rounded-sm border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="5">Top 5</option>
-            <option value="10">Top 10</option>
-            <option value="all">All Volunteers</option>
-          </select>
+            onChange={(v) => onModeChange(v as RankingMode)}
+            options={
+              [
+                { value: '5', label: '5' },
+                { value: '10', label: '10' },
+                { value: 'all', label: 'All time' },
+              ] satisfies FilterOption[]
+            }
+          />
         </div>
       </div>
 

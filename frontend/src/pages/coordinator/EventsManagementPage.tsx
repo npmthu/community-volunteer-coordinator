@@ -7,20 +7,9 @@ import {
   MapPin,
   Plus,
   RotateCcw,
-  Search,
   SquarePen,
   Trash2,
-  X,
 } from 'lucide-react';
-import { Badge } from '@/shared/components/Badge';
-import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import {
   useGetEventsQuery,
@@ -32,7 +21,16 @@ import {
 import { EVENT_STATUS_OPTIONS } from '@/constants/events';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
-import { ActionButton, Button, LinkButton } from '@/shared/components/button';
+import { ActionButton, LinkButton } from '@/shared/components/button';
+import {
+  DropdownFilter,
+  type FilterOption,
+  SearchFilter,
+  DateRangeFilter,
+  FilterReset,
+} from '@/shared/components/filter';
+import { Badge } from '@/shared/components/Badge';
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 type StatusTab = 'ALL' | EventStatus;
 
 const STATUS_TABS = [
@@ -64,6 +62,21 @@ function formatEventDate(value: string): string {
     month: 'short',
     year: 'numeric',
   });
+}
+
+function parseFilterDate(value: string): Date | undefined {
+  if (!value) return undefined;
+  const [y, m, d] = value.split('-').map(Number);
+  if (!y || !m || !d) return undefined;
+  return new Date(y, m - 1, d);
+}
+
+function formatFilterDate(date?: Date): string {
+  if (!date) return '';
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export function EventsManagementPage() {
@@ -246,142 +259,63 @@ export function EventsManagementPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-[1.45]">
-            <input
-              aria-label="Search an event"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                resetPage();
-              }}
-              placeholder="Search an event"
-              className="h-10 w-full rounded-full border border-transparent bg-white pl-4 pr-16 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-            />
-            {search.length > 0 && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearch('');
-                  resetPage();
-                }}
-                className="absolute right-9 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-[#7A877D] transition hover:bg-[#E2EBE4] hover:text-[#243026]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A685D]" />
-          </div>
+          <SearchFilter
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              resetPage();
+            }}
+            placeholder="Search an event"
+            ariaLabel="Search an event"
+            className="min-w-[220px] flex-[1.45]"
+          />
 
-          <div className="min-w-[140px] flex-1">
-            <Select
-              value={location}
-              onValueChange={(value) => {
-                setLocation(value);
-                resetPage();
-              }}
-            >
-              <SelectTrigger
-                aria-label="Location"
-                className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
-              >
-                <SelectValue placeholder="Location" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Locations</SelectItem>
-                {locations.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {item}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <DropdownFilter
+            label="Location"
+            placeholder="Location"
+            value={location}
+            onChange={(value) => {
+              setLocation(value);
+              resetPage();
+            }}
+            options={[
+              { value: 'ALL', label: 'All Locations' },
+              ...locations.map((item): FilterOption => ({ value: item, label: item })),
+            ]}
+          />
+          <DateRangeFilter
+            value={{
+              from: parseFilterDate(fromDate),
+              to: parseFilterDate(toDate),
+            }}
+            onChange={(range) => {
+              setFromDate(formatFilterDate(range?.from));
+              setToDate(formatFilterDate(range?.to));
+              resetPage();
+            }}
+            placeholder="Date"
+            className="min-w-[220px]"
+          />
 
-          <div className="min-w-[135px] flex-1">
-            <input
-              type={fromDate ? 'date' : 'text'}
-              onFocus={(e) => {
-                e.currentTarget.type = 'date';
-              }}
-              onBlur={(e) => {
-                if (!e.currentTarget.value) e.currentTarget.type = 'text';
-              }}
-              placeholder="From Date"
-              aria-label="From Date"
-              value={fromDate}
-              onChange={(event) => {
-                setFromDate(event.target.value);
-                resetPage();
-              }}
-              className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-            />
-          </div>
+          <DropdownFilter
+            label="Category"
+            placeholder="Category"
+            value={category}
+            disabled={categoriesLoading && !categoriesData}
+            onChange={(value) => {
+              setCategory(value);
+              resetPage();
+            }}
+            options={[
+              { value: 'ALL', label: 'All Categories' },
+              ...categories.map((item): FilterOption => ({
+                value: String(item.id),
+                label: item.categoryName,
+              })),
+            ]}
+          />
 
-          <div className="min-w-[135px] flex-1">
-            <input
-              type={toDate ? 'date' : 'text'}
-              onFocus={(e) => {
-                e.currentTarget.type = 'date';
-              }}
-              onBlur={(e) => {
-                if (!e.currentTarget.value) e.currentTarget.type = 'text';
-              }}
-              placeholder="To Date"
-              aria-label="To Date"
-              min={fromDate || undefined}
-              value={toDate}
-              onChange={(event) => {
-                setToDate(event.target.value);
-                resetPage();
-              }}
-              className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-            />
-          </div>
-
-          <div className="min-w-[140px] flex-1">
-            <Select
-              value={category}
-              onValueChange={(value) => {
-                setCategory(value);
-                resetPage();
-              }}
-            >
-              <SelectTrigger
-                aria-label="Category"
-                className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
-              >
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Categories</SelectItem>
-                {categoriesLoading && !categoriesData ? (
-                  <SelectItem value="__loading__" disabled>
-                    Loading categories...
-                  </SelectItem>
-                ) : (
-                  categories.map((item) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      {item.categoryName}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {hasActiveFilter && (
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={handleResetFilters}
-              className="h-10 rounded-full px-4"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </Button>
-          )}
+          {hasActiveFilter && <FilterReset onClick={handleResetFilters} label="Reset" />}
         </div>
 
         <div className="mt-5 hidden grid-cols-[minmax(0,2.2fr)_1.1fr_1.2fr_120px_90px] items-center gap-4 rounded-full bg-[#CBD4CD] px-6 py-3 text-xs font-bold text-[#243026] md:grid">
