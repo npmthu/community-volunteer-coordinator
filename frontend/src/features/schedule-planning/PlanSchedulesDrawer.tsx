@@ -1,6 +1,12 @@
+import { useState } from 'react';
+import { scheduleError } from '@/features/schedules/scheduleError';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { X } from 'lucide-react';
-import { usePlanEventScheduleQuery } from '@/generated/graphql';
+import {
+  GetShiftsDocument,
+  usePlanEventScheduleQuery,
+  usePromoteFromWaitlistMutation,
+} from '@/generated/graphql';
 import { Button } from '@/shared/components/button';
 import { PlanSchedulesDrawerView } from './PlanSchedulesDrawerView';
 
@@ -15,6 +21,28 @@ export function PlanSchedulesDrawer({ eventId, onClose }: Props) {
     fetchPolicy: 'no-cache',
     notifyOnNetworkStatusChange: true,
   });
+
+  const [promote] = usePromoteFromWaitlistMutation();
+  const [promoting, setPromoting] = useState<number | null>(null);
+  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+
+  async function handlePromote(shiftId: number, volunteerId: number) {
+    if (promoting !== null) return;
+    setPromoting(volunteerId);
+    setMessage(null);
+    try {
+      await promote({
+        variables: { shiftId, volunteerId },
+        refetchQueries: [{ query: GetShiftsDocument, variables: { eventId } }],
+      });
+      setMessage({ error: false, text: 'Volunteer assigned.' });
+      await refresh();
+    } catch (err) {
+      setMessage({ error: true, text: scheduleError(err, 'Unable to promote this volunteer.') });
+    } finally {
+      setPromoting(null);
+    }
+  }
 
   async function refresh() {
     try {
@@ -33,7 +61,7 @@ export function PlanSchedulesDrawer({ eventId, onClose }: Props) {
             <div>
               <DialogTitle className="text-xl font-bold text-[#365b35]">Plan schedules</DialogTitle>
               <p className="mt-1 text-sm text-slate-600">
-                Check staffing for upcoming shifts. This preview leaves assignments unchanged.
+                Review coverage for upcoming shifts. Promote assigns one volunteer immediately.
               </p>
             </div>
             <Button
@@ -47,13 +75,30 @@ export function PlanSchedulesDrawer({ eventId, onClose }: Props) {
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
             <PlanSchedulesDrawerView
+              onPromote={handlePromote}
+              promoting={promoting}
               plan={data?.planEventSchedule}
               loading={loading}
               error={error?.message}
             />
           </div>
+          {message && (
+            <p
+              role={message.error ? 'alert' : 'status'}
+              className={`px-5 py-2 text-sm ${message.error ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-900'}`}
+            >
+              {message.text}
+            </p>
+          )}
           <footer className="flex justify-end gap-3 border-t border-slate-200 px-5 py-4 sm:px-7">
-            <Button variant="outline" onClick={refresh} disabled={loading}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setMessage(null);
+                void refresh();
+              }}
+              disabled={loading || promoting !== null}
+            >
               {error ? 'Retry' : 'Refresh plan'}
             </Button>
             <Button onClick={onClose}>Done</Button>
