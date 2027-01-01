@@ -31,13 +31,24 @@ function setup() {
       schedules: [{ shift, isAssigned: true, waitlistedAt: null }],
     },
   ]);
+  const write = vi.fn();
   const prisma = {
+    schedule: {
+      create: write,
+      createMany: write,
+      update: write,
+      updateMany: write,
+      upsert: write,
+      delete: write,
+      deleteMany: write,
+    },
+    $executeRaw: write,
     event: { findUnique: event },
     shift: { findMany: shifts },
     user: { findMany: users },
   } as unknown as PrismaClient;
   const service = createSchedulePlanningService(prisma, () => now);
-  return { service, event, shifts, users };
+  return { service, event, shifts, users, write };
 }
 
 describe('schedule planning access and selection', () => {
@@ -134,6 +145,32 @@ describe('schedule planning access and selection', () => {
       });
     },
   );
+
+  it('projects waitlisted people with experience and cross-event conflicts without writes', async () => {
+    const { service, users, write } = setup();
+    const waiting = { shift, isAssigned: false, waitlistedAt: now };
+    const user = {
+      id: 9,
+      role: 'VOLUNTEER',
+      status: 'ACTIVE',
+      fullName: 'Bo',
+      volunteerSkills: [{ skillId: 2 }],
+      _count: { schedules: 1 },
+      schedules: [waiting],
+    };
+    users.mockResolvedValueOnce([
+      user,
+      {
+        ...user,
+        id: 8,
+        schedules: [waiting, { shift: { ...shift, id: 31 }, isAssigned: true, waitlistedAt: null }],
+      },
+    ]);
+    const plan = await service.plan(3, actor);
+    expect(plan.shifts[0].assigned).toBe(0);
+    expect(plan.shifts[0].suggestions.map((s) => s.volunteerId)).toEqual([9]);
+    expect(write).not.toHaveBeenCalled();
+  });
 
   it('skips volunteer data if there are no future shifts', async () => {
     const { service, shifts, users } = setup();
