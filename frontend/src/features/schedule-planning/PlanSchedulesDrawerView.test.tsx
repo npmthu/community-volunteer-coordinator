@@ -4,7 +4,14 @@ import type { PlanEventScheduleQuery } from '@/generated/graphql';
 import { PlanSchedulesDrawerView } from './PlanSchedulesDrawerView';
 
 const plan: PlanEventScheduleQuery['planEventSchedule'] = {
-  metrics: { shiftsConsidered: 1, assigned: 1, openSlots: 2, flaggedAssignments: 1 },
+  metrics: {
+    shiftsConsidered: 1,
+    assigned: 1,
+    openSlots: 2,
+    flaggedAssignments: 1,
+    openIssues: 3,
+    suggestions: 0,
+  },
   shifts: [
     {
       shiftId: 1,
@@ -17,6 +24,9 @@ const plan: PlanEventScheduleQuery['planEventSchedule'] = {
       quota: 3,
       assigned: 1,
       openSlots: 2,
+      activeAssigned: 0,
+      issues: [],
+      suggestions: [],
       warnings: [
         {
           volunteerId: 7,

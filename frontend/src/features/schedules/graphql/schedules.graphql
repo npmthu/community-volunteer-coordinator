@@ -173,3 +173,11 @@ mutation LeaveEventWaitlist($eventId: Int!) {
     state
   }
 }
+
+mutation PromoteFromWaitlist($shiftId: Int!, $volunteerId: Int!) {
+  promoteFromWaitlist(shiftId: $shiftId, volunteerId: $volunteerId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
