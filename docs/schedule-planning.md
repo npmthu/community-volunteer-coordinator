@@ -1,28 +1,57 @@
-# Schedule planning (CVC-48)
+# Schedule planning and waitlists (CVC-48)
 
-Open an upcoming or in-progress event as its coordinator and select **Plan schedules**.
-The preview shows staffing for all shifts that have yet to start, even when the
-shift table is filtered. **Refresh plan** reads the latest assignments.
+Open an upcoming or in-progress event as its coordinator and select **Plan schedules**. The preview reads every future shift in the event, even when the shift table is filtered. **Refresh plan** reloads the preview. Only **Promote** assigns a suggested volunteer, one selection at a time.
 
-## What counts
+## Schedule states
 
-- Each schedule with `isAssigned: true` occupies one slot. A volunteer assigned to
-  two shifts counts twice. Cancelled and unassigned rows are excluded.
-- Open slots are the sum of each shift's remaining capacity, with a minimum of
-  zero per shift.
-- An assignment is flagged once if the volunteer is inactive, lacks a required
-  skill, has no `PRESENT` attendance on a finished shift when experience is
-  required, or has an overlapping assignment. An early QR scan cannot satisfy
-  the experience requirement for its own shift. Adjacent shifts are allowed.
-- A conflict can involve another event. The preview only identifies the
-  assignment in the coordinator's event.
-- Times use the same Vietnam wall clock (UTC+7) as signup and QR check-in.
+Each volunteer and shift share one schedule row. GraphQL derives `Schedule.state` from two columns.
 
-Warnings are advisory. The query never writes schedules, changes eligibility
-for signup or QR check-in, or sends volunteer data to an external service.
-Use the existing schedule controls to change assignments.
+| State      | isAssigned | waitlistedAt | Effect                                             |
+| ---------- | ---------- | ------------ | -------------------------------------------------- |
+| ASSIGNED   | true       | null         | Occupies a slot and blocks overlapping assignments |
+| WAITLISTED | false      | timestamp    | Eligible for suggestions, ordered by time joined   |
+| INACTIVE   | false      | null         | No assignment or waitlist membership               |
 
-## API
+The Schedules page uses these states for filters and labels. Only assigned rows contribute to conflicts. Coordinators can edit notes on a waitlisted row and use **Promote** in the planner for assignment.
+
+On **Volunteer shifts**, an active volunteer can apply directly when a slot is open or join the waitlist when a shift is full. **Only available slots** filters by direct signup eligibility. Turn it off to browse full shifts. **Join waitlist for any shift** joins every eligible future shift in the event, including shifts with openings. Repeating a join preserves the original timestamp.
+
+Leaving a waitlist keeps all assignments. Applying or being promoted clears that entry's timestamp and notes, and removes the volunteer from overlapping waitlists across events. Cancelling a signup leaves the row inactive. See the [waitlist API and race test](waitlist.md) for mutation behavior and Bruno setup.
+
+## How to read a plan
+
+All assigned rows occupy slots. Only active assignees contribute to team coverage. The preview shows the active count separately when it differs. An inactive account or an overlapping assignment triggers a warning on that assignment. Conflicts include other events without exposing their roster or shift names. Adjacent shifts are allowed. Times use Vietnam wall time (UTC+7).
+
+| Issue         | Rule                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SHORT_STAFF   | Active assignees are fewer than the quota. This is one issue per shift, even with several slots missing.                                                 |
+| SKILL_GAP     | One issue for each required skill held by no active assignee. Different people can cover different skills.                                               |
+| NO_EXPERIENCE | Experience is required and no active assignee has attended a finished shift with PRESENT attendance. An early QR scan for a future shift does not count. |
+
+The planner visits empty shifts first, then orders by start time, more issues, and lower shift ID. It considers active volunteers on each shift's waitlist who have no overlapping assignment. It suggests each volunteer at most once per plan.
+
+A candidate scores one point for filling a slot, one per uncovered skill they hold and one for adding missing experience. Ties favor the earliest waitlist timestamp, then the lowest volunteer ID. After every suggestion the planner recalculates what remains. It stops at capacity or when no candidate can help.
+
+**Open issues** counts current gaps before promotions. **Covered if promoted** describes the projected result. Remaining gaps explain whether the shift is full, the queue lacks eligible people or qualifications, or matching people have conflicts or another suggestion. A full shift can have unresolved gaps. The planner makes no swaps.
+
+Promotion checks event ownership, timing, membership, volunteer activity, capacity and conflicts again. A successful promotion refreshes the plan and shift counts. Signup and QR eligibility rules remain independent of these suggestions.
+
+## Demo walkthrough
+
+Use the [local demo seed](../backend/prisma/README.md) on a disposable database. The planner fixtures run after ordinary schedule generation and are skipped by QR-only refreshes. The four dedicated users stay outside the ordinary fill pool. A completed orientation supplies two historical attendance records.
+
+Sign in as `cvc.demo.coordinator1@example.com`, open **Community tutoring day** and select **Plan schedules**. The two shifts overlap. Pham Nam is already assigned to the teaching workshop and lacks both required skills and prior attendance. The other three volunteers are waitlisted for both shifts.
+
+| Step | Action                                                                                                  | Expected open issues |
+| ---- | ------------------------------------------------------------------------------------------------------- | -------------------- |
+| 1    | Preview the empty welcome desk and the workshop with two openings, two missing skills and no experience | 5                    |
+| 2    | Promote Le Ha, the earliest applicant, to the welcome desk                                              | 4                    |
+| 3    | Promote Nguyen Lan to the workshop to cover Leadership, Teaching and experience                         | 1                    |
+| 4    | Promote Tran Son, who attended orientation, to fill the last slot                                       | 0                    |
+
+Each promotion clears the other overlapping waitlist entry. To exercise volunteer controls separately, use a fresh volunteer with no conflicts. Join the event, leave one waitlist, then leave the remaining event waitlists. After promotion fills a shift, **Join waitlist** is available to eligible volunteers on that shift.
+
+## Query and verification
 
 ```graphql
 query PlanEventSchedule($eventId: Int!) {
@@ -32,19 +61,32 @@ query PlanEventSchedule($eventId: Int!) {
       assigned
       openSlots
       flaggedAssignments
+      openIssues
+      suggestions
     }
     shifts {
       shiftId
       shiftName
       assigned
+      activeAssigned
       quota
       openSlots
+      issues {
+        type
+        detail
+        resolvedBySuggestions
+        unresolvedReason
+      }
+      suggestions {
+        volunteerId
+        volunteerName
+        waitlistedAt
+        fixes
+      }
       warnings {
         volunteerId
         volunteerName
         inactive
-        missingSkills
-        needsExperience
         hasTimeConflict
       }
     }
@@ -52,18 +94,10 @@ query PlanEventSchedule($eventId: Int!) {
 }
 ```
 
-## Verification
+Run `npm run test:planner` for UTC and Asia/Ho_Chi_Minh, including the mocked demo walkthrough. Run `npm test` for the full suite. The Bruno schedule-planning folder checks the preview and access restrictions.
 
-Run `npm run test:planner` for the backend tests in UTC and Asia/Ho_Chi_Minh.
-Run `npm test` for the full suite, including the preview UI.
+## Database compatibility
 
-For a manual check, use the [local demo seed](../backend/prisma/README.md).
-In Bruno, select the local environment and run the schedule-planning folder in
-order. The first request logs in with three fresh demo accounts. The remaining
-requests check the preview and access restrictions.
+Use the current migration chain including `20270101102430_add_waitlisted_at`. Existing unassigned rows start inactive. The planner uses `is_assigned` and `waitlisted_at` alongside the existing QR fields. It requires no stored status or plan-run table.
 
-The planner uses main's existing migrations. If a development database previously
-applied `20261218082206_schedule_status_planning`, that migration dropped
-`is_assigned`. Use a separate database initialized from the current migrations
-or restore a pre-migration backup. Removing the migration file does not revert
-a database that already applied it.
+The retired `20261218082206_schedule_status_planning` migration dropped `is_assigned`. If a development database already applied it, use a separate database initialized from the current migrations or restore a pre-migration backup. Removing a migration file cannot restore the column.

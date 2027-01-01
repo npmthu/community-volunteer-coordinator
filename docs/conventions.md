@@ -14,3 +14,7 @@
 - Validate inputs at boundaries, use strict TypeScript, and avoid `any`.
 - Keep generated code generated; edit schema/documents and rerun codegen.
 - Run lint, typecheck, tests, and build before requesting review.
+
+## Schedule states
+
+Use GraphQL `Schedule.state` for labels and filters. `ASSIGNED` occupies a slot, `WAITLISTED` records interest, and `INACTIVE` records neither. Only assigned rows count toward capacity or time conflicts. Use the [planner](schedule-planning.md) to promote waitlisted volunteers. Attendance has its own independent status.
