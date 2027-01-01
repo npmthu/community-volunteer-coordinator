@@ -1,6 +1,7 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  overlaps,
   fromDbDate,
   fromDbTime,
   shiftStartInstant,
@@ -53,6 +54,73 @@ describe('schedule planner properties', () => {
           expect(row.warnings.length).toBeLessThanOrEqual(row.assigned);
         }
       }),
+    );
+  });
+
+  it('only suggests distinct active waitlisted people who fit the shift and quota', () => {
+    const shifts: PlanShift[] = [1, 2, 3].map((id) => ({
+      id,
+      shiftName: String(id),
+      shiftDate: toDbDate('2027-01-02'),
+      startTime: toDbTime(id === 3 ? '11:00' : '09:00'),
+      endTime: toDbTime(id === 3 ? '13:00' : '11:00'),
+      requiredSkills: [
+        { id: 2, name: 'B' },
+        { id: 1, name: 'A' },
+      ],
+      expRequired: id !== 2,
+      quota: id,
+    }));
+    const external = { ...shifts[0], id: 4 };
+    const person = fc.record({
+      active: fc.boolean(),
+      skillIds: fc.subarray([1, 2]),
+      attendedCount: fc.integer({ min: 0, max: 1 }),
+      assignments: fc.subarray([external, ...shifts]),
+      waiting: fc.subarray(shifts),
+      minute: fc.integer({ min: 0, max: 3 }),
+    });
+    fc.assert(
+      fc.property(fc.array(person, { maxLength: 20 }), (people) => {
+        const roster = people.map((p, id) => ({ ...p, id, fullName: String(id) }));
+        const pool = roster.flatMap((p) =>
+          p.waiting
+            .filter((s) => !p.assignments.includes(s))
+            .map((s) => ({
+              ...p,
+              shiftId: s.id,
+              waitlistedAt: new Date(Date.UTC(2027, 0, 1, 0, p.minute)),
+            })),
+        );
+        const plan = planSchedules(shifts, roster, pool);
+        try {
+          vi.stubEnv('TZ', process.env.TZ === 'UTC' ? 'Asia/Ho_Chi_Minh' : 'UTC');
+          expect(planSchedules(shifts, roster, pool)).toEqual(plan);
+        } finally {
+          vi.unstubAllEnvs();
+        }
+        const reversed = [...shifts]
+          .reverse()
+          .map((s) => ({ ...s, requiredSkills: [...s.requiredSkills].reverse() }));
+        expect(planSchedules(reversed, [...roster].reverse(), [...pool].reverse())).toEqual(plan);
+        expect(planSchedules(shifts, roster, pool)).toEqual(plan);
+        const picked = new Set<number>();
+        for (const row of plan.shifts) {
+          const target = shifts[row.shiftId - 1];
+          expect(row.suggestions.length).toBeLessThanOrEqual(Math.max(0, row.quota - row.assigned));
+          for (const suggestion of row.suggestions) {
+            const id = suggestion.volunteerId;
+            expect(picked.has(id)).toBe(false);
+            picked.add(id);
+            expect(roster[id].active).toBe(true);
+            expect(roster[id].waiting).toContain(target);
+            expect(roster[id].assignments.some((s) => overlaps(s, target))).toBe(false);
+            expect(suggestion.fixes.length).toBeGreaterThan(0);
+          }
+        }
+        expect(picked.size).toBe(plan.metrics.suggestions);
+      }),
+      { seed: 48, numRuns: 150 },
     );
   });
 
