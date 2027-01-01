@@ -72,10 +72,6 @@ export function PlanSchedulesDrawerView({ loading, error, plan }: Props) {
                   <strong>{warning.volunteerName}</strong>
                   <ul className="list-disc pl-5">
                     {warning.inactive && <li>Inactive account</li>}
-                    {warning.missingSkills.length > 0 && (
-                      <li>Missing {warning.missingSkills.join(', ')}</li>
-                    )}
-                    {warning.needsExperience && <li>No recorded experience</li>}
                     {warning.hasTimeConflict && <li>Overlaps another assigned shift</li>}
                   </ul>
                 </li>

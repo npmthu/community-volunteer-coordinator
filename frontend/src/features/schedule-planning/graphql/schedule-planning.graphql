@@ -21,8 +21,6 @@ query PlanEventSchedule($eventId: Int!) {
         volunteerId
         volunteerName
         inactive
-        missingSkills
-        needsExperience
         hasTimeConflict
       }
     }

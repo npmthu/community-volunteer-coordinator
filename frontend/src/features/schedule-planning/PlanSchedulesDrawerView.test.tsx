@@ -22,8 +22,6 @@ const plan: PlanEventScheduleQuery['planEventSchedule'] = {
           volunteerId: 7,
           volunteerName: 'An',
           inactive: true,
-          missingSkills: ['First Aid'],
-          needsExperience: true,
           hasTimeConflict: true,
         },
       ],
@@ -56,8 +54,6 @@ describe('PlanSchedulesDrawerView', () => {
     expect(view).toContain('2 open');
     expect(view).toContain('1 of 3 assigned');
     expect(view).toContain('Inactive account');
-    expect(view).toContain('Missing First Aid');
-    expect(view).toContain('No recorded experience');
     expect(view).toContain('Overlaps another assigned shift');
     expect(view).not.toContain('<button');
     expect(view).not.toContain('<input');

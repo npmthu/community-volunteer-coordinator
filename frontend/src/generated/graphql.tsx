@@ -406,7 +406,7 @@ export type PlanEventScheduleQueryVariables = Exact<{
 }>;
 
 
-export type PlanEventScheduleQuery = { planEventSchedule: { metrics: { shiftsConsidered: number, assigned: number, openSlots: number, flaggedAssignments: number }, shifts: Array<{ shiftId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, requiredSkills: Array<string>, expRequired: boolean, quota: number, assigned: number, openSlots: number, warnings: Array<{ volunteerId: number, volunteerName: string, inactive: boolean, missingSkills: Array<string>, needsExperience: boolean, hasTimeConflict: boolean }> }> } };
+export type PlanEventScheduleQuery = { planEventSchedule: { metrics: { shiftsConsidered: number, assigned: number, openSlots: number, flaggedAssignments: number }, shifts: Array<{ shiftId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, requiredSkills: Array<string>, expRequired: boolean, quota: number, assigned: number, openSlots: number, warnings: Array<{ volunteerId: number, volunteerName: string, inactive: boolean, hasTimeConflict: boolean }> }> } };
 
 export type GetSchedulesQueryVariables = Exact<{
   shiftId?: number | null | undefined;
@@ -2013,8 +2013,6 @@ export const PlanEventScheduleDocument = gql`
         volunteerId
         volunteerName
         inactive
-        missingSkills
-        needsExperience
         hasTimeConflict
       }
     }

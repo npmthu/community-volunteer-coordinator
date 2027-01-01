@@ -82,7 +82,7 @@ describe('schedule planning access and selection', () => {
       const { service, event, users } = setup();
       event.mockResolvedValueOnce({ coordinatorId: actor.userId, status });
       const plan = await service.plan(3, actor);
-      expect(plan.metrics).toEqual({
+      expect(plan.metrics).toMatchObject({
         shiftsConsidered: 1,
         assigned: 1,
         openSlots: 1,

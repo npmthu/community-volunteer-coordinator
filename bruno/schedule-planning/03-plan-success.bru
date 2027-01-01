@@ -19,9 +19,11 @@ body:graphql {
     planEventSchedule(eventId: {{planningEventId}}) {
       shifts {
         shiftName assigned quota openSlots
-        warnings { volunteerName missingSkills inactive needsExperience hasTimeConflict }
+        warnings { volunteerName inactive hasTimeConflict }
+        issues { type detail resolvedBySuggestions unresolvedReason }
+        suggestions { volunteerName waitlistedAt fixes }
       }
-      metrics { shiftsConsidered assigned openSlots flaggedAssignments }
+      metrics { shiftsConsidered assigned openSlots flaggedAssignments openIssues suggestions }
     }
   }
 }

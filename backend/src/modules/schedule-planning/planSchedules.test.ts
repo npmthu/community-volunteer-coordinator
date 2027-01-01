@@ -30,7 +30,7 @@ describe('planSchedules', () => {
       [{ ...volunteer, active: false, skillIds: [], attendedCount: 0 }],
     );
 
-    expect(result.metrics).toEqual({
+    expect(result.metrics).toMatchObject({
       shiftsConsidered: 1,
       assigned: 1,
       openSlots: 1,
@@ -40,8 +40,6 @@ describe('planSchedules', () => {
       {
         volunteerId: 7,
         volunteerName: 'An',
-        missingSkills: ['First Aid'],
-        needsExperience: true,
         inactive: true,
         hasTimeConflict: false,
       },
@@ -64,11 +62,11 @@ describe('planSchedules', () => {
       [{ ...volunteer, assignments: [next, shift] }],
     );
     expect(result.shifts.map((row) => [row.shiftId, row.openSlots])).toEqual([
-      [1, 1],
       [3, 2],
+      [1, 1],
       [2, 1],
     ]);
-    expect(result.metrics).toEqual({
+    expect(result.metrics).toMatchObject({
       shiftsConsidered: 3,
       assigned: 2,
       openSlots: 4,

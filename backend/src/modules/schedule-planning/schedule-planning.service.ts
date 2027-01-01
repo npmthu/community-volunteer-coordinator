@@ -35,7 +35,7 @@ export function createSchedulePlanningService(
         (shift) => shiftStartInstant(shift) > currentTime,
       );
       const pool = await repository.findPlanningPool(shifts, currentTime);
-      return planSchedules(shifts, pool.assigned);
+      return planSchedules(shifts, pool.assigned, pool.candidates);
     },
   };
 }
