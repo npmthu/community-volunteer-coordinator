@@ -12,6 +12,7 @@ export interface CreateShiftData {
   quota: number;
   description: string | null;
   expRequired: boolean;
+  skillIds?: number[];
 }
 
 export interface UpdateShiftData {
@@ -22,6 +23,7 @@ export interface UpdateShiftData {
   quota?: number;
   description?: string | null;
   expRequired?: boolean;
+  skillIds?: number[];
 }
 
 export function createShiftsRepository(prisma: PrismaClient) {
@@ -42,8 +44,32 @@ export function createShiftsRepository(prisma: PrismaClient) {
     findEventById(eventId: number) {
       return prisma.event.findUnique({ where: { id: eventId } });
     },
-    create(data: CreateShiftData) {
-      return prisma.shift.create({ data, include: { event: true } });
+    async create(data: CreateShiftData) {
+      const { skillIds, ...shiftData } = data;
+      const uniqueSkillIds = Array.from(new Set(skillIds ?? []));
+
+      if (uniqueSkillIds.length > 0) {
+        const existingSkillsCount = await prisma.skill.count({
+          where: { id: { in: uniqueSkillIds } },
+        });
+        if (existingSkillsCount !== uniqueSkillIds.length) {
+          throw badUserInput('One or more selected skills do not exist.');
+        }
+      }
+
+      return prisma.shift.create({
+        data: {
+          ...shiftData,
+          ...(uniqueSkillIds.length > 0
+            ? {
+                shiftSkills: {
+                  create: uniqueSkillIds.map((skillId) => ({ skillId })),
+                },
+              }
+            : {}),
+        },
+        include: { event: true },
+      });
     },
     update(id: number, data: UpdateShiftData) {
       return prisma.$transaction(async (tx) => {
@@ -69,21 +95,43 @@ export function createShiftsRepository(prisma: PrismaClient) {
           throw notFound(QR_ERROR_MESSAGES.SHIFT_NOT_FOUND);
         }
 
-        validateQRProtectedShiftUpdate(existing, data);
+        const { skillIds, ...shiftData } = data;
+        validateQRProtectedShiftUpdate(existing, shiftData);
 
-        if (data.quota !== undefined) {
+        if (shiftData.quota !== undefined) {
           const activeSignups = await tx.schedule.count({
             where: { shiftId: id, isAssigned: true },
           });
 
-          if (data.quota < activeSignups) {
+          if (shiftData.quota < activeSignups) {
             throw badUserInput(`Quota cannot be lower than the ${activeSignups} active sign-ups.`);
+          }
+        }
+
+        const uniqueSkillIds = skillIds !== undefined ? Array.from(new Set(skillIds)) : undefined;
+
+        if (uniqueSkillIds && uniqueSkillIds.length > 0) {
+          const existingSkillsCount = await tx.skill.count({
+            where: { id: { in: uniqueSkillIds } },
+          });
+          if (existingSkillsCount !== uniqueSkillIds.length) {
+            throw badUserInput('One or more selected skills do not exist.');
           }
         }
 
         return tx.shift.update({
           where: { id },
-          data,
+          data: {
+            ...shiftData,
+            ...(uniqueSkillIds !== undefined
+              ? {
+                  shiftSkills: {
+                    deleteMany: {},
+                    create: uniqueSkillIds.map((skillId) => ({ skillId })),
+                  },
+                }
+              : {}),
+          },
           include: { event: true },
         });
       });

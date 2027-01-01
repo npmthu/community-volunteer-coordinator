@@ -4,52 +4,56 @@ import { computeExpectedEventStatus, syncEventStatuses } from './events.status-s
 
 describe('events status sync', () => {
   it('transitions UPCOMING -> IN_PROGRESS -> COMPLETED based on shifts or fallback dates', () => {
-    const start = new Date('2026-12-29T08:00:00.000Z');
-    const end = new Date('2026-12-29T12:00:00.000Z');
+    const shiftDate = new Date('2026-12-29T00:00:00.000Z');
+    const start = new Date('1970-01-01T08:00:00.000Z');
+    const end = new Date('1970-01-01T12:00:00.000Z');
 
+    // Fallback dates: 2026-12-29 00:00:00+07:00 -> 2026-12-29 23:59:59.999+07:00
     expect(
       computeExpectedEventStatus({
         current: 'UPCOMING',
         shifts: [],
-        fallbackStart: start,
-        fallbackEnd: end,
-        now: new Date('2026-12-29T07:59:00.000Z'),
+        fallbackStart: new Date('2026-12-29T00:00:00.000Z'),
+        fallbackEnd: new Date('2026-12-29T00:00:00.000Z'),
+        now: new Date('2026-12-28T16:59:00.000Z'), // 23:59 ngày 28/12 giờ VN
       }),
     ).toBe('UPCOMING');
 
+    // Shift window: 08:00 - 12:00 giờ VN (01:00 - 05:00 UTC)
     expect(
       computeExpectedEventStatus({
         current: 'UPCOMING',
-        shifts: [{ startTime: start, endTime: end }],
+        shifts: [{ shiftDate, startTime: start, endTime: end }],
         fallbackStart: new Date('2026-12-01T00:00:00.000Z'),
         fallbackEnd: new Date('2026-12-02T00:00:00.000Z'),
-        now: new Date('2026-12-29T10:00:00.000Z'),
+        now: new Date('2026-12-29T03:00:00.000Z'), // 10:00 sáng 29/12 giờ VN
       }),
     ).toBe('IN_PROGRESS');
 
     expect(
       computeExpectedEventStatus({
         current: 'IN_PROGRESS',
-        shifts: [{ startTime: start, endTime: end }],
-        fallbackStart: start,
-        fallbackEnd: end,
-        now: new Date('2026-12-29T12:01:00.000Z'),
+        shifts: [{ shiftDate, startTime: start, endTime: end }],
+        fallbackStart: shiftDate,
+        fallbackEnd: shiftDate,
+        now: new Date('2026-12-29T05:01:00.000Z'), // 12:01 trưa 29/12 giờ VN
       }),
     ).toBe('COMPLETED');
   });
 
   it('never mutates DRAFT, CANCELLED, or pulls back COMPLETED', () => {
-    const start = new Date('2026-12-30T08:00:00.000Z');
-    const end = new Date('2026-12-30T12:00:00.000Z');
+    const shiftDate = new Date('2026-12-30T00:00:00.000Z');
+    const start = new Date('1970-01-01T08:00:00.000Z');
+    const end = new Date('1970-01-01T12:00:00.000Z');
     const now = new Date('2026-12-29T00:00:00.000Z');
 
     for (const status of ['DRAFT', 'CANCELLED', 'COMPLETED'] as const) {
       expect(
         computeExpectedEventStatus({
           current: status,
-          shifts: [{ startTime: start, endTime: end }],
-          fallbackStart: start,
-          fallbackEnd: end,
+          shifts: [{ shiftDate, startTime: start, endTime: end }],
+          fallbackStart: shiftDate,
+          fallbackEnd: shiftDate,
           now,
         }),
       ).toBe(status);
@@ -61,22 +65,23 @@ describe('events status sync', () => {
       {
         id: 1,
         status: 'UPCOMING',
-        startDate: new Date('2026-12-29T08:00:00.000Z'),
-        endDate: new Date('2026-12-29T12:00:00.000Z'),
+        startDate: new Date('2026-12-29T00:00:00.000Z'),
+        endDate: new Date('2026-12-29T00:00:00.000Z'),
         shifts: [],
       },
       {
         id: 2,
         status: 'IN_PROGRESS',
-        startDate: new Date('2026-12-29T08:00:00.000Z'),
-        endDate: new Date('2026-12-29T12:00:00.000Z'),
+        startDate: new Date('2026-12-29T00:00:00.000Z'),
+        endDate: new Date('2026-12-29T00:00:00.000Z'),
         shifts: [],
       },
     ]);
     const update = vi.fn().mockResolvedValue({});
     const prisma = { event: { findMany, update } } as unknown as PrismaClient;
 
-    const result = await syncEventStatuses(prisma, new Date('2026-12-29T13:00:00.000Z'));
+    // 2026-12-30T00:00:00.000Z = 07:00 sáng ngày 30/12 giờ VN (đã qua hết ngày 29/12)
+    const result = await syncEventStatuses(prisma, new Date('2026-12-30T00:00:00.000Z'));
 
     expect(result).toEqual({ scanned: 2, updatedCount: 2 });
     expect(update).toHaveBeenCalledTimes(2);
