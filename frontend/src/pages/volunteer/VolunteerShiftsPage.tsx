@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import {} from 'react-router-dom';
 import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
@@ -157,7 +156,7 @@ export function VolunteerShiftsPage() {
     <main className="min-h-screen bg-[#E9EFE6] pb-16">
       <HeroBanner
         title="VOLUNTEER SHIFTS"
-        subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply in one click."
+        subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply or join a waitlist."
       />
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
@@ -242,6 +241,7 @@ export function VolunteerShiftsPage() {
       </section>
 
       <ShiftApplyModal
+        key={activeEventId ?? 'closed'}
         event={activeEvent}
         volunteerId={volunteerId}
         signedUpShiftIds={signedUpShiftIds}

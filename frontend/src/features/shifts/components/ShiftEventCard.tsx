@@ -60,6 +60,11 @@ export function ShiftEventCard({ event, onView }: ShiftEventCardProps) {
           {event.hasSignedUp && (
             <span className="rounded-full bg-[#5B8A3C] px-2.5 py-0.5 text-white">Joined</span>
           )}
+          {event.shifts.some((shift) => shift.viewerWaitlisted) && (
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-950">
+              Waitlisted
+            </span>
+          )}
           {!event.hasSignedUp && event.hasConflict && (
             <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-amber-950">Conflict</span>
           )}

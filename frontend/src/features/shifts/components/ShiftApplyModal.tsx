@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { scheduleError } from '@/features/schedules/scheduleError';
 import {
   useAvailableShiftsQuery,
   useCancelSignupMutation,
+  useJoinShiftWaitlistMutation,
+  useLeaveShiftWaitlistMutation,
   useSignUpForShiftMutation,
 } from '../../../generated/graphql';
 import type { ShiftEventItem } from './ShiftEventCard';
@@ -16,39 +19,6 @@ type ShiftApplyModalProps = {
 };
 
 type FeedbackState = { type: 'success' | 'error'; message: string } | null;
-
-function extractGraphQlReason(err: unknown): string | undefined {
-  if (!err || typeof err !== 'object') return undefined;
-  const anyErr = err as {
-    graphQLErrors?: Array<{ extensions?: { reason?: unknown } }>;
-    cause?: { extensions?: { reason?: unknown } };
-  };
-  const fromGraphQl = anyErr.graphQLErrors?.[0]?.extensions?.reason;
-  if (typeof fromGraphQl === 'string') return fromGraphQl;
-  const fromCause = anyErr.cause?.extensions?.reason;
-  if (typeof fromCause === 'string') return fromCause;
-  return undefined;
-}
-
-function mapApplyError(err: unknown): string {
-  const reason = extractGraphQlReason(err);
-  if (reason === 'SHIFT_FULL') return 'Out of slots';
-  if (reason === 'TIME_OVERLAP') return 'Conflicts with existing schedule';
-
-  const raw = err instanceof Error ? err.message : '';
-  const lower = raw.toLowerCase();
-  if (lower.includes('shift is full') || lower.includes('quota')) return 'Out of slots';
-  if (lower.includes('overlap') || lower.includes('conflict')) {
-    return 'Conflicts with existing schedule';
-  }
-  return raw || 'Unable to apply for this shift.';
-}
-
-function mapCancelError(err: unknown): string {
-  const reason = extractGraphQlReason(err);
-  if (reason === 'HAS_ATTENDANCE') return 'Cannot cancel after attendance is recorded.';
-  return err instanceof Error ? err.message : 'Unable to cancel this shift.';
-}
 
 export function ShiftApplyModal({
   event,
@@ -71,30 +41,53 @@ export function ShiftApplyModal({
   const [signUpForShift, { loading: applying }] = useSignUpForShiftMutation();
   const [cancelSignup, { loading: cancelling }] = useCancelSignupMutation();
 
-  const shifts = useMemo(() => data?.availableShifts ?? [], [data?.availableShifts]);
-
-  useEffect(() => {
-    setFeedback(null);
-    setNotes('');
-    if (shifts.length > 0) {
-      setSelectedShiftId((prev) =>
-        prev && shifts.some((s) => s.id === prev) ? prev : shifts[0].id,
-      );
-    } else {
-      setSelectedShiftId(null);
-    }
-  }, [event?.id, shifts]);
-
+  const [joinShift] = useJoinShiftWaitlistMutation();
+  const [leaveShift] = useLeaveShiftWaitlistMutation();
+  const [waiting, setWaiting] = useState(false);
+  const shifts = data?.availableShifts ?? [];
   if (!event) return null;
 
-  const selectedShift = shifts.find((s) => s.id === selectedShiftId) ?? null;
+  const selectedShift = shifts.find((s) => s.id === selectedShiftId) ?? shifts[0] ?? null;
   const isSignedUp = selectedShift
     ? (selectedShift.viewerSignedUp ?? signedUpShiftIds.has(selectedShift.id))
     : false;
   const isFull = selectedShift ? selectedShift.slotsLeft <= 0 : true;
   const hasConflict = Boolean(selectedShift?.hasTimeConflict && !isSignedUp);
   const canApply = Boolean(selectedShift?.canApply && !isFull && !hasConflict);
-  const busy = applying || cancelling;
+  const busy = applying || cancelling || waiting || loading;
+  const waitlisted = selectedShift?.viewerWaitlisted;
+  const canJoin = selectedShift?.canJoinWaitlist && !canApply && !waitlisted;
+
+  async function changeWaitlist(change: () => Promise<string>) {
+    if (busy || !volunteerId) return;
+    setFeedback(null);
+    setWaiting(true);
+    try {
+      const message = await change();
+      await Promise.all([refetch(), onScheduleChanged()]);
+      setFeedback({ type: 'success', message });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: scheduleError(err, 'Unable to update your waitlist.'),
+      });
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  function toggleShiftWaitlist() {
+    if (!selectedShift) return;
+    const variables = { shiftId: selectedShift.id };
+    return changeWaitlist(async () => {
+      if (waitlisted) {
+        await leaveShift({ variables });
+        return 'You left the shift waitlist.';
+      }
+      await joinShift({ variables });
+      return 'You joined the shift waitlist.';
+    });
+  }
 
   const requirementLabel = selectedShift?.expRequired
     ? 'Prior volunteer experience required'
@@ -110,7 +103,10 @@ export function ShiftApplyModal({
       await Promise.all([refetch(), onScheduleChanged()]);
       setFeedback({ type: 'success', message: 'You are in the list!' });
     } catch (err) {
-      setFeedback({ type: 'error', message: mapApplyError(err) });
+      setFeedback({
+        type: 'error',
+        message: scheduleError(err, 'Unable to apply for this shift.'),
+      });
     }
   }
 
@@ -127,7 +123,7 @@ export function ShiftApplyModal({
       await Promise.all([refetch(), onScheduleChanged()]);
       setFeedback({ type: 'success', message: 'Shift registration cancelled.' });
     } catch (err) {
-      setFeedback({ type: 'error', message: mapCancelError(err) });
+      setFeedback({ type: 'error', message: scheduleError(err, 'Unable to cancel this shift.') });
     }
   }
 
@@ -196,12 +192,13 @@ export function ShiftApplyModal({
           <div className="mt-2 space-y-2">
             {shifts.map((shift) => {
               const joined = shift.viewerSignedUp ?? signedUpShiftIds.has(shift.id);
-              const active = shift.id === selectedShiftId;
+              const active = shift.id === selectedShift?.id;
               const shiftFull = shift.slotsLeft <= 0;
               return (
                 <button
                   key={shift.id}
                   type="button"
+                  disabled={busy}
                   aria-pressed={active}
                   onClick={() => {
                     setSelectedShiftId(shift.id);
@@ -228,6 +225,11 @@ export function ShiftApplyModal({
                     <p className="font-semibold text-[#273B2E]">
                       {shiftFull ? 'Out of slots' : `${shift.slotsLeft} slots left`}
                     </p>
+                    {shift.viewerWaitlisted && (
+                      <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+                        Waitlisted
+                      </span>
+                    )}
                     {joined && (
                       <span className="mt-0.5 inline-block rounded-full bg-[#3D552C] px-2 py-0.5 text-[10px] font-semibold text-white">
                         Applied
@@ -240,7 +242,7 @@ export function ShiftApplyModal({
           </div>
         </div>
 
-        {!isSignedUp && (
+        {!isSignedUp && canApply && (
           <div className="mt-3">
             <label htmlFor="shift-note" className="block text-xs font-semibold text-[#3F4E42]">
               Notes (optional)
@@ -269,7 +271,7 @@ export function ShiftApplyModal({
           </div>
         )}
 
-        <div className="mt-4 flex items-center justify-end gap-2.5 border-t border-[#E1EBDD] pt-3">
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E1EBDD] pt-3">
           {!volunteerId ? (
             <p className="text-xs text-[#5A685D]">Sign in as a volunteer to apply for shifts.</p>
           ) : isSignedUp ? (
@@ -282,20 +284,33 @@ export function ShiftApplyModal({
               {cancelling ? 'Cancelling...' : 'Cancel registration'}
             </ActionButton>
           ) : (
-            <ActionButton
-              type="button"
-              disabled={busy || !selectedShift || !canApply}
-              onClick={handleApply}
-              variant="default"
-            >
-              {applying
-                ? 'Applying...'
-                : isFull
-                  ? 'Out of slots'
-                  : hasConflict
-                    ? 'Conflict'
-                    : 'Apply'}
-            </ActionButton>
+            <>
+              {(waitlisted || canJoin) && (
+                <ActionButton
+                  variant={waitlisted ? 'outline' : 'default'}
+                  disabled={busy}
+                  onClick={toggleShiftWaitlist}
+                >
+                  {waitlisted ? 'Leave waitlist' : 'Join waitlist'}
+                </ActionButton>
+              )}
+              {(canApply || (!waitlisted && !canJoin)) && (
+                <ActionButton
+                  type="button"
+                  disabled={busy || !selectedShift || !canApply}
+                  onClick={handleApply}
+                  variant="default"
+                >
+                  {applying
+                    ? 'Applying...'
+                    : isFull
+                      ? 'Out of slots'
+                      : hasConflict
+                        ? 'Conflict'
+                        : 'Apply'}
+                </ActionButton>
+              )}
+            </>
           )}
         </div>
       </div>
