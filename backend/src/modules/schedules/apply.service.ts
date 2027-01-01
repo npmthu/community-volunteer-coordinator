@@ -38,7 +38,9 @@ export function createApplyService(
     return user;
   }
 
-  function requireEligibleShift(shift: Awaited<ReturnType<typeof repository.findShift>>) {
+  function requireEligibleShift<T extends Awaited<ReturnType<typeof repository.findShift>>>(
+    shift: T,
+  ): NonNullable<T> {
     if (!shift) throw notFound('Shift not found.');
     if (
       shift.event.status !== EventStatus.UPCOMING &&
@@ -69,6 +71,22 @@ export function createApplyService(
         );
         const existing = await repository.findSchedule(tx, user.userId, validShiftId);
         if (existing?.isAssigned) return existing;
+
+        const requiredSkillIds = (shift.shiftSkills ?? []).map((item) => item.skillId);
+        if (requiredSkillIds.length > 0) {
+          const volunteerSkillIds = new Set(
+            await repository.findVolunteerSkillIdsInTransaction(tx, user.userId),
+          );
+          const hasAtLeastOneSkill = requiredSkillIds.some((skillId) =>
+            volunteerSkillIds.has(skillId),
+          );
+          if (!hasAtLeastOneSkill) {
+            throw conflict(
+              'You must have at least one required skill to apply for this shift.',
+              'MISSING_REQUIRED_SKILL',
+            );
+          }
+        }
 
         if ((await repository.countActive(tx, validShiftId)) >= shift.quota) {
           throw conflict('The shift is full.', 'SHIFT_FULL');

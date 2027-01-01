@@ -1,30 +1,77 @@
 import type { EventStatus, PrismaClient } from '@prisma/client';
 
-const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type ShiftWindow = { shiftDate?: Date; startTime: Date; endTime: Date };
+export type ShiftWindow = {
+  shiftDate?: Date;
+  startTime: Date;
+  endTime: Date;
+};
 
 export interface SyncEventStatusesResult {
   scanned: number;
   updatedCount: number;
 }
 
-function combineShiftInstant(shiftDate: Date | undefined, time: Date): Date {
+function toVnDateParts(date: Date) {
+  const shifted = new Date(date.getTime() + VN_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth(),
+    day: shifted.getUTCDate(),
+  };
+}
+
+function buildShiftInstant(shiftDate: Date | undefined, timePart: Date): Date {
   if (!shiftDate) {
-    return time;
+    return timePart;
   }
 
+  const { year, month, day } = toVnDateParts(shiftDate);
   return new Date(
     Date.UTC(
-      shiftDate.getUTCFullYear(),
-      shiftDate.getUTCMonth(),
-      shiftDate.getUTCDate(),
-      time.getUTCHours(),
-      time.getUTCMinutes(),
-      time.getUTCSeconds(),
-      time.getUTCMilliseconds(),
-    ) - VIETNAM_OFFSET_MS,
+      year,
+      month,
+      day,
+      timePart.getUTCHours(),
+      timePart.getUTCMinutes(),
+      timePart.getUTCSeconds(),
+      timePart.getUTCMilliseconds(),
+    ) - VN_OFFSET_MS,
   );
+}
+
+function toStartOfVnDay(date: Date): Date {
+  const { year, month, day } = toVnDateParts(date);
+  return new Date(Date.UTC(year, month, day, 0, 0, 0, 0) - VN_OFFSET_MS);
+}
+
+function toEndOfVnDay(date: Date): Date {
+  const { year, month, day } = toVnDateParts(date);
+  return new Date(Date.UTC(year, month, day, 23, 59, 59, 999) - VN_OFFSET_MS);
+}
+
+function resolveShiftRange(shifts: ShiftWindow[]): { start: Date; end: Date } {
+  let minStart = Number.POSITIVE_INFINITY;
+  let maxEnd = Number.NEGATIVE_INFINITY;
+
+  for (const shift of shifts) {
+    const startMs = buildShiftInstant(shift.shiftDate, shift.startTime).getTime();
+    let endMs = buildShiftInstant(shift.shiftDate, shift.endTime).getTime();
+
+    if (endMs <= startMs) {
+      endMs += DAY_MS;
+    }
+
+    if (startMs < minStart) minStart = startMs;
+    if (endMs > maxEnd) maxEnd = endMs;
+  }
+
+  return {
+    start: new Date(minStart),
+    end: new Date(maxEnd),
+  };
 }
 
 export function computeExpectedEventStatus(params: {
@@ -39,19 +86,13 @@ export function computeExpectedEventStatus(params: {
   }
 
   const now = params.now ?? new Date();
-  let start = params.fallbackStart;
-  let end = params.fallbackEnd;
-
-  if (params.shifts.length > 0) {
-    start = new Date(
-      Math.min(
-        ...params.shifts.map((s) => combineShiftInstant(s.shiftDate, s.startTime).getTime()),
-      ),
-    );
-    end = new Date(
-      Math.max(...params.shifts.map((s) => combineShiftInstant(s.shiftDate, s.endTime).getTime())),
-    );
-  }
+  const { start, end } =
+    params.shifts.length > 0
+      ? resolveShiftRange(params.shifts)
+      : {
+          start: toStartOfVnDay(params.fallbackStart),
+          end: toEndOfVnDay(params.fallbackEnd),
+        };
 
   if (now < start) return 'UPCOMING';
   if (now <= end) return 'IN_PROGRESS';
