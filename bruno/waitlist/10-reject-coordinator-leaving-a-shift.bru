@@ -1,0 +1,30 @@
+meta {
+  name: 10 - Reject coordinator leaving a shift
+  type: graphql
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{waitlistOwnerToken}}
+}
+
+body:graphql {
+  mutation LeaveShiftWaitlist {
+    leaveShiftWaitlist(shiftId: {{waitlistShiftId}}) { shiftId volunteerId state isAssigned }
+  }
+}
+
+tests {
+  test("Reject coordinator leaving a shift", function () {
+    const body = res.getBody();
+    expect(body.errors).to.have.lengthOf(1);
+    expect(body.errors[0].path).to.deep.equal(["leaveShiftWaitlist"]);
+    expect(body.errors[0].extensions.code).to.equal("FORBIDDEN");
+  });
+}

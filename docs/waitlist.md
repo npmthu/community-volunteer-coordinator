@@ -35,3 +35,4 @@ Open `bruno/` and select a copy of the local environment. Use a disposable event
 1. Set `baseUrl`, `coordinatorEmail` and `volunteerEmail`. Set `coordinatorPassword` and `volunteerPassword` as secrets.
 2. Add numeric environment variables `waitlistEventId` for an open event owned by the coordinator and `waitlistShiftId` for a future shift in it with a free slot. A second eligible shift lets you check a nonempty event leave.
 3. Run the **Waitlist** folder in sequence. Login saves both tokens and the volunteer ID for this run. Requests 02–06 join the event, leave one shift, leave the rest, rejoin the target shift and promote the volunteer.
+4. Requests 07–11 expect errors. The assigned volunteer cannot rejoin the shift (`ALREADY_ASSIGNED`) and the coordinator cannot promote them twice (`NOT_WAITLISTED`). The remaining requests check volunteer-only access and missing authentication.

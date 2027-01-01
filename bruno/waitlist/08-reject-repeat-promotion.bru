@@ -1,0 +1,31 @@
+meta {
+  name: 08 - Reject repeat promotion
+  type: graphql
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{waitlistOwnerToken}}
+}
+
+body:graphql {
+  mutation PromoteFromWaitlist {
+    promoteFromWaitlist(shiftId: {{waitlistShiftId}}, volunteerId: {{waitlistVolunteerId}}) { shiftId volunteerId state isAssigned }
+  }
+}
+
+tests {
+  test("Reject repeat promotion", function () {
+    const body = res.getBody();
+    expect(body.errors).to.have.lengthOf(1);
+    expect(body.errors[0].path).to.deep.equal(["promoteFromWaitlist"]);
+    expect(body.errors[0].extensions.code).to.equal("CONFLICT");
+    expect(body.errors[0].extensions.reason).to.equal("NOT_WAITLISTED");
+  });
+}
