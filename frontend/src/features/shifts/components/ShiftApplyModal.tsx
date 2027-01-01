@@ -57,10 +57,24 @@ function mapApplyError(err: unknown): string {
   return raw || 'Unable to apply for this shift.';
 }
 
+const CANCEL_CUTOFF_MESSAGE = 'Shifts cannot be cancelled within 24 hours of the shift start time.';
+
 function mapCancelError(err: unknown): string {
   const reason = extractGraphQlReason(err);
   if (reason === 'HAS_ATTENDANCE') return 'Cannot cancel after attendance is recorded.';
-  return err instanceof Error ? err.message : 'Unable to cancel this shift.';
+  if (reason === 'TOO_LATE_TO_CANCEL') return CANCEL_CUTOFF_MESSAGE;
+
+  const raw = err instanceof Error ? err.message : '';
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('cancellation deadline') ||
+    lower.includes('too_late_to_cancel') ||
+    lower.includes('24 hours')
+  ) {
+    return CANCEL_CUTOFF_MESSAGE;
+  }
+
+  return raw || 'Unable to cancel this shift.';
 }
 
 export function ShiftApplyModal({
