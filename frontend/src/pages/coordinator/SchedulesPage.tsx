@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import {} from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
   useDeleteScheduleMutation,
@@ -27,8 +26,8 @@ import {
   type ScheduleListItem,
 } from '../../features/schedules/components/ScheduleTable';
 import { getScheduleErrorMessage } from '../../features/schedules/utils/scheduleErrors';
-
 import { HeroBanner } from '@/shared/components/HeroBanner';
+
 type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
 
 const PAGE_SIZE = 10;
@@ -80,6 +79,25 @@ function formatTimeRange(startTime?: string | null, endTime?: string | null): st
   return `${startLabel} – ${endLabel}`;
 }
 
+function getPaginationItems(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+
+  // Đầu danh sách: [1, 2, 3, 4, 5, '...', total] -> luôn 7 phần tử
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, 'ellipsis', total];
+  }
+
+  // Cuối danh sách: [1, '...', total-4, total-3, total-2, total-1, total] -> luôn 7 phần tử
+  if (current >= total - 3) {
+    return [1, 'ellipsis', total - 4, total - 3, total - 2, total - 1, total];
+  }
+
+  // Ở giữa: [1, '...', current-1, current, current+1, '...', total] -> luôn 7 phần tử
+  return [1, 'ellipsis', current - 1, current, current + 1, 'ellipsis', total];
+}
+
 interface DeleteScheduleTarget {
   volunteerId: number;
   volunteerName: string;
@@ -127,6 +145,7 @@ export function SchedulesPage() {
     return map;
   }, [optionsData]);
 
+  // Dùng cho dropdown Filter (giữ tất cả event để xem lịch sử)
   const eventOptions = useMemo<Array<[number, string]>>(() => {
     if (optionsData?.events) {
       return optionsData.events.map((ev) => [ev.id, ev.title]);
@@ -141,14 +160,41 @@ export function SchedulesPage() {
     return Array.from(map.entries());
   }, [optionsData, schedules]);
 
+  // Dùng cho modal + Assign (chỉ hiện các event UPCOMING hoặc IN_PROGRESS)
+  const assignableEventOptions = useMemo<Array<[number, string]>>(() => {
+    if (optionsData?.events) {
+      return optionsData.events
+        .filter((ev) => ev.status === 'UPCOMING' || ev.status === 'IN_PROGRESS')
+        .map((ev) => [ev.id, ev.title]);
+    }
+    return eventOptions;
+  }, [optionsData, eventOptions]);
+
   const volunteerOptions = useMemo<VolunteerOption[]>(() => {
+    const skillsById = new Map<number, Array<{ id: number; name: string }>>();
+    if (optionsData?.allVolunteers?.items) {
+      for (const v of optionsData.allVolunteers.items) {
+        skillsById.set(v.id, v.skills ?? []);
+      }
+    }
+
     if (optionsData?.volunteers?.items) {
       return optionsData.volunteers.items.map((v) => ({
         id: v.id,
         fullName: v.fullName,
         email: v.email,
+        skills: skillsById.get(v.id) ?? [],
       }));
     }
+
+    if (optionsData?.allVolunteers?.items) {
+      return optionsData.allVolunteers.items.map((v) => ({
+        id: v.id,
+        fullName: v.fullName,
+        skills: v.skills ?? [],
+      }));
+    }
+
     const map = new Map<number, VolunteerOption>();
     for (const s of schedules) {
       if (!map.has(s.volunteerId)) {
@@ -156,6 +202,7 @@ export function SchedulesPage() {
           id: s.volunteerId,
           fullName: s.volunteer?.fullName ?? `Volunteer #${s.volunteerId}`,
           email: s.volunteer?.email ?? undefined,
+          skills: skillsById.get(s.volunteerId) ?? [],
         });
       }
     }
@@ -212,11 +259,16 @@ export function SchedulesPage() {
     return result;
   }, [schedules]);
 
-  // Danh sách đã lọc theo search, event, date (trước khi chia tab để đếm chuẩn từng tab)
+  // Danh sách đã lọc theo search, event, date và sắp xếp mới nhất lên đầu
   const baseFilteredItems = useMemo<ScheduleListItem[]>(() => {
     const keyword = searchKeyword.trim().toLowerCase();
 
-    return schedules
+    return [...schedules]
+      .sort((a, b) => {
+        const timeA = new Date(a.createdAt ?? a.updatedAt ?? 0).getTime();
+        const timeB = new Date(b.createdAt ?? b.updatedAt ?? 0).getTime();
+        return timeB - timeA;
+      })
       .filter((s) => {
         const vName = (s.volunteer?.fullName ?? '').toLowerCase();
         const vEmail = (s.volunteer?.email ?? '').toLowerCase();
@@ -309,6 +361,7 @@ export function SchedulesPage() {
 
   async function handleSaved(message: string) {
     setFormDialog(null);
+    setCurrentPage(1);
     setToastMessage(message);
     await reload();
   }
@@ -361,7 +414,6 @@ export function SchedulesPage() {
         />
 
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          {/* Top navigation */}
           <div className="pt-6 pb-2"></div>
 
           {/* Status Tabs + Primary CTA (+ Assign) cùng một hàng ngang */}
@@ -529,7 +581,7 @@ export function SchedulesPage() {
             </div>
           )}
 
-          {/* Horizontal row list */}
+          {/* Table */}
           <ScheduleTable
             items={paginatedItems}
             loading={loading}
@@ -539,7 +591,7 @@ export function SchedulesPage() {
             onDelete={(target) => setDeleteTarget(target)}
           />
 
-          {/* Footer pagination — đồng bộ với trang Events */}
+          {/* Footer pagination */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
             <p>
               Showing <span className="font-semibold text-slate-800">{startIndex}</span> to{' '}
@@ -547,7 +599,7 @@ export function SchedulesPage() {
               <span className="font-semibold text-slate-800">{visibleItems.length}</span> schedules
             </p>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Button
                 type="button"
                 variant="ghost"
@@ -555,21 +607,44 @@ export function SchedulesPage() {
                 disabled={safePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 aria-label="Previous page"
-                className="h-8 w-8 rounded-full"
+                className="h-8 w-8 rounded-full text-slate-700 hover:bg-white disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
 
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#3d523e] text-xs font-semibold text-white">
-                {safePage}
-              </span>
+              {getPaginationItems(safePage, totalPages).map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span
+                    key={`slot-${idx}`}
+                    className="grid h-8 w-8 place-items-center text-xs font-medium text-slate-500 select-none"
+                  >
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={`slot-${idx}`}
+                    type="button"
+                    onClick={() => setCurrentPage(item)}
+                    aria-current={item === safePage ? 'page' : undefined}
+                    className={`grid h-8 w-8 cursor-pointer place-items-center rounded-full text-xs font-semibold tabular-nums ${
+                      item === safePage
+                        ? 'bg-[#3d523e] text-white'
+                        : 'text-slate-700 hover:bg-white'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ),
+              )}
 
               <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 disabled={safePage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 aria-label="Next page"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-8 w-8 rounded-full text-slate-700 hover:bg-white disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -582,7 +657,7 @@ export function SchedulesPage() {
       {formDialog && (
         <ScheduleFormDialog
           dialogState={formDialog}
-          eventOptions={eventOptions}
+          eventOptions={assignableEventOptions}
           volunteerOptions={volunteerOptions}
           existingSchedules={existingScheduleSlots}
           onClose={() => setFormDialog(null)}

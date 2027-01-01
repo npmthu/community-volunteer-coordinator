@@ -418,7 +418,7 @@ export type GetMySchedulesQuery = { mySchedules: Array<{ volunteerId: number, sh
 export type GetScheduleFormOptionsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetScheduleFormOptionsQuery = { events: Array<{ id: number, title: string }>, volunteers: { items: Array<{ id: number, fullName: string, email: string }> } };
+export type GetScheduleFormOptionsQuery = { events: Array<{ id: number, title: string, status: EventStatus }>, volunteers: { items: Array<{ id: number, fullName: string, email: string }> }, allVolunteers: { items: Array<{ id: number, fullName: string, skills: Array<{ id: number, name: string }> }> } };
 
 export type CreateScheduleMutationVariables = Exact<{
   input: CreateScheduleInput;
@@ -2116,12 +2116,23 @@ export const GetScheduleFormOptionsDocument = gql`
   events {
     id
     title
+    status
   }
   volunteers(page: {page: 1, limit: 100}) {
     items {
       id
       fullName
       email
+    }
+  }
+  allVolunteers(input: {page: 1, pageSize: 100}) {
+    items {
+      id
+      fullName
+      skills {
+        id
+        name
+      }
     }
   }
 }
