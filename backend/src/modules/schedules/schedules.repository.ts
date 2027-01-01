@@ -8,6 +8,25 @@ const scheduleInclude = {
   attendance: { select: { status: true } },
 } satisfies Prisma.ScheduleInclude;
 
+export const scheduleReadInclude = {
+  volunteer: {
+    select: { id: true, email: true, fullName: true, role: true, isEmailVerified: true },
+  },
+  shift: {
+    select: {
+      id: true,
+      eventId: true,
+      shiftName: true,
+      shiftDate: true,
+      startTime: true,
+      endTime: true,
+      quota: true,
+      event: { select: { id: true, title: true, status: true } },
+    },
+  },
+  attendance: { select: { status: true } },
+} satisfies Prisma.ScheduleInclude;
+
 export function createSchedulesRepository(prisma: PrismaClient) {
   return {
     findUserStatus(userId: number) {
@@ -38,6 +57,19 @@ export function createSchedulesRepository(prisma: PrismaClient) {
       return client.schedule.findUnique({
         where: { volunteerId_shiftId: { volunteerId, shiftId } },
         include: scheduleInclude,
+      });
+    },
+
+    updateSchedule(
+      tx: Prisma.TransactionClient,
+      volunteerId: number,
+      shiftId: number,
+      data: { isAssigned?: boolean; notes?: string | null },
+    ) {
+      return tx.schedule.update({
+        where: { volunteerId_shiftId: { volunteerId, shiftId } },
+        data,
+        include: scheduleReadInclude,
       });
     },
 
