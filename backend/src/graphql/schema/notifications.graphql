@@ -1,0 +1,32 @@
+enum NotificationCategory {
+  SYSTEM
+  EVENT
+  SHIFT
+  ATTENDANCE
+  COMMUNICATION
+}
+
+type InAppNotification {
+  id: Int!
+  notificationId: Int!
+  eventId: Int!
+  coordinatorId: Int
+  type: NotificationType
+  category: NotificationCategory!
+  subject: String!
+  message: String!
+  createdAt: String!
+  readAt: String
+  isRead: Boolean!
+}
+
+extend type Query {
+  myNotifications(limit: Int, unreadOnly: Boolean, sinceDays: Int): [InAppNotification!]!
+
+  unreadNotificationsCount: Int!
+}
+
+extend type Mutation {
+  markNotificationRead(notificationId: Int!): InAppNotification!
+  markAllNotificationsRead: Int!
+}

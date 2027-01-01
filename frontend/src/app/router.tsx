@@ -24,6 +24,7 @@ import { EventsManagementPage } from '../pages/coordinator/EventsManagementPage'
 import { EventFormPage } from '../pages/coordinator/EventFormPage';
 import { DashboardPage } from '../pages/coordinator/DashboardPage';
 import { CommunicationPage } from '../pages/coordinator/CommunicationPage';
+import { NotificationsPageRoute } from '../features/notifications/NotificationsPageRoute';
 
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+      { path: '/notifications', element: <NotificationsPageRoute /> },
       { path: '/profile', element: <MyProfilePage /> },
 
       {
@@ -82,3 +84,13 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+
+export const NOTIFICATIONS_ROUTE = '/notifications';
+
+export function navigateToUrl(url: string, navigate?: (to: string) => void): void {
+  if (navigate) {
+    navigate(url);
+    return;
+  }
+  window.location.assign(url);
+}

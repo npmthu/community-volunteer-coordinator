@@ -121,6 +121,7 @@ export function createShiftsService(
         quota: range.quota,
         description: range.description ?? null,
         expRequired: range.expRequired ?? false,
+        ...(input.skillIds !== undefined ? { skillIds: input.skillIds } : {}),
       };
       return repository.create(data);
     },
@@ -160,6 +161,7 @@ export function createShiftsService(
         quota: range.quota,
         description: range.description ?? null,
         expRequired: range.expRequired ?? false,
+        ...(input.skillIds !== undefined ? { skillIds: input.skillIds } : {}),
       };
       return repository.update(id, data);
     },
@@ -212,7 +214,7 @@ export function createShiftsService(
       const currentTime = (ctx.now ?? (() => new Date()))();
       const trimmedSearch = filter?.search?.trim();
 
-      const [shifts, activeSchedules] = await Promise.all([
+      const [shifts, activeSchedules, volunteerSkills] = await Promise.all([
         prisma.shift.findMany({
           where: {
             ...(filter?.eventId ? { eventId: filter.eventId } : {}),
@@ -228,6 +230,9 @@ export function createShiftsService(
             schedules: {
               where: { isAssigned: true },
               select: { volunteerId: true },
+            },
+            shiftSkills: {
+              select: { skillId: true },
             },
           },
           orderBy: [{ shiftDate: 'asc' }, { startTime: 'asc' }],
@@ -246,8 +251,13 @@ export function createShiftsService(
             },
           },
         }),
+        prisma.volunteerSkill.findMany({
+          where: { volunteerId: user.userId },
+          select: { skillId: true },
+        }),
       ]);
 
+      const volunteerSkillSet = new Set(volunteerSkills.map((item) => item.skillId));
       const activeShiftTimes = activeSchedules.map((entry) => entry.shift);
 
       return shifts
@@ -267,7 +277,11 @@ export function createShiftsService(
             }));
 
           const hasTimeConflict = conflictingShifts.length > 0;
-          const canApply = !viewerSignedUp && slotsLeft > 0 && !hasTimeConflict;
+          const meetsSkillRequirement =
+            shift.shiftSkills.length === 0 ||
+            shift.shiftSkills.some((item) => volunteerSkillSet.has(item.skillId));
+          const canApply =
+            !viewerSignedUp && slotsLeft > 0 && !hasTimeConflict && meetsSkillRequirement;
 
           return {
             ...shift,

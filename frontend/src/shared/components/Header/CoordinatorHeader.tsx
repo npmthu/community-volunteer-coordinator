@@ -1,9 +1,12 @@
-import { Bell, ChevronDown, LogOut, User } from 'lucide-react';
+import { ChevronDown, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 import logo from '../../../assets/logo.svg';
 import './Header.css';
+import { HeaderNotificationsSlot } from '@/features/notifications/components/HeaderNotificationsSlot';
+import { NOTIFICATIONS_ROUTE, navigateToUrl } from '@/app/router';
+import { notificationsDataSource } from '@/features/notifications/notifications.dataSource';
 
 type CoordinatorHeaderProps = {
   user: {
@@ -34,6 +37,7 @@ export function CoordinatorHeader({
 }: CoordinatorHeaderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const showNavLinks = !minimal && pathname !== '/coordinator/homepage';
 
@@ -88,13 +92,14 @@ export function CoordinatorHeader({
 
         {/* Bell + Avatar bên phải */}
         <div className="flex shrink-0 items-center gap-4">
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="rounded-full p-2 text-[var(--coordi-header-ink)] transition hover:bg-accent"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+          <div className="text-yellow-300">
+            <HeaderNotificationsSlot
+              dataSource={notificationsDataSource}
+              enabled
+              onNavigate={(url) => navigateToUrl(url, navigate)}
+              onSeeAll={() => navigateToUrl(NOTIFICATIONS_ROUTE, navigate)}
+            />
+          </div>
 
           <span className="coordi-greeting hidden md:inline">Hello, {displayName}</span>
 

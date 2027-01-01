@@ -10,6 +10,7 @@ import { resolvers } from './graphql/resolvers/index.js';
 import { prisma } from './lib/prisma.js';
 import { startEventStatusCron } from './modules/events/events.status-sync.js';
 import { errorHandler } from './middleware/error-handler.js';
+import { startNotificationsCron } from './modules/notifications/notifications.cron.js';
 
 const schemaDirectory = new URL('./graphql/schema/', import.meta.url);
 
@@ -25,6 +26,7 @@ const typeDefs = [
   readFileSync(fileURLToPath(new URL('dashboard.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('communications.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('userprofile.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('notifications.graphql', schemaDirectory)), 'utf8'),
 ];
 
 const apollo = new ApolloServer<GraphQLContext>({
@@ -103,7 +105,16 @@ const stopStatusCron =
         intervalMs: Number(process.env.EVENT_STATUS_CRON_INTERVAL_MS) || 5 * 60 * 1000,
       });
 
+const stopNotificationsCron =
+  process.env.DISABLE_NOTIFICATIONS_CRON === 'true'
+    ? () => {}
+    : startNotificationsCron({
+        prisma,
+        intervalMs: Number(process.env.NOTIFICATIONS_CRON_INTERVAL_MS) || 15 * 60 * 1000,
+      });
+
 async function shutdown(): Promise<void> {
+  stopNotificationsCron();
   stopStatusCron();
   httpServer.close();
   await apollo.stop();
