@@ -3,6 +3,8 @@ import { scheduleError } from '@/features/schedules/scheduleError';
 import {
   useAvailableShiftsQuery,
   useCancelSignupMutation,
+  useJoinEventWaitlistMutation,
+  useLeaveEventWaitlistMutation,
   useJoinShiftWaitlistMutation,
   useLeaveShiftWaitlistMutation,
   useSignUpForShiftMutation,
@@ -41,6 +43,8 @@ export function ShiftApplyModal({
   const [signUpForShift, { loading: applying }] = useSignUpForShiftMutation();
   const [cancelSignup, { loading: cancelling }] = useCancelSignupMutation();
 
+  const [joinEvent] = useJoinEventWaitlistMutation();
+  const [leaveEvent] = useLeaveEventWaitlistMutation();
   const [joinShift] = useJoinShiftWaitlistMutation();
   const [leaveShift] = useLeaveShiftWaitlistMutation();
   const [waiting, setWaiting] = useState(false);
@@ -74,6 +78,20 @@ export function ShiftApplyModal({
     } finally {
       setWaiting(false);
     }
+  }
+
+  const canJoinEvent = shifts.some((shift) => shift.canJoinWaitlist);
+  const canLeaveEvent = shifts.some((shift) => shift.viewerWaitlisted);
+
+  function toggleEventWaitlist(join: boolean) {
+    return changeWaitlist(async () => {
+      const variables = { eventId };
+      const rows = join
+        ? (await joinEvent({ variables })).data?.joinEventWaitlist
+        : (await leaveEvent({ variables })).data?.leaveEventWaitlist;
+      if (!rows?.length) return 'No waitlists changed.';
+      return `${join ? 'Joined' : 'Left'} ${rows.length} shift waitlist${rows.length === 1 ? '' : 's'}.`;
+    });
   }
 
   function toggleShiftWaitlist() {
@@ -176,6 +194,39 @@ export function ShiftApplyModal({
             <dd className="text-[#3F4E42]">{requirementLabel}</dd>
           </div>
         </dl>
+
+        {volunteerId && (canJoinEvent || canLeaveEvent) && (
+          <section className="mt-3 rounded-xl border border-[#C9D8C5] p-3">
+            <p className="text-xs leading-relaxed text-[#3F4E42]">
+              Join every upcoming shift waitlist that fits your schedule. A coordinator can then
+              assign you to a shift. Leaving waitlists keeps your confirmed shifts.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {canJoinEvent && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => toggleEventWaitlist(true)}
+                >
+                  Join waitlist for any shift
+                </Button>
+              )}
+              {canLeaveEvent && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => toggleEventWaitlist(false)}
+                >
+                  Leave all event waitlists
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
 
         <div className="mt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5A685D]">
