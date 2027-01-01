@@ -28,7 +28,7 @@ function setup() {
       status: 'ACTIVE',
       volunteerSkills: [],
       _count: { schedules: 0 },
-      schedules: [{ shift }],
+      schedules: [{ shift, isAssigned: true, waitlistedAt: null }],
     },
   ]);
   const prisma = {
@@ -77,7 +77,7 @@ describe('schedule planning access and selection', () => {
   });
 
   it.each(['UPCOMING', 'IN_PROGRESS'])(
-    'reads only active assignments for future shifts of %s events',
+    'loads the roster and waitlists only for future shifts of %s events',
     async (status) => {
       const { service, event, users } = setup();
       event.mockResolvedValueOnce({ coordinatorId: actor.userId, status });
@@ -89,7 +89,22 @@ describe('schedule planning access and selection', () => {
         flaggedAssignments: 0,
       });
       expect(users.mock.calls[0][0]).toMatchObject({
-        where: { schedules: { some: { shiftId: { in: [1] }, isAssigned: true } } },
+        where: {
+          OR: [
+            { schedules: { some: { shiftId: { in: [1] }, isAssigned: true } } },
+            {
+              role: 'VOLUNTEER',
+              status: 'ACTIVE',
+              schedules: {
+                some: {
+                  shiftId: { in: [1] },
+                  isAssigned: false,
+                  waitlistedAt: { not: null },
+                },
+              },
+            },
+          ],
+        },
         select: {
           _count: {
             select: {
@@ -108,7 +123,12 @@ describe('schedule planning access and selection', () => {
             },
           },
           schedules: {
-            where: { isAssigned: true, shift: { shiftDate: { in: [shift.shiftDate] } } },
+            where: {
+              OR: [
+                { isAssigned: true, shift: { shiftDate: { in: [shift.shiftDate] } } },
+                { shiftId: { in: [1] }, isAssigned: false, waitlistedAt: { not: null } },
+              ],
+            },
           },
         },
       });

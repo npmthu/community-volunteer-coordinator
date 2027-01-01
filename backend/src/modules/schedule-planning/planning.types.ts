@@ -17,3 +17,8 @@ export interface PlanVolunteer {
   // Assigned shifts only. Other events contribute times, never roster details.
   assignments: (DbShiftTime & { id: number })[];
 }
+
+export interface WaitlistCandidate extends PlanVolunteer {
+  shiftId: number;
+  waitlistedAt: Date;
+}
