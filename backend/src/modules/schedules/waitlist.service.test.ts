@@ -184,3 +184,184 @@ describe('joining waitlists', () => {
     expect(repo.joinWaitlists).not.toHaveBeenCalled();
   });
 });
+
+describe('leaving waitlists', () => {
+  it('leaves once and returns inactive or assigned rows unchanged', async () => {
+    const { service, repo, tx } = setup();
+    await expect(service.leaveShiftWaitlist(7, volunteer)).resolves.toMatchObject({
+      state: 'INACTIVE',
+    });
+    expect(repo.lockUser).toHaveBeenCalledBefore(repo.lockShift);
+    expect(repo.lockShift).toHaveBeenCalledBefore(repo.findSchedule);
+    expect(repo.leaveWaitlists).toHaveBeenCalledWith(tx, 9, [7]);
+    repo.findSchedule.mockResolvedValue(inactive);
+    await expect(service.leaveShiftWaitlist(7, volunteer)).resolves.toMatchObject({
+      state: 'INACTIVE',
+    });
+    repo.findSchedule.mockResolvedValue(assigned);
+    await expect(service.leaveShiftWaitlist(7, volunteer)).resolves.toMatchObject({
+      state: 'ASSIGNED',
+    });
+    expect(repo.leaveWaitlists).toHaveBeenCalledOnce();
+  });
+
+  it('leaves only changed rows even after event cancellation and allows empty repeats', async () => {
+    const { service, repo, tx } = setup();
+    repo.findEvent.mockResolvedValue({ ...event, status: 'CANCELLED' });
+    await expect(service.leaveEventWaitlist(5, volunteer)).resolves.toMatchObject([
+      { shiftId: 7, state: 'INACTIVE' },
+    ]);
+    expect(repo.lockUser).toHaveBeenCalledBefore(repo.lockEventShifts);
+    expect(repo.lockEventShifts).toHaveBeenCalledWith(tx, 5);
+    expect(repo.leaveWaitlists).toHaveBeenCalledWith(tx, 9, [7, 8]);
+    repo.leaveWaitlists.mockResolvedValue([]);
+    await expect(service.leaveEventWaitlist(5, volunteer)).resolves.toEqual([]);
+  });
+
+  it('does not fabricate a missing schedule or event', async () => {
+    const { service, repo } = setup();
+    repo.findSchedule.mockResolvedValue(null);
+    repo.findEvent.mockResolvedValue(null);
+    await expect(service.leaveShiftWaitlist(7, volunteer)).rejects.toMatchObject(
+      error('NOT_FOUND'),
+    );
+    await expect(service.leaveEventWaitlist(5, volunteer)).rejects.toMatchObject(
+      error('NOT_FOUND'),
+    );
+    expect(repo.leaveWaitlists).not.toHaveBeenCalled();
+  });
+});
+
+describe('shift eligibility for both joining and promotion', () => {
+  it.each(['DRAFT', 'COMPLETED', 'CANCELLED', null])(
+    'rejects closed or missing shifts (%s)',
+    async (status) => {
+      const { service, repo } = setup();
+      repo.findShiftInTransaction.mockResolvedValue(
+        status ? { ...shift, event: { ...event, status } } : null,
+      );
+      await expect(service.joinShiftWaitlist(7, volunteer)).rejects.toMatchObject(
+        error('NOT_FOUND'),
+      );
+      await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+        error('NOT_FOUND'),
+      );
+      expect(repo.findSchedule).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['08:00', '07:59'])('rejects started shifts (%s)', async (start) => {
+    const { service, repo } = setup();
+    repo.findShiftInTransaction.mockResolvedValue({ ...shift, startTime: toDbTime(start) });
+    await expect(service.joinShiftWaitlist(7, volunteer)).rejects.toMatchObject(
+      conflict('SHIFT_STARTED'),
+    );
+    await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+      conflict('SHIFT_STARTED'),
+    );
+    expect(repo.findSchedule).not.toHaveBeenCalled();
+  });
+});
+
+describe('promotion', () => {
+  it('requires a signed-in coordinator, valid IDs and ownership before reading membership', async () => {
+    const { service, repo, transaction } = setup();
+    await expect(service.promoteFromWaitlist(7, 9, { currentUser: null })).rejects.toMatchObject(
+      error('UNAUTHENTICATED'),
+    );
+    await expect(service.promoteFromWaitlist(7, 9, volunteer)).rejects.toMatchObject(
+      error('FORBIDDEN'),
+    );
+    await expect(service.promoteFromWaitlist(7, -1, owner)).rejects.toMatchObject(
+      error('BAD_USER_INPUT'),
+    );
+    await expect(service.promoteFromWaitlist(0, 9, owner)).rejects.toMatchObject(
+      error('BAD_USER_INPUT'),
+    );
+    expect(transaction).not.toHaveBeenCalled();
+    repo.findShiftInTransaction.mockResolvedValue({
+      ...shift,
+      event: { ...event, coordinatorId: 3 },
+    });
+    await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+      error('FORBIDDEN'),
+    );
+    expect(repo.findSchedule).not.toHaveBeenCalled();
+  });
+
+  it.each([null, inactive, assigned, { ...waiting, isAssigned: true }])(
+    'requires a waiting row (case %#)',
+    async (row) => {
+      const { service, repo } = setup();
+      repo.findSchedule.mockResolvedValue(row);
+      await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+        conflict('NOT_WAITLISTED'),
+      );
+      expect(repo.countActive).not.toHaveBeenCalled();
+      expect(repo.promote).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    null,
+    { role: 'COORDINATOR', status: 'ACTIVE' },
+    { role: 'VOLUNTEER', status: 'INACTIVE' },
+  ])('rejects an invalid target (case %#)', async (user) => {
+    const { service, repo } = setup();
+    repo.findUserStatusInTransaction.mockResolvedValue(user);
+    await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+      error('FORBIDDEN'),
+    );
+    expect(repo.promote).not.toHaveBeenCalled();
+  });
+
+  it('preserves membership on full or conflicting shifts', async () => {
+    const { service, repo } = setup();
+    repo.countActive.mockResolvedValueOnce(1);
+    repo.findActiveForVolunteerOnDate.mockResolvedValue([{ shift: other }]);
+    await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+      conflict('SHIFT_FULL'),
+    );
+    await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+      conflict('TIME_OVERLAP'),
+    );
+    expect(repo.promote).not.toHaveBeenCalled();
+    expect(repo.clearOverlappingWaitlists).not.toHaveBeenCalled();
+  });
+
+  it('rejects a lost membership at write time without clearing other waitlists', async () => {
+    const { service, repo } = setup();
+    repo.promote.mockResolvedValue(undefined);
+    await expect(service.promoteFromWaitlist(7, 9, owner)).rejects.toMatchObject(
+      conflict('NOT_WAITLISTED'),
+    );
+    expect(repo.clearOverlappingWaitlists).not.toHaveBeenCalled();
+  });
+
+  it.each(['UPCOMING', 'IN_PROGRESS'])(
+    'locks target then shift and clears overlaps atomically for %s',
+    async (status) => {
+      const { service, repo, transaction, tx } = setup();
+      const target = { ...shift, event: { ...event, status } };
+      repo.findShiftInTransaction.mockResolvedValue(target);
+      repo.findActiveForVolunteerOnDate.mockResolvedValue([
+        { shift: { ...other, startTime: shift.endTime, endTime: toDbTime('12:00') } },
+      ]);
+      await expect(service.promoteFromWaitlist(7, 9, owner)).resolves.toMatchObject({
+        state: 'ASSIGNED',
+        isAssigned: true,
+      });
+      expect(transaction).toHaveBeenCalledOnce();
+      expect(repo.lockUser).toHaveBeenCalledWith(tx, 9);
+      expect(repo.lockUser).toHaveBeenCalledBefore(repo.lockShift);
+      expect(repo.lockShift).toHaveBeenCalledWith(tx, 7);
+      expect(repo.lockShift).toHaveBeenCalledBefore(repo.findShiftInTransaction);
+      expect(repo.findSchedule).toHaveBeenCalledWith(tx, 9, 7);
+      expect(repo.countActive).toHaveBeenCalledWith(tx, 7);
+      expect(repo.findActiveForVolunteerOnDate).toHaveBeenCalledWith(tx, 9, shift.shiftDate);
+      expect(repo.promote).toHaveBeenCalledWith(tx, 9, 7);
+      expect(repo.promote).toHaveBeenCalledBefore(repo.clearOverlappingWaitlists);
+      expect(repo.clearOverlappingWaitlists).toHaveBeenCalledWith(tx, 9, target);
+    },
+  );
+});
