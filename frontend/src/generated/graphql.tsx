@@ -485,6 +485,20 @@ export type LeaveShiftWaitlistMutationVariables = Exact<{
 
 export type LeaveShiftWaitlistMutation = { leaveShiftWaitlist: { shiftId: number, volunteerId: number, state: ScheduleState } };
 
+export type JoinEventWaitlistMutationVariables = Exact<{
+  eventId: number;
+}>;
+
+
+export type JoinEventWaitlistMutation = { joinEventWaitlist: Array<{ shiftId: number, volunteerId: number, state: ScheduleState }> };
+
+export type LeaveEventWaitlistMutationVariables = Exact<{
+  eventId: number;
+}>;
+
+
+export type LeaveEventWaitlistMutation = { leaveEventWaitlist: Array<{ shiftId: number, volunteerId: number, state: ScheduleState }> };
+
 export type GetShiftsQueryVariables = Exact<{
   eventId: number;
 }>;
@@ -2538,6 +2552,76 @@ export function useLeaveShiftWaitlistMutation(baseOptions?: Apollo.MutationHookO
 export type LeaveShiftWaitlistMutationHookResult = ReturnType<typeof useLeaveShiftWaitlistMutation>;
 export type LeaveShiftWaitlistMutationResult = Apollo.MutationResult<LeaveShiftWaitlistMutation>;
 export type LeaveShiftWaitlistMutationOptions = Apollo.BaseMutationOptions<LeaveShiftWaitlistMutation, LeaveShiftWaitlistMutationVariables>;
+export const JoinEventWaitlistDocument = gql`
+    mutation JoinEventWaitlist($eventId: Int!) {
+  joinEventWaitlist(eventId: $eventId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type JoinEventWaitlistMutationFn = Apollo.MutationFunction<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>;
+
+/**
+ * __useJoinEventWaitlistMutation__
+ *
+ * To run a mutation, you first call `useJoinEventWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useJoinEventWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [joinEventWaitlistMutation, { data, loading, error }] = useJoinEventWaitlistMutation({
+ *   variables: {
+ *      eventId: // value for 'eventId'
+ *   },
+ * });
+ */
+export function useJoinEventWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>(JoinEventWaitlistDocument, options);
+      }
+export type JoinEventWaitlistMutationHookResult = ReturnType<typeof useJoinEventWaitlistMutation>;
+export type JoinEventWaitlistMutationResult = Apollo.MutationResult<JoinEventWaitlistMutation>;
+export type JoinEventWaitlistMutationOptions = Apollo.BaseMutationOptions<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>;
+export const LeaveEventWaitlistDocument = gql`
+    mutation LeaveEventWaitlist($eventId: Int!) {
+  leaveEventWaitlist(eventId: $eventId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type LeaveEventWaitlistMutationFn = Apollo.MutationFunction<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>;
+
+/**
+ * __useLeaveEventWaitlistMutation__
+ *
+ * To run a mutation, you first call `useLeaveEventWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useLeaveEventWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [leaveEventWaitlistMutation, { data, loading, error }] = useLeaveEventWaitlistMutation({
+ *   variables: {
+ *      eventId: // value for 'eventId'
+ *   },
+ * });
+ */
+export function useLeaveEventWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>(LeaveEventWaitlistDocument, options);
+      }
+export type LeaveEventWaitlistMutationHookResult = ReturnType<typeof useLeaveEventWaitlistMutation>;
+export type LeaveEventWaitlistMutationResult = Apollo.MutationResult<LeaveEventWaitlistMutation>;
+export type LeaveEventWaitlistMutationOptions = Apollo.BaseMutationOptions<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>;
 export const GetShiftsDocument = gql`
     query GetShifts($eventId: Int!) {
   shifts(eventId: $eventId) {

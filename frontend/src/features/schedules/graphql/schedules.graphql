@@ -157,3 +157,19 @@ mutation LeaveShiftWaitlist($shiftId: Int!) {
     state
   }
 }
+
+mutation JoinEventWaitlist($eventId: Int!) {
+  joinEventWaitlist(eventId: $eventId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+
+mutation LeaveEventWaitlist($eventId: Int!) {
+  leaveEventWaitlist(eventId: $eventId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
