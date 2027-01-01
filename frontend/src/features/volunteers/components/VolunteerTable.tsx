@@ -38,15 +38,15 @@ export function VolunteerTable({
   onRetry,
 }: VolunteerTableProps) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
-      <Table className="table-auto">
+    <div className="overflow-x-auto px-0.5">
+      <Table className="table-auto border-separate border-spacing-y-2.5">
         <TableHeader>
-          <TableRow className="border-b border-slate-300 hover:bg-transparent">
+          <TableRow>
             {COLUMNS.map((column) => (
               <TableHead
                 key={column.label}
                 scope="col"
-                className={`py-3.5 text-sm font-semibold text-slate-800 ${column.className}`}
+                className={`py-3.5 text-sm font-semibold ${column.className}`}
               >
                 {column.label}
               </TableHead>

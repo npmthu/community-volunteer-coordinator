@@ -1,6 +1,15 @@
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { SearchFilter, DropdownFilter, type FilterOption } from '@/shared/components/filter';
 
 import { Button } from '@/shared/components/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/Table';
 
 import { formatNumber, formatPercentage } from '../utils/dashboardFormatters';
 
@@ -81,82 +90,67 @@ export function VolunteerRankingTable({
         <h3 className="text-base font-semibold text-foreground">Leaderboard</h3>
 
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="relative min-w-0 flex-1 sm:w-60">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
+          <SearchFilter
+            value={search}
+            onChange={(value) => onSearchChange(value.slice(0, 100))}
+            placeholder="Search volunteers..."
+            ariaLabel="Search volunteers"
+          />
 
-            <input
-              type="search"
-              aria-label="Search volunteers"
-              placeholder="Search volunteers..."
-              value={search}
-              maxLength={100}
-              onChange={(event) => onSearchChange(event.target.value)}
-              className="h-9 w-full rounded-sm border border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-
-          <select
-            aria-label="Ranking range"
+          <DropdownFilter
+            label="Ranking range"
             value={mode}
-            onChange={(event) => onModeChange(event.target.value as RankingMode)}
-            className="h-9 rounded-sm border border-input bg-card px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="5">Top 5</option>
-            <option value="10">Top 10</option>
-            <option value="all">All Volunteers</option>
-          </select>
+            onChange={(v) => onModeChange(v as RankingMode)}
+            options={
+              [
+                { value: '5', label: '5' },
+                { value: '10', label: '10' },
+                { value: 'all', label: 'All time' },
+              ] satisfies FilterOption[]
+            }
+          />
         </div>
       </div>
 
-      <div className="overflow-x-auto" aria-busy={loading}>
-        <table className="w-full min-w-[850px] border-separate border-spacing-y-1 text-sm">
-          <thead>
-            <tr className="bg-secondary text-xs text-secondary-foreground">
+      <div aria-busy={loading}>
+        <Table className="min-w-[850px] table-auto">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
               {columns.map((column, index) => (
-                <th
+                <TableHead
                   key={column}
                   scope="col"
-                  className={`whitespace-nowrap px-3 py-3 font-semibold ${
-                    index === 0
-                      ? 'rounded-l-sm text-center'
-                      : index === 1
-                        ? 'text-left'
-                        : 'text-center'
-                  } ${index === columns.length - 1 ? 'rounded-r-sm' : ''}`}
+                  className={`whitespace-nowrap px-3 py-3.5 ${
+                    index === 1 ? 'text-left' : 'text-center'
+                  }`}
                 >
                   {column}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
+            </TableRow>
+          </TableHeader>
 
-          <tbody>
+          <TableBody>
             {items.length === 0 ? (
-              <tr>
-                <td
+              <TableRow className="hover:bg-transparent">
+                <TableCell
                   colSpan={columns.length}
-                  className="py-12 text-center text-sm text-muted-foreground"
+                  className="py-12 text-center text-muted-foreground"
                 >
                   {loading
                     ? 'Loading volunteers...'
                     : search.trim()
                       ? 'No matching volunteers found'
                       : 'No volunteer participation recorded'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               items.map((item) => {
                 const palette = rankColors[item.rank];
 
                 return (
-                  <tr
-                    key={item.volunteerId}
-                    className="bg-surface transition-colors hover:bg-muted"
-                  >
-                    <td className="rounded-l-sm px-3 py-3 text-center">
+                  <TableRow key={item.volunteerId}>
+                    <TableCell className="px-3 py-3 text-center">
                       <span
                         className="inline-flex size-7 items-center justify-center rounded-sm text-xs font-bold tabular-nums"
                         style={{
@@ -166,49 +160,51 @@ export function VolunteerRankingTable({
                       >
                         {item.rank}
                       </span>
-                    </td>
+                    </TableCell>
 
-                    <td className="px-3 py-3 font-medium text-foreground">{item.fullName}</td>
+                    <TableCell className="px-3 py-3 font-medium text-foreground">
+                      {item.fullName}
+                    </TableCell>
 
-                    <td className="px-3 py-3 text-center tabular-nums">
+                    <TableCell className="px-3 py-3 text-center tabular-nums">
                       {formatNumber(item.assignedShifts)}
-                    </td>
+                    </TableCell>
 
-                    <td className="px-3 py-3 text-center font-semibold tabular-nums text-success">
+                    <TableCell className="px-3 py-3 text-center font-semibold tabular-nums text-success">
                       {formatNumber(item.attendedShifts)}
-                    </td>
+                    </TableCell>
 
-                    <td
+                    <TableCell
                       className={`px-3 py-3 text-center tabular-nums ${
                         item.absentShifts > 0 ? 'text-destructive' : 'text-muted-foreground'
                       }`}
                     >
                       {formatNumber(item.absentShifts)}
-                    </td>
+                    </TableCell>
 
-                    <td
+                    <TableCell
                       className={`px-3 py-3 text-center tabular-nums ${
                         item.pendingShifts > 0 ? 'text-warning-foreground' : 'text-muted-foreground'
                       }`}
                     >
                       {formatNumber(item.pendingShifts)}
-                    </td>
+                    </TableCell>
 
-                    <td className="px-3 py-3 text-center tabular-nums">
+                    <TableCell className="px-3 py-3 text-center tabular-nums">
                       {formatNumber(item.participatedEvents)}
-                    </td>
+                    </TableCell>
 
-                    <td className="rounded-r-sm px-3 py-3 text-center">
+                    <TableCell className="px-3 py-3 text-center">
                       <span className="font-semibold tabular-nums text-foreground">
                         {formatPercentage(item.attendanceRate)}
                       </span>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

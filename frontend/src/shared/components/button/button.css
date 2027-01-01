@@ -125,3 +125,13 @@
   width: 2.25rem;
   padding: 0;
 }
+
+.cvc-btn.cvc-btn--link {
+  padding-left: 0;
+  padding-right: 0;
+  padding-inline: 0;
+  height: auto;
+  min-height: 0;
+  justify-content: flex-start;
+  width: fit-content;
+}

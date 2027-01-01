@@ -60,7 +60,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#E2E8E4] px-5 py-8">
+    <main className="grid min-h-screen place-items-center bg-[#e2e8e4] px-5 py-8">
       <form
         onSubmit={(event) => void handleSubmit(event)}
         className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl"

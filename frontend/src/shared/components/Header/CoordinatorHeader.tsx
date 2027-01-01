@@ -64,7 +64,7 @@ export function CoordinatorHeader({
 
   return (
     <header className="coordi-topbar sticky top-0 z-50 border-b">
-      <nav className="flex w-full items-center justify-between gap-6 pl-2 pr-6 sm:pr-10 py-1.5">
+      <nav className="mx-auto flex min-h-[3.75rem] w-full max-w-[1380px] items-center justify-between gap-6 px-6 py-1.5">
         {/* Logo */}
         <div className="shrink-0">
           <NavLink to="/coordinator/homepage" className="flex items-center gap-2">

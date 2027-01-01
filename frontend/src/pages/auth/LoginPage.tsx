@@ -191,7 +191,7 @@ export function LoginPage() {
 
   if (token && status === 'hydrating') {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#E2E8E4] px-6">
+      <main className="grid min-h-[100dvh] place-items-center bg-[#e2e8e4] px-6">
         <p className="text-sm font-medium text-[#4F6D3A]" role="status" aria-live="polite">
           Checking your session...
         </p>
@@ -261,7 +261,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen w-full bg-[#E2E8E4] lg:grid lg:grid-cols-2">
+    <main className="min-h-screen w-full bg-[#e2e8e4] lg:grid lg:grid-cols-2">
       <section className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-8">
         <div className="w-full max-w-md rounded-3xl bg-white px-6 py-8 shadow-lg sm:px-8">
           <div className="mb-8 text-center">
@@ -389,7 +389,7 @@ export function LoginPage() {
         </div>
       </section>
 
-      <aside className="relative hidden overflow-hidden bg-[#E2E8E4] lg:block">
+      <aside className="relative hidden overflow-hidden bg-background lg:block">
         <svg
           viewBox="0 0 825 1025"
           preserveAspectRatio="xMaxYMin slice"

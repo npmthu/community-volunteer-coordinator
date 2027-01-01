@@ -1,12 +1,16 @@
 import {} from 'react-router-dom';
 import { AttendanceTable } from '@/features/attendance/components/AttendanceTable';
-import { QRCheckInButton } from '@/features/attendance/components/qr/QRCheckInButton';
 import { QRCheckInModal } from '@/features/attendance/components/qr/QRCheckInModal';
 import { useAttendance } from '@/features/attendance/hooks/useAttendance';
 import { useQRCheckIn } from '@/features/attendance/hooks/useQRCheckIn';
-import { Input } from '@/shared/components/Input';
-import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { HeroBanner } from '@/shared/components/HeroBanner';
+import {
+  SearchFilter,
+  DropdownFilter,
+  DateFilter,
+  FilterReset,
+  type FilterOption,
+} from '@/shared/components/filter';
 
 export function AttendancePage() {
   const {
@@ -28,12 +32,8 @@ export function AttendancePage() {
 
   const {
     isModalOpen,
-    buttonState,
-    allowedFromLabel,
-    isDisabled,
     error: qrError,
     session,
-    openModal,
     closeModal,
   } = useQRCheckIn({
     selectedShift,
@@ -41,7 +41,7 @@ export function AttendancePage() {
 
   return (
     <div
-      className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
+      className="min-h-screen bg-[#e2e8e4] pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Hero Banner */}
@@ -53,51 +53,35 @@ export function AttendancePage() {
 
         {/* Search and Filters */}
         <div className="mb-6">
-          <SearchFilterBar
-            searchValue={searchText}
-            onSearchChange={(value) => updateFilter('q', value)}
-            searchPlaceholder="Search by name"
-            filters={[
-              {
-                key: 'event',
-                placeholder: 'Events',
-                allLabel: 'Events',
-                value: filterEvent,
-                onChange: (value) => updateFilter('eventId', value),
-                options: eventOptions,
-                className: 'min-w-0 w-1/6 flex-none',
-              },
-              {
-                key: 'shift',
-                placeholder: 'Shift',
-                allLabel: 'Shift',
-                value: filterShift,
-                onChange: (value) => updateFilter('shift', value),
-                options: shiftOptions,
-                className: 'w-44',
-              },
-            ]}
-            showReset={hasFilters}
-            onReset={resetFilters}
-            resetIconOnly
-          >
-            <div className="w-40">
-              <Input
-                type="date"
-                aria-label="Date"
-                value={filterDate}
-                onChange={(e) => updateFilter('date', e.target.value)}
-                className="h-10 rounded-lg border-slate-200 bg-white text-slate-700"
-              />
-            </div>
-
-            <QRCheckInButton
-              buttonState={buttonState}
-              allowedFromLabel={allowedFromLabel}
-              disabled={isDisabled}
-              onClick={openModal}
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchFilter
+              value={searchText}
+              onChange={(value) => updateFilter('q', value)}
+              placeholder="Search by name"
+              ariaLabel="Search by name"
             />
-          </SearchFilterBar>
+            <DropdownFilter
+              label="Events"
+              value={filterEvent}
+              onChange={(value) => updateFilter('eventId', value)}
+              placeholder="Events"
+              options={eventOptions as FilterOption[]}
+            />
+            <DropdownFilter
+              label="Shift"
+              value={filterShift}
+              onChange={(value) => updateFilter('shift', value)}
+              placeholder="Shift"
+              options={shiftOptions as FilterOption[]}
+              className="w-44"
+            />
+            <DateFilter
+              value={filterDate}
+              onChange={(value) => updateFilter('date', value)}
+              ariaLabel="Date"
+            />
+            {hasFilters && <FilterReset onClick={resetFilters} />}
+          </div>
 
           {qrError && (
             <p role="alert" className="coordinator-theme mt-2 text-sm text-destructive">

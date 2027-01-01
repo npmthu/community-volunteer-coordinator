@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FilterTabs } from '@/shared/components/filter';
 import {} from 'lucide-react';
 import {} from 'react-router-dom';
 
@@ -23,7 +24,7 @@ export function DashboardPage() {
   const { period, dateRange, changePeriod, changeCustomRange } = useDashboardDateRange();
 
   return (
-    <div className="coordinator-theme min-h-screen bg-background text-foreground">
+    <div className="coordinator-theme min-h-screen bg-[#e2e8e4] text-foreground">
       <DashboardHeader />
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
@@ -38,28 +39,13 @@ export function DashboardPage() {
           />
         </div>
 
-        <div
-          role="group"
-          aria-label="Dashboard sections"
-          className="flex items-center gap-6 border-b border-border"
-        >
-          {tabs.map((tab) => (
-            <Button
-              key={tab}
-              type="button"
-              variant="ghost"
-              aria-pressed={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`h-10 rounded-none border-b-2 px-3 shadow-none hover:bg-transparent ${
-                activeTab === tab
-                  ? 'border-primary font-semibold text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {tab}
-            </Button>
-          ))}
-        </div>
+        <FilterTabs
+          ariaLabel="Dashboard sections"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={tabs.map((tab) => ({ value: tab, label: tab }))}
+          className="font-sans"
+        />
 
         {activeTab === 'Overview' && <OverviewDashboard dateRange={dateRange} />}
 

@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button, ActionButton } from '@/shared/components/button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
-import { Input } from '@/shared/components/Input';
-import { SearchFilterBar } from '@/shared/components/SearchFilterBar';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { type Shift, ShiftFormDialog } from '../../features/shifts/components/ShiftFormDialog';
 import { ShiftTable } from '../../features/shifts/components/ShiftTable';
@@ -13,6 +11,7 @@ import {
   useGetEventQuery,
   useGetShiftsQuery,
 } from '../../generated/graphql';
+import { SearchFilter, DateFilter, FilterReset } from '@/shared/components/filter';
 import { normalizeDate } from '../../features/shifts/utils/dateTime';
 import { HeroBanner } from '@/shared/components/HeroBanner';
 
@@ -130,7 +129,7 @@ export function EventDetailPage() {
 
   return (
     <>
-      <section className="min-h-screen bg-[#e5eae6] pb-12">
+      <section className="min-h-screen bg-[#e2e8e4] pb-12">
         <HeroBanner title="SHIFTS" subtitle="Manage and track volunteer shifts" />
 
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -145,8 +144,6 @@ export function EventDetailPage() {
               + Create Shift
             </ActionButton>
           </div>
-
-          {/* Search and date filter (dùng chung SearchFilterBar + date input) */}
           <div className="mb-5">
             {/* Parent Event information */}
             <div className="mb-6 rounded-2xl bg-white p-5 shadow-sm">
@@ -169,7 +166,7 @@ export function EventDetailPage() {
                       Event information
                     </p>
 
-                    <span className="rounded-full bg-[#e5eae6] px-3 py-1 text-xs font-semibold text-[#365b35]">
+                    <span className="rounded-full bg-background px-3 py-1 text-xs font-semibold text-[#365b35]">
                       {event.status.replace('_', ' ')}
                     </span>
                   </div>
@@ -207,29 +204,21 @@ export function EventDetailPage() {
                 <p className="text-sm text-slate-500">Event information is unavailable.</p>
               )}
             </div>
-            <SearchFilterBar
-              searchValue={search}
-              onSearchChange={setSearch}
-              searchPlaceholder="Search a shift..."
-              showReset={hasActiveFilter}
-              onReset={handleResetFilters}
-            >
-              <Input
-                type="date"
-                aria-label="Filter by date"
-                value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
-                className="h-10 w-44 rounded-lg border-slate-200 bg-white text-slate-700"
+            <div className="flex flex-wrap items-center gap-3">
+              <SearchFilter
+                value={search}
+                onChange={setSearch}
+                placeholder="Search a shift..."
+                ariaLabel="Search a shift"
               />
-            </SearchFilterBar>
+              <DateFilter value={dateFilter} onChange={setDateFilter} ariaLabel="Filter by date" />
+              {hasActiveFilter && <FilterReset onClick={handleResetFilters} />}
+            </div>
           </div>
 
           {/* Query error */}
           {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-            >
+            <div role="alert">
               Failed to load shifts: {getErrorMessage(error)}
               <Button variant="outline" size="sm" className="ml-3" onClick={() => void reload()}>
                 Retry

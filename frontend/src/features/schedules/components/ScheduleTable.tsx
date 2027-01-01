@@ -60,26 +60,20 @@ export function ScheduleTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
-      <Table className="min-w-[860px] table-fixed">
+    <div className="overflow-x-auto px-0.5">
+      <Table className="min-w-[860px] table-fixed border-separate border-spacing-y-2.5">
         <TableHeader>
-          <TableRow className="border-b border-slate-300 hover:bg-transparent">
-            <TableHead className="w-[23%] py-3.5 pl-6 text-sm font-semibold text-slate-800">
-              Volunteer
-            </TableHead>
-            <TableHead className="w-[23%] py-3.5 text-sm font-semibold text-slate-800">
+          <TableRow>
+            <TableHead className="w-[23%] py-3.5 pl-6 text-sm font-semibold">Volunteer</TableHead>
+            <TableHead className="w-[23%] py-3.5 text-sm font-semibold">
               Event &amp; Shift
             </TableHead>
-            <TableHead className="w-[18%] py-3.5 text-sm font-semibold text-slate-800">
-              Date &amp; Time
-            </TableHead>
-            <TableHead className="w-[14%] py-3.5 text-center text-sm font-semibold text-slate-800">
+            <TableHead className="w-[18%] py-3.5 text-sm font-semibold">Date &amp; Time</TableHead>
+            <TableHead className="w-[14%] py-3.5 text-center text-sm font-semibold">
               Status
             </TableHead>
-            <TableHead className="w-[13%] py-3.5 text-sm font-semibold text-slate-800">
-              Notes
-            </TableHead>
-            <TableHead className="w-[9%] py-3.5 pr-6 text-right text-sm font-semibold text-slate-800">
+            <TableHead className="w-[13%] py-3.5 text-sm font-semibold">Notes</TableHead>
+            <TableHead className="w-[9%] py-3.5 pr-6 text-right text-sm font-semibold">
               Actions
             </TableHead>
           </TableRow>
@@ -98,10 +92,7 @@ export function ScheduleTable({
             </TableRow>
           ) : (
             items.map((item) => (
-              <TableRow
-                key={`${item.volunteerId}-${item.shiftId}`}
-                className="border-b border-slate-200/80 last:border-b-0 hover:bg-slate-50/70"
-              >
+              <TableRow key={`${item.volunteerId}-${item.shiftId}`}>
                 {/* Volunteer */}
                 <TableCell className="py-3.5 pl-6">
                   <p className="truncate text-sm font-medium text-slate-900">

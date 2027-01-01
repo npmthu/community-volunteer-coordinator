@@ -7,6 +7,12 @@ import {
   useGetEventsQuery,
   useGetEventCategoriesQuery,
 } from '../../generated/graphql';
+import {
+  SearchFilter,
+  DropdownFilter,
+  FilterReset,
+  type FilterOption,
+} from '@/shared/components/filter';
 import { ShiftApplyModal } from '../../features/shifts/components/ShiftApplyModal';
 import {
   ShiftEventCard,
@@ -160,48 +166,49 @@ export function VolunteerShiftsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#E9EFE6] pb-16">
+    <main className="min-h-screen bg-[#e2e8e4] pb-16">
       <HeroBanner
         title="VOLUNTEER SHIFTS"
         subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply in one click."
       />
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
-          <input
-            type="search"
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <SearchFilter
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
             placeholder="Search events"
-            aria-label="Search events"
-            className="rounded-full border border-[#C9D8C5] bg-white px-4 py-2.5 text-sm text-[#243026] outline-none focus:border-[#273B2E] md:col-span-6"
+            ariaLabel="Search events"
           />
-          <select
-            value={locationFilter}
-            onChange={(e) => setLocationFilter(e.target.value)}
-            aria-label="Location"
-            className="rounded-full border border-[#C9D8C5] bg-white px-4 py-2.5 text-sm text-[#243026] outline-none focus:border-[#273B2E] md:col-span-3"
-          >
-            <option value="">Location</option>
-            {locationOptions.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
-              </option>
-            ))}
-          </select>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            aria-label="Categories"
-            className="rounded-full border border-[#C9D8C5] bg-white px-4 py-2.5 text-sm text-[#243026] outline-none focus:border-[#273B2E] md:col-span-3"
-          >
-            <option value="">Categories</option>
-            {categoryOptions.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <DropdownFilter
+            label="Location"
+            placeholder="Location"
+            value={locationFilter || '__all__'}
+            onChange={(v) => setLocationFilter(v === '__all__' ? '' : v)}
+            options={[
+              { value: '__all__', label: 'All locations' },
+              ...locationOptions.map((loc): FilterOption => ({ value: loc, label: loc })),
+            ]}
+          />
+          <DropdownFilter
+            label="Categories"
+            placeholder="Categories"
+            value={categoryFilter || '__all__'}
+            onChange={(v) => setCategoryFilter(v === '__all__' ? '' : v)}
+            options={[
+              { value: '__all__', label: 'All categories' },
+              ...categoryOptions.map((cat): FilterOption => ({ value: cat, label: cat })),
+            ]}
+          />
+          {Boolean(search || locationFilter || categoryFilter) && (
+            <FilterReset
+              onClick={() => {
+                setSearch('');
+                setLocationFilter('');
+                setCategoryFilter('');
+              }}
+            />
+          )}
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

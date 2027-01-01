@@ -7,20 +7,9 @@ import {
   MapPin,
   Plus,
   RotateCcw,
-  Search,
   SquarePen,
   Trash2,
-  X,
 } from 'lucide-react';
-import { Badge } from '@/shared/components/Badge';
-import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import {
   useGetEventsQuery,
@@ -29,19 +18,29 @@ import {
   useDeleteEventMutation,
   type EventStatus,
 } from '@/generated/graphql';
-import { EVENT_STATUS_OPTIONS } from '@/constants/events';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
-import { ActionButton, Button, LinkButton } from '@/shared/components/button';
+import { ActionButton, LinkButton } from '@/shared/components/button';
+import {
+  DropdownFilter,
+  type FilterOption,
+  SearchFilter,
+  DateRangeFilter,
+  FilterReset,
+  FilterTabs,
+} from '@/shared/components/filter';
+import { Badge } from '@/shared/components/Badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/Table';
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 type StatusTab = 'ALL' | EventStatus;
 
-const STATUS_TABS = [
-  { value: 'ALL', label: 'All' },
-  ...EVENT_STATUS_OPTIONS.map((option) => ({
-    value: option.value,
-    label: option.label,
-  })),
-] satisfies { value: StatusTab; label: string }[];
 const PAGE_SIZE = 8;
 
 const statusVariant: Record<EventStatus, 'success' | 'warning' | 'secondary' | 'destructive'> = {
@@ -64,6 +63,21 @@ function formatEventDate(value: string): string {
     month: 'short',
     year: 'numeric',
   });
+}
+
+function parseFilterDate(value: string): Date | undefined {
+  if (!value) return undefined;
+  const [y, m, d] = value.split('-').map(Number);
+  if (!y || !m || !d) return undefined;
+  return new Date(y, m - 1, d);
+}
+
+function formatFilterDate(date?: Date): string {
+  if (!date) return '';
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export function EventsManagementPage() {
@@ -152,11 +166,7 @@ export function EventsManagementPage() {
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const currentPage = page;
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
   const paginatedEvents = events;
-
-  const showingFrom = totalCount === 0 ? 0 : startIndex + 1;
-  const showingTo = Math.min(startIndex + paginatedEvents.length, totalCount);
 
   useEffect(() => {
     if (!eventsLoading && searchResult && page > totalPages) setPage(totalPages);
@@ -205,34 +215,29 @@ export function EventsManagementPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#E9EFE6] pb-16">
+    <div className="min-h-screen bg-[#e2e8e4] pb-16">
       <HeroBanner title="EVENTS" subtitle="Manage and track event shifts" />
 
       <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#C6D1C9] pb-0 sm:flex-row sm:items-end">
           <div>
-            <div className="mt-3 flex items-center gap-2 sm:gap-5">
-              {STATUS_TABS.map((tab) => {
-                const isActive = activeTab === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.value);
-                      resetPage();
-                    }}
-                    className={`cursor-pointer border-b-[3px] px-3 pb-2.5 text-xs font-bold tracking-wider transition ${
-                      isActive
-                        ? 'border-[#3F5139] text-[#243026]'
-                        : 'border-transparent text-[#5A685D] hover:text-[#243026]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterTabs
+              ariaLabel="Event status"
+              value={activeTab}
+              onChange={(tab) => {
+                setActiveTab(tab);
+                resetPage();
+              }}
+              className="mt-3 border-b-0"
+              items={[
+                { value: 'ALL', label: 'All' },
+                { value: 'DRAFT', label: 'Draft' },
+                { value: 'UPCOMING', label: 'Upcoming' },
+                { value: 'IN_PROGRESS', label: 'In progress', tone: 'warning' },
+                { value: 'COMPLETED', label: 'Completed' },
+                { value: 'CANCELLED', label: 'Cancelled', tone: 'danger' },
+              ]}
+            />
           </div>
 
           <div className="pb-3">
@@ -246,150 +251,63 @@ export function EventsManagementPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-[1.45]">
-            <input
-              aria-label="Search an event"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                resetPage();
-              }}
-              placeholder="Search an event"
-              className="h-10 w-full rounded-full border border-transparent bg-white pl-4 pr-16 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-            />
-            {search.length > 0 && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearch('');
-                  resetPage();
-                }}
-                className="absolute right-9 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-[#7A877D] transition hover:bg-[#E2EBE4] hover:text-[#243026]"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A685D]" />
-          </div>
+          <SearchFilter
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              resetPage();
+            }}
+            placeholder="Search an event"
+            ariaLabel="Search an event"
+            className="min-w-[220px] flex-[1.45]"
+          />
 
-          <div className="min-w-[140px] flex-1">
-            <Select
-              value={location}
-              onValueChange={(value) => {
-                setLocation(value);
-                resetPage();
-              }}
-            >
-              <SelectTrigger
-                aria-label="Location"
-                className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
-              >
-                <SelectValue placeholder="Location" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Locations</SelectItem>
-                {locations.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {item}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <DropdownFilter
+            label="Location"
+            placeholder="Location"
+            value={location}
+            onChange={(value) => {
+              setLocation(value);
+              resetPage();
+            }}
+            options={[
+              { value: 'ALL', label: 'All Locations' },
+              ...locations.map((item): FilterOption => ({ value: item, label: item })),
+            ]}
+          />
+          <DateRangeFilter
+            value={{
+              from: parseFilterDate(fromDate),
+              to: parseFilterDate(toDate),
+            }}
+            onChange={(range) => {
+              setFromDate(formatFilterDate(range?.from));
+              setToDate(formatFilterDate(range?.to));
+              resetPage();
+            }}
+            placeholder="Date"
+            className="min-w-[220px]"
+          />
 
-          <div className="min-w-[135px] flex-1">
-            <input
-              type={fromDate ? 'date' : 'text'}
-              onFocus={(e) => {
-                e.currentTarget.type = 'date';
-              }}
-              onBlur={(e) => {
-                if (!e.currentTarget.value) e.currentTarget.type = 'text';
-              }}
-              placeholder="From Date"
-              aria-label="From Date"
-              value={fromDate}
-              onChange={(event) => {
-                setFromDate(event.target.value);
-                resetPage();
-              }}
-              className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-            />
-          </div>
+          <DropdownFilter
+            label="Category"
+            placeholder="Category"
+            value={category}
+            disabled={categoriesLoading && !categoriesData}
+            onChange={(value) => {
+              setCategory(value);
+              resetPage();
+            }}
+            options={[
+              { value: 'ALL', label: 'All Categories' },
+              ...categories.map((item): FilterOption => ({
+                value: String(item.id),
+                label: item.categoryName,
+              })),
+            ]}
+          />
 
-          <div className="min-w-[135px] flex-1">
-            <input
-              type={toDate ? 'date' : 'text'}
-              onFocus={(e) => {
-                e.currentTarget.type = 'date';
-              }}
-              onBlur={(e) => {
-                if (!e.currentTarget.value) e.currentTarget.type = 'text';
-              }}
-              placeholder="To Date"
-              aria-label="To Date"
-              min={fromDate || undefined}
-              value={toDate}
-              onChange={(event) => {
-                setToDate(event.target.value);
-                resetPage();
-              }}
-              className="h-10 w-full rounded-full border border-transparent bg-white px-4 text-sm text-[#243026] placeholder:text-[#7A877D] shadow-2xs outline-none focus:border-[#3F5139]"
-            />
-          </div>
-
-          <div className="min-w-[140px] flex-1">
-            <Select
-              value={category}
-              onValueChange={(value) => {
-                setCategory(value);
-                resetPage();
-              }}
-            >
-              <SelectTrigger
-                aria-label="Category"
-                className="h-10 w-full rounded-full border-transparent bg-white px-4 text-sm text-[#243026] shadow-2xs data-placeholder:text-[#7A877D]"
-              >
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Categories</SelectItem>
-                {categoriesLoading && !categoriesData ? (
-                  <SelectItem value="__loading__" disabled>
-                    Loading categories...
-                  </SelectItem>
-                ) : (
-                  categories.map((item) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      {item.categoryName}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {hasActiveFilter && (
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={handleResetFilters}
-              className="h-10 rounded-full px-4"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </Button>
-          )}
-        </div>
-
-        <div className="mt-5 hidden grid-cols-[minmax(0,2.2fr)_1.1fr_1.2fr_120px_90px] items-center gap-4 rounded-full bg-[#CBD4CD] px-6 py-3 text-xs font-bold text-[#243026] md:grid">
-          <span>Event</span>
-          <span>Date</span>
-          <span>Location</span>
-          <span className="text-center">Status</span>
-          <span className="text-right">Actions</span>
+          {hasActiveFilter && <FilterReset onClick={handleResetFilters} label="Reset" />}
         </div>
 
         <div className="mt-3 space-y-2.5">
@@ -422,71 +340,81 @@ export function EventsManagementPage() {
               )}
             </div>
           ) : (
-            paginatedEvents.map((event) => (
-              <div
-                key={event.id}
-                className="grid gap-3 rounded-2xl bg-white px-6 py-3.5 shadow-2xs transition hover:shadow-xs md:grid-cols-[minmax(0,2.2fr)_1.1fr_1.2fr_120px_90px] md:items-center md:gap-4 md:rounded-full"
-              >
-                <div className="min-w-0">
-                  <Link
-                    to={`/coordinator/events/${event.id}/shifts`}
-                    className="block truncate text-sm font-bold text-[#243026] transition hover:text-[#3F5139]"
-                  >
-                    {event.title}
-                  </Link>
-                  <p className="mt-0.5 text-xs text-[#6B786E]">
-                    {event.category?.categoryName ?? 'Uncategorized'}
-                  </p>
-                </div>
+            <Table className="min-w-[820px] table-fixed">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[31%] pl-6 text-xs font-bold">Event</TableHead>
+                  <TableHead className="w-[22%] whitespace-nowrap text-xs font-bold">
+                    Date
+                  </TableHead>
+                  <TableHead className="w-[23%] text-xs font-bold">Location</TableHead>
+                  <TableHead className="w-[13%] text-center text-xs font-bold">Status</TableHead>
+                  <TableHead className="w-[11%] pr-6 text-right text-xs font-bold">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginatedEvents.map((event) => (
+                  <TableRow key={event.id}>
+                    <TableCell className="py-3.5 pl-6">
+                      <Link
+                        to={`/coordinator/events/${event.id}/shifts`}
+                        className="block truncate text-sm font-bold text-[#243026] transition hover:text-[#3F5139]"
+                      >
+                        {event.title}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-[#6B786E]">
+                        {event.category?.categoryName ?? 'Uncategorized'}
+                      </p>
+                    </TableCell>
 
-                <span className="text-xs font-medium text-[#3C4A3F]">
-                  {formatEventDate(event.startDate)}
-                  {event.endDate.slice(0, 10) !== event.startDate.slice(0, 10)
-                    ? ` - ${formatEventDate(event.endDate)}`
-                    : ''}
-                </span>
+                    <TableCell className="whitespace-nowrap py-3.5 text-xs font-medium text-[#3C4A3F]">
+                      {formatEventDate(event.startDate)}
+                      {event.endDate.slice(0, 10) !== event.startDate.slice(0, 10)
+                        ? ` - ${formatEventDate(event.endDate)}`
+                        : ''}
+                    </TableCell>
 
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1 truncate text-xs font-semibold text-[#243026]">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5A685D]" />
-                    {event.location}
-                  </p>
-                  <p className="truncate pl-4 text-[11px] text-[#6B786E]">{event.address}</p>
-                </div>
+                    <TableCell className="py-3.5">
+                      <p className="flex items-center gap-1 truncate text-xs font-semibold text-[#243026]">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5A685D]" />
+                        {event.location}
+                      </p>
+                      <p className="truncate pl-4 text-[11px] text-[#6B786E]">{event.address}</p>
+                    </TableCell>
 
-                <div className="md:text-center">
-                  <Badge variant={statusVariant[event.status]}>{event.status}</Badge>
-                </div>
+                    <TableCell className="py-3.5 text-center">
+                      <Badge variant={statusVariant[event.status]}>{event.status}</Badge>
+                    </TableCell>
 
-                <div className="flex items-center gap-2 md:justify-end">
-                  <Link
-                    aria-label={`Edit ${event.title}`}
-                    to={`/coordinator/events/${event.id}/edit`}
-                    className="rounded-lg p-1.5 text-[#3C4A3F] transition hover:bg-[#E2EBE4] hover:text-[#243026]"
-                  >
-                    <SquarePen className="h-4 w-4" />
-                  </Link>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${event.title}`}
-                    onClick={() => setDeleteTarget(event)}
-                    className="cursor-pointer rounded-lg p-1.5 text-red-600 transition hover:bg-red-50"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))
+                    <TableCell className="py-3.5 pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          aria-label={`Edit ${event.title}`}
+                          to={`/coordinator/events/${event.id}/edit`}
+                          className="rounded-lg p-1.5 text-[#3C4A3F] transition hover:bg-[#E2EBE4] hover:text-[#243026]"
+                        >
+                          <SquarePen className="h-4 w-4" />
+                        </Link>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${event.title}`}
+                          onClick={() => setDeleteTarget(event)}
+                          className="cursor-pointer rounded-lg p-1.5 text-red-600 transition hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </div>
 
-        <div className="mt-5 flex flex-col items-center justify-between gap-3 text-xs text-[#4C5A4F] sm:flex-row">
-          <p>
-            Showing <span className="font-bold text-[#243026]">{showingFrom}</span> to{' '}
-            <span className="font-bold text-[#243026]">{showingTo}</span> of{' '}
-            <span className="font-bold text-[#243026]">{totalCount}</span> events
-          </p>
-
+        <div className="mt-5 flex flex-col items-center justify-end gap-3 text-xs text-[#4C5A4F] sm:flex-row">
           <div className="flex items-center gap-1.5">
             <button
               type="button"

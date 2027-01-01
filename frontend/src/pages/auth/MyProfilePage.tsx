@@ -91,7 +91,7 @@ export function MyProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-[#e2e8e4] text-foreground">
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <h1 className="text-2xl font-bold">My Profile</h1>

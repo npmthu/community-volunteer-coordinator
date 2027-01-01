@@ -6,7 +6,7 @@ import {
   FileText,
   MessageSquare,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { HomeFeatureCard } from '@/shared/components/card';
 import { HeroBanner } from '@/shared/components/HeroBanner';
 const coordinatorFeatures = [
   {
@@ -61,20 +61,8 @@ export function CoordinatorHomePage() {
         <div className="home-hero-blob-bottom" />
 
         <section className="home-grid home-grid--coordinator">
-          {coordinatorFeatures.map(({ title, description, href, icon: Icon }) => (
-            <article key={title} className="home-card">
-              <div className="home-card-icon">
-                <Icon className="h-6 w-6" />
-              </div>
-
-              <h2 className="home-card-title">{title}</h2>
-
-              <p className="home-card-desc home-card-desc--min">{description}</p>
-
-              <Link to={href} className="home-card-link">
-                Explore →
-              </Link>
-            </article>
+          {coordinatorFeatures.map((feature) => (
+            <HomeFeatureCard key={feature.title} {...feature} />
           ))}
         </section>
       </div>
