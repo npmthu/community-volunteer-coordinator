@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { badUserInput, notFound } from '../../lib/errors.js';
 import { QR_ERROR_MESSAGES } from '../attendance/qr/qr.constants.js';
 import { validateQRProtectedShiftUpdate } from './shifts.qr-protection.js';
@@ -12,6 +12,7 @@ export interface CreateShiftData {
   quota: number;
   description: string | null;
   expRequired: boolean;
+  skillIds?: number[];
 }
 
 export interface UpdateShiftData {
@@ -22,6 +23,13 @@ export interface UpdateShiftData {
   quota?: number;
   description?: string | null;
   expRequired?: boolean;
+  skillIds?: number[];
+}
+
+async function requireKnownSkills(tx: Prisma.TransactionClient, skillIds: number[]) {
+  if (!skillIds.length) return;
+  const count = await tx.skill.count({ where: { id: { in: skillIds } } });
+  if (count !== skillIds.length) throw badUserInput('One or more required skills do not exist.');
 }
 
 export function createShiftsRepository(prisma: PrismaClient) {
@@ -42,10 +50,19 @@ export function createShiftsRepository(prisma: PrismaClient) {
     findEventById(eventId: number) {
       return prisma.event.findUnique({ where: { id: eventId } });
     },
-    create(data: CreateShiftData) {
-      return prisma.shift.create({ data, include: { event: true } });
+    create({ skillIds = [], ...data }: CreateShiftData) {
+      return prisma.$transaction(async (tx) => {
+        await requireKnownSkills(tx, skillIds);
+        return tx.shift.create({
+          data: {
+            ...data,
+            shiftSkills: { create: skillIds.map((skillId) => ({ skillId })) },
+          },
+          include: { event: true },
+        });
+      });
     },
-    update(id: number, data: UpdateShiftData) {
+    update(id: number, { skillIds, ...data }: UpdateShiftData) {
       return prisma.$transaction(async (tx) => {
         await tx.$queryRaw`
           SELECT "shift_id"
@@ -78,6 +95,16 @@ export function createShiftsRepository(prisma: PrismaClient) {
 
           if (data.quota < activeSignups) {
             throw badUserInput(`Quota cannot be lower than the ${activeSignups} active sign-ups.`);
+          }
+        }
+
+        if (skillIds !== undefined) {
+          await requireKnownSkills(tx, skillIds);
+          await tx.shiftSkillRequired.deleteMany({ where: { shiftId: id } });
+          if (skillIds.length) {
+            await tx.shiftSkillRequired.createMany({
+              data: skillIds.map((skillId) => ({ shiftId: id, skillId })),
+            });
           }
         }
 

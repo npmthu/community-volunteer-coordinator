@@ -55,6 +55,45 @@ const shift = {
 };
 
 describe('shift service', () => {
+  const input = {
+    eventId: 1,
+    shiftName: 'Morning',
+    shiftDate: '2026-12-12',
+    startTime: '08:00',
+    endTime: '10:00',
+    quota: 4,
+  };
+
+  it('deduplicates skills before applying the limit on create and update', async () => {
+    const repository = createMockRepository({
+      findById: vi.fn().mockResolvedValue(shift),
+      findEventById: vi.fn().mockResolvedValue(event),
+    });
+    const service = createShiftsService(prisma, repository);
+    const skillIds = [3, 1, 2, 1];
+    await service.createShift({ ...input, skillIds }, owner);
+    await service.updateShift(1, { skillIds }, owner);
+    const expected = expect.objectContaining({ skillIds: [3, 1, 2] });
+    expect(repository.create).toHaveBeenCalledWith(expected);
+    expect(repository.update).toHaveBeenCalledWith(1, expected);
+  });
+
+  it('rejects more than three distinct required skills on both paths', async () => {
+    const repository = createMockRepository({
+      findById: vi.fn().mockResolvedValue(shift),
+      findEventById: vi.fn().mockResolvedValue(event),
+    });
+    const service = createShiftsService(prisma, repository);
+    const skillIds = [1, 1, 2, 3, 4];
+    const expected = { extensions: { code: 'BAD_USER_INPUT', reason: 'TOO_MANY_SKILLS' } };
+    await expect(service.createShift({ ...input, skillIds }, owner)).rejects.toMatchObject(
+      expected,
+    );
+    await expect(service.updateShift(1, { skillIds }, owner)).rejects.toMatchObject(expected);
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
   it('rejects volunteer and non-owner coordinators', async () => {
     const repository = createMockRepository({
       findEventById: vi.fn().mockResolvedValue(event),

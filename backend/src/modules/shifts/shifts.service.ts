@@ -91,6 +91,7 @@ export function createShiftsService(
         quota: input.quota,
         description: input.description ?? null,
         expRequired: input.expRequired ?? false,
+        skillIds: input.skillIds,
       });
     } catch (error) {
       if (error instanceof ZodError)
@@ -121,6 +122,7 @@ export function createShiftsService(
         quota: range.quota,
         description: range.description ?? null,
         expRequired: range.expRequired ?? false,
+        skillIds: range.skillIds,
       };
       return repository.create(data);
     },
@@ -135,6 +137,7 @@ export function createShiftsService(
         quota: input.quota ?? existing.quota,
         description: input.description !== undefined ? input.description : existing.description,
         expRequired: input.expRequired ?? existing.expRequired,
+        skillIds: input.skillIds,
       };
       let range;
       try {
@@ -160,6 +163,7 @@ export function createShiftsService(
         quota: range.quota,
         description: range.description ?? null,
         expRequired: range.expRequired ?? false,
+        skillIds: range.skillIds,
       };
       return repository.update(id, data);
     },
