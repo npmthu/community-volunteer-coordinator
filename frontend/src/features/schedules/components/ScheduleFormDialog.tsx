@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  type ScheduleStatus,
   useCreateScheduleMutation,
   useGetShiftsQuery,
   useUpdateScheduleMutation,
 } from '@/generated/graphql';
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { Input } from '@/shared/components/Input';
 import { Label } from '@/shared/components/Label';
 import {
@@ -22,7 +21,7 @@ export interface EditableSchedule {
   volunteerName: string;
   shiftId: number;
   shiftName: string;
-  status: ScheduleStatus;
+  isAssigned: boolean;
   notes?: string | null;
 }
 
@@ -95,8 +94,8 @@ export function ScheduleFormDialog({
   });
   const [volunteerIdInput, setVolunteerIdInput] = useState('');
   const [shiftIdInput, setShiftIdInput] = useState('');
-  const [status, setStatus] = useState<ScheduleStatus>(() =>
-    dialogState.mode === 'edit' ? dialogState.schedule.status : 'CONFIRMED',
+  const [isAssigned, setIsAssigned] = useState(() =>
+    dialogState.mode === 'edit' ? dialogState.schedule.isAssigned : true,
   );
   const [notes, setNotes] = useState(() =>
     dialogState.mode === 'edit' ? (dialogState.schedule.notes ?? '') : '',
@@ -183,7 +182,7 @@ export function ScheduleFormDialog({
             volunteerId: dialogState.schedule.volunteerId,
             shiftId: dialogState.schedule.shiftId,
             input: {
-              status,
+              isAssigned,
               notes: notes.trim() ? notes.trim() : null,
             },
           },
@@ -217,7 +216,7 @@ export function ScheduleFormDialog({
           input: {
             volunteerId: parsedVolunteerId,
             shiftId: parsedShiftId,
-            status: 'CONFIRMED',
+            isAssigned: true,
             notes: notes.trim() ? notes.trim() : null,
           },
         },
@@ -359,21 +358,14 @@ export function ScheduleFormDialog({
         </div>
 
         {isEdit && (
-          <div className="space-y-1.5">
-            <Label>Status</Label>
-            <Select value={status} onValueChange={(value) => setStatus(value as ScheduleStatus)}>
-              <SelectTrigger className="h-11 rounded-xl">
-                <SelectValue placeholder="Select a status..." />
-              </SelectTrigger>
-              <SelectContent>
-                {(['CONFIRMED', 'PENDING', 'WAITLISTED', 'CANCELLED'] as const).map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-800">
+            <input
+              type="checkbox"
+              checked={isAssigned}
+              onChange={(e) => setIsAssigned(e.target.checked)}
+            />
+            Assigned
+          </label>
         )}
 
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">

@@ -1,79 +1,65 @@
-import { act, type ComponentProps } from 'react';
-import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
 import type { PlanEventScheduleQuery } from '@/generated/graphql';
 import { PlanSchedulesDrawerView } from './PlanSchedulesDrawerView';
 
-const plan = {
-  changes: [],
-  issues: [],
-  metrics: { shiftsConsidered: 3, confirmed: 2, waitlisted: 1, undecided: 0, issues: 0 },
-} satisfies NonNullable<PlanEventScheduleQuery['planEventSchedule']>;
-
-const baseProps: ComponentProps<typeof PlanSchedulesDrawerView> = {
-  state: 'empty',
-  plan,
-  shifts: [],
-  scheduleByKey: new Map(),
-  volunteerNameById: new Map(),
-  decisions: [],
-  namesLoading: false,
-  onRefresh: () => undefined,
-  onToggle: () => undefined,
-  onManualDecision: () => undefined,
+const plan: PlanEventScheduleQuery['planEventSchedule'] = {
+  metrics: { shiftsConsidered: 1, assigned: 1, openSlots: 2, flaggedAssignments: 1 },
+  shifts: [
+    {
+      shiftId: 1,
+      shiftName: 'Medical tent',
+      shiftDate: '2027-01-01',
+      startTime: '09:00',
+      endTime: '11:00',
+      requiredSkills: ['First Aid'],
+      expRequired: true,
+      quota: 3,
+      assigned: 1,
+      openSlots: 2,
+      warnings: [
+        {
+          volunteerId: 7,
+          volunteerName: 'An',
+          inactive: true,
+          missingSkills: ['First Aid'],
+          needsExperience: true,
+          hasTimeConflict: true,
+        },
+      ],
+    },
+  ],
 };
 
-let root: ReturnType<typeof createRoot> | undefined;
-let container: HTMLDivElement | undefined;
-
-async function render(state: ComponentProps<typeof PlanSchedulesDrawerView>['state']) {
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => {
-    root?.render(<PlanSchedulesDrawerView {...baseProps} state={state} />);
-  });
-  return container;
-}
-
-afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
-  container?.remove();
-  root = undefined;
-  container = undefined;
-});
-
-describe('PlanSchedulesDrawerView states', () => {
-  it('shows a loading skeleton with an accessible status', async () => {
-    const view = await render('loading');
-    expect(view.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
-      'Loading schedule plan',
+describe('PlanSchedulesDrawerView', () => {
+  it('announces loading and errors without showing stale data', () => {
+    const loading = renderToStaticMarkup(<PlanSchedulesDrawerView loading />);
+    expect(loading).toContain('role="status"');
+    const error = renderToStaticMarkup(
+      <PlanSchedulesDrawerView loading={false} plan={plan} error="Access denied" />,
     );
+    expect(error).toContain('role="alert"');
+    expect(error).toContain('Access denied');
+    expect(error).not.toContain('Medical tent');
   });
 
-  it('shows the empty message', async () => {
-    const view = await render('empty');
-    expect(view.textContent).toContain('Nothing to plan');
+  it('explains when there are no future shifts', () => {
+    const empty = renderToStaticMarkup(
+      <PlanSchedulesDrawerView loading={false} plan={{ ...plan, shifts: [] }} />,
+    );
+    expect(empty).toContain('no upcoming shifts');
   });
 
-  it('shows the query error and retry action', async () => {
-    const view = await render('error');
-    expect(view.textContent).toContain('Unable to load schedule plan');
-    expect(view.textContent).toContain('Retry');
-  });
-
-  it('shows the stale-plan message and refresh action', async () => {
-    const view = await render('stale');
-    expect(view.textContent).toContain('Plan is out of date. Refresh.');
-    expect(view.textContent).toContain('Refresh plan');
-  });
-
-  it('renders plan summary data', async () => {
-    const view = await render('data');
-    expect(view.textContent).toContain('Shifts');
-    expect(view.textContent).toContain('To confirm');
-    expect(view.textContent).toContain('3');
+  it('shows capacity and assignment warnings without decision controls', () => {
+    const view = renderToStaticMarkup(<PlanSchedulesDrawerView loading={false} plan={plan} />);
+    expect(view).toContain('Medical tent');
+    expect(view).toContain('2 open');
+    expect(view).toContain('1 of 3 assigned');
+    expect(view).toContain('Inactive account');
+    expect(view).toContain('Missing First Aid');
+    expect(view).toContain('No recorded experience');
+    expect(view).toContain('Overlaps another assigned shift');
+    expect(view).not.toContain('<button');
+    expect(view).not.toContain('<input');
   });
 });

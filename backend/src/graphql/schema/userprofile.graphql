@@ -1,0 +1,51 @@
+enum UserProfileGender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+enum UserProfileStatus {
+  ACTIVE
+  INACTIVE
+}
+
+type UserSkillItem {
+  id: Int!
+  name: String!
+}
+
+type UserProfile {
+  id: Int!
+  fullName: String!
+  email: String!
+  phone: String
+  role: String!
+  status: UserProfileStatus!
+  gender: UserProfileGender
+  dateOfBirth: String
+  location: String
+  isAvailable: Boolean
+  isEmailVerified: Boolean!
+  joinedDate: String!
+  skills: [UserSkillItem!]!
+}
+
+input UpdateUserProfileInput {
+  fullName: String
+  phone: String
+  gender: UserProfileGender
+  dateOfBirth: String
+  location: String
+  isAvailable: Boolean
+  skillIds: [Int!]
+}
+
+extend type Query {
+  meProfile: UserProfile!
+  userProfile(userId: Int!): UserProfile!
+}
+
+extend type Mutation {
+  updateUserProfile(userId: Int, input: UpdateUserProfileInput!): UserProfile!
+  deactivateUserProfile(userId: Int): UserProfile!
+}

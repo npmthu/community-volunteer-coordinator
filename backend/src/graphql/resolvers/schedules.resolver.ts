@@ -1,5 +1,4 @@
 import { GraphQLError } from 'graphql';
-import type { ScheduleStatus } from '@prisma/client';
 import type { Resolvers } from '../../generated/resolver-types.js';
 import { createApplyService } from '../../modules/schedules/apply.service.js';
 import { createSchedulesService } from '../../modules/schedules/schedules.service.js';
@@ -7,7 +6,7 @@ import { createSchedulesService } from '../../modules/schedules/schedules.servic
 function requireAuth(currentUser: { userId: number; role: string } | null | undefined) {
   if (!currentUser) {
     throw new GraphQLError('Unauthorized', {
-      extensions: { code: 'UNAUTHENTICATED', reason: 'AUTHENTICATION_REQUIRED' },
+      extensions: { code: 'UNAUTHENTICATED' },
     });
   }
   return currentUser;
@@ -17,14 +16,11 @@ function requireCoordinator(currentUser: { userId: number; role: string } | null
   const user = requireAuth(currentUser);
   if (user.role !== 'COORDINATOR') {
     throw new GraphQLError('Forbidden', {
-      extensions: { code: 'FORBIDDEN', reason: 'COORDINATOR_ROLE_REQUIRED' },
+      extensions: { code: 'FORBIDDEN' },
     });
   }
   return user;
 }
-
-const toDbStatus = (status: string | null | undefined) =>
-  status == null ? undefined : (status as ScheduleStatus);
 
 export const schedulesResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
   Query: {
@@ -33,8 +29,7 @@ export const schedulesResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
       return createSchedulesService(context.prisma).list({
         shiftId: args.shiftId,
         volunteerId: args.volunteerId,
-        eventId: args.eventId,
-        status: toDbStatus(args.status),
+        isAssigned: args.isAssigned,
       });
     },
 
@@ -56,20 +51,16 @@ export const schedulesResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
   Mutation: {
     createSchedule: (_parent, args, context) => {
       requireCoordinator(context.currentUser);
-      return createSchedulesService(context.prisma).create({
-        volunteerId: args.input.volunteerId,
-        shiftId: args.input.shiftId,
-        status: toDbStatus(args.input.status),
-        notes: args.input.notes,
-      });
+      return createSchedulesService(context.prisma).create(args.input);
     },
 
     updateSchedule: (_parent, args, context) => {
       requireCoordinator(context.currentUser);
-      return createSchedulesService(context.prisma).update(args.volunteerId, args.shiftId, {
-        status: toDbStatus(args.input.status),
-        notes: args.input.notes,
-      });
+      return createSchedulesService(context.prisma).update(
+        args.volunteerId,
+        args.shiftId,
+        args.input,
+      );
     },
 
     deleteSchedule: (_parent, args, context) => {

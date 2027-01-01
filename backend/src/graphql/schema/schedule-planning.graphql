@@ -1,58 +1,39 @@
-enum PlanReasonCode {
-  FIRST_COME
-  SHIFT_FULL
-  OVERLAP_WITH_CONFIRMED
-  PROMOTED_FROM_WAITLIST
-  COORDINATOR_REVIEW
-}
-
-enum PlanIssueType {
-  SHORTAGE
-  NO_ELIGIBLE_APPLICANTS
-  CONTENTION
-  INELIGIBLE
-}
-
-type ScheduleChange {
+type AssignmentWarning {
   volunteerId: Int!
-  shiftId: Int!
-  from: ScheduleStatus!
-  to: ScheduleStatus!
-  reasonCode: PlanReasonCode!
+  volunteerName: String!
+  inactive: Boolean!
+  missingSkills: [String!]!
+  needsExperience: Boolean!
+  hasTimeConflict: Boolean!
 }
 
-type PlanIssue {
-  type: PlanIssueType!
-  shiftIds: [Int!]!
-  volunteerIds: [Int!]!
-  facts: [String!]!
+type ShiftCoverage {
+  shiftId: Int!
+  shiftName: String!
+  shiftDate: String!
+  startTime: String!
+  endTime: String!
+  requiredSkills: [String!]!
+  expRequired: Boolean!
+  quota: Int!
+  assigned: Int!
+  openSlots: Int!
+  warnings: [AssignmentWarning!]!
 }
 
 type PlanMetrics {
   shiftsConsidered: Int!
-  confirmed: Int!
-  waitlisted: Int!
-  undecided: Int!
-  issues: Int!
+  assigned: Int!
+  openSlots: Int!
+  flaggedAssignments: Int!
 }
 
 type SchedulePlan {
-  changes: [ScheduleChange!]!
-  issues: [PlanIssue!]!
+  shifts: [ShiftCoverage!]!
   metrics: PlanMetrics!
 }
 
-input PlanDecisionInput {
-  volunteerId: Int!
-  shiftId: Int!
-  from: ScheduleStatus!
-  to: ScheduleStatus!
-}
-
 extend type Query {
+  "Read-only coverage and assignment checks for the coordinator's future shifts."
   planEventSchedule(eventId: Int!): SchedulePlan!
-}
-
-extend type Mutation {
-  applySchedulePlan(eventId: Int!, decisions: [PlanDecisionInput!]!): SchedulePlan!
 }

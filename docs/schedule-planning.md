@@ -1,96 +1,69 @@
 # Schedule planning (CVC-48)
 
-REVIEW-mode events collect applications as `PENDING`. A coordinator can preview
-a deterministic plan and then apply a reviewed decision set.
+Open an upcoming or in-progress event as its coordinator and select **Plan schedules**.
+The preview shows staffing for all shifts that have yet to start, even when the
+shift table is filtered. **Refresh plan** reads the latest assignments.
 
-## Scope
+## What counts
 
-- Only the event's coordinator can plan.
-- Only `REVIEW` events in `UPCOMING` or `IN_PROGRESS` are plannable.
-- `CONFIRMED` schedules are locked. Shifts that have already started are never
-  changed.
-- Only `PENDING` and `WAITLISTED` applications are considered. Ineligible
-  applications are reported as `INELIGIBLE` issues and left undecided; the
-  planner never auto-cancels them.
-- Hard eligibility: all required shift skills plus at least one `PRESENT`
-  attendance when `expRequired` is set.
-- Confirmed schedules also respect shift quota and must not overlap other
-  confirmed shifts (including confirmations in other events).
+- Each schedule with `isAssigned: true` occupies one slot. A volunteer assigned to
+  two shifts counts twice. Cancelled and unassigned rows are excluded.
+- Open slots are the sum of each shift's remaining capacity, with a minimum of
+  zero per shift.
+- An assignment is flagged once if the volunteer is inactive, lacks a required
+  skill, has no `PRESENT` attendance on a finished shift when experience is
+  required, or has an overlapping assignment. An early QR scan cannot satisfy
+  the experience requirement for its own shift. Adjacent shifts are allowed.
+- A conflict can involve another event. The preview only identifies the
+  assignment in the coordinator's event.
+- Times use the same Vietnam wall clock (UTC+7) as signup and QR check-in.
 
-## Ordering
+Warnings are advisory. The query never writes schedules, changes eligibility
+for signup or QR check-in, or sends volunteer data to an external service.
+Use the existing schedule controls to change assignments.
 
-Applications are ordered by `appliedAt` ascending, then by the number of
-`CONFIRMED` schedules the volunteer already has in that event (fewer first),
-then by `volunteerId` ascending. A waitlisted application promoted into a free
-slot records `PROMOTED_FROM_WAITLIST`; a pending application that takes a free
-slot records `FIRST_COME`. Pending applications that cannot be confirmed become
-`WAITLISTED` with `SHIFT_FULL` or `OVERLAP_WITH_CONFIRMED`.
-If a coordinator manually waitlists an application that the planner would have
-confirmed, the applied change is labeled `COORDINATOR_REVIEW`.
-
-## GraphQL
+## API
 
 ```graphql
 query PlanEventSchedule($eventId: Int!) {
   planEventSchedule(eventId: $eventId) {
-    changes {
-      volunteerId
-      shiftId
-      from
-      to
-      reasonCode
-    }
-    issues {
-      type
-      shiftIds
-      volunteerIds
-      facts
-    }
     metrics {
       shiftsConsidered
-      confirmed
-      waitlisted
-      undecided
-      issues
+      assigned
+      openSlots
+      flaggedAssignments
     }
-  }
-}
-
-mutation ApplySchedulePlan($eventId: Int!, $decisions: [PlanDecisionInput!]!) {
-  applySchedulePlan(eventId: $eventId, decisions: $decisions) {
-    changes {
-      volunteerId
+    shifts {
       shiftId
-      from
-      to
-      reasonCode
-    }
-    metrics {
-      confirmed
-      waitlisted
+      shiftName
+      assigned
+      quota
+      openSlots
+      warnings {
+        volunteerId
+        volunteerName
+        inactive
+        missingSkills
+        needsExperience
+        hasTimeConflict
+      }
     }
   }
 }
 ```
-
-The mutation response contains only the decisions that were submitted and
-applied; it does not re-run the preview and report unsubmitted recommendations.
-Each decision must include the `from` status shown by the preview. The server
-locks the involved users and shifts (ascending id order), reloads the current
-snapshot, and revalidates every decision before writing. A changed status,
-ineligible confirmation, over-quota shift, overlap, duplicate decision, or
-change to a confirmed/started schedule fails the whole transaction with
-`extensions.code = BAD_USER_INPUT` and a specific `extensions.reason` such as
-`STALE_PLAN`, `INELIGIBLE_CONFIRMATION`, `SHIFT_FULL`, `OVERLAP_WITH_CONFIRMED`,
-`LOCKED_CONFIRMED`, or `STARTED_SHIFT`.
 
 ## Verification
 
-```bash
-npm run test:planner
-```
+Run `npm run test:planner` for the backend tests in UTC and Asia/Ho_Chi_Minh.
+Run `npm test` for the full suite, including the preview UI.
 
-The planner property tests run under both `TZ=UTC` and
-`TZ=Asia/Ho_Chi_Minh`. Shift dates and times are interpreted as Vietnam
-wall-clock time (UTC+7) via `Date.UTC(...) - 7h`, never via local-time
-constructors.
+For a manual check, use the [local demo seed](../backend/prisma/README.md).
+In Bruno, select the local environment and run the schedule-planning folder in
+order. The first request logs in with three fresh demo accounts. The remaining
+requests check the preview and access restrictions.
+
+The planner uses main's existing migrations. If a development database previously
+applied `20261218082206_schedule_status_planning`, that migration dropped
+`is_assigned`. Use a separate database initialized from the current migrations
+or restore a pre-migration backup. Removing the migration file does not revert
+a database that already applied it.

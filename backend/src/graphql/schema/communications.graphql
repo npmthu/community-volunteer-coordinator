@@ -1,0 +1,60 @@
+enum NotificationType {
+  BEFORE_EVENT
+  THANK_YOU
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+type CommunicationRecipient {
+  volunteerId: Int!
+  fullName: String!
+  email: String!
+  deliveryStatus: DeliveryStatus!
+  sentAt: String
+  failureReason: String
+}
+
+type CommunicationLog {
+  id: Int!
+  eventId: Int!
+  coordinatorId: Int!
+  subject: String!
+  message: String!
+  type: NotificationType!
+  createdAt: String!
+  totalRecipients: Int!
+  sentCount: Int!
+  failedCount: Int!
+  recipients: [CommunicationRecipient!]!
+}
+
+type CommunicationRecipientPreview {
+  volunteerId: Int!
+  fullName: String!
+  email: String!
+}
+
+input SendEventEmailInput {
+  eventId: Int!
+  type: NotificationType!
+  subject: String!
+  message: String!
+  volunteerIds: [Int!]
+}
+
+extend type Query {
+  eventCommunicationRecipients(
+    eventId: Int!
+    type: NotificationType!
+  ): [CommunicationRecipientPreview!]!
+
+  eventCommunications(eventId: Int!): [CommunicationLog!]!
+}
+
+extend type Mutation {
+  sendEventEmail(input: SendEventEmailInput!): CommunicationLog!
+}

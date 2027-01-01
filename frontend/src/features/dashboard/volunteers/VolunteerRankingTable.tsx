@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 
 import { formatNumber, formatPercentage } from '../utils/dashboardFormatters';
 

@@ -1,17 +1,9 @@
-import { ApplicationMode, type EventStatus, type PrismaClient } from '@prisma/client';
-import {
-  ApplicationMode as GraphQLApplicationMode,
-  EventStatus as GraphQLEventStatus,
-} from '../../generated/resolver-types.js';
+import type { EventStatus, PrismaClient } from '@prisma/client';
+import type { EventStatus as GraphQLEventStatus } from '../../generated/resolver-types.js';
 import { badUserInput, forbidden, notFound } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validation.js';
 import { createEventsRepository, type EventFilterInput } from './events.repository.js';
 import { eventSearchSchema } from './events.validation.js';
-
-const applicationModeMap: Record<ApplicationMode, GraphQLApplicationMode> = {
-  INSTANT: GraphQLApplicationMode.Instant,
-  REVIEW: GraphQLApplicationMode.Review,
-};
 
 export interface EventActor {
   userId: number;
@@ -26,6 +18,8 @@ export interface EventSearchInput {
     location?: string | null;
     startDateFrom?: string | null;
     startDateTo?: string | null;
+    endDateFrom?: string | null;
+    endDateTo?: string | null;
   } | null;
   page?: { page?: number | null; limit?: number | null } | null;
   sort?: {
@@ -44,7 +38,6 @@ export interface CreateEventServiceInput {
   startDate: string;
   endDate: string;
   status?: EventStatus | null;
-  applicationMode?: ApplicationMode | null;
 }
 
 export interface UpdateEventServiceInput {
@@ -57,7 +50,6 @@ export interface UpdateEventServiceInput {
   startDate?: string | null;
   endDate?: string | null;
   status?: EventStatus | null;
-  applicationMode?: ApplicationMode | null;
 }
 
 function parseDateValue(value: string, fieldName: string): Date {
@@ -81,7 +73,6 @@ function ensureDateRange(startDate: Date, endDate: Date) {
 function serializeEvent<
   T extends {
     status: EventStatus;
-    applicationMode: ApplicationMode;
     startDate: Date;
     endDate: Date;
     createdAt: Date;
@@ -89,9 +80,8 @@ function serializeEvent<
   },
 >(
   event: T,
-): Omit<T, 'status' | 'applicationMode' | 'startDate' | 'endDate' | 'createdAt' | 'updatedAt'> & {
+): Omit<T, 'status' | 'startDate' | 'endDate' | 'createdAt' | 'updatedAt'> & {
   status: GraphQLEventStatus;
-  applicationMode: GraphQLApplicationMode;
   startDate: string;
   endDate: string;
   createdAt: string;
@@ -100,12 +90,41 @@ function serializeEvent<
   return {
     ...event,
     status: event.status as unknown as GraphQLEventStatus,
-    applicationMode: applicationModeMap[event.applicationMode],
     startDate: event.startDate.toISOString(),
     endDate: event.endDate.toISOString(),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };
+}
+
+
+
+const MANUAL_TRANSITIONS: Record<EventStatus, ReadonlySet<EventStatus>> = {
+  DRAFT: new Set(['UPCOMING', 'CANCELLED']),
+  UPCOMING: new Set(['IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
+  IN_PROGRESS: new Set(['COMPLETED', 'CANCELLED']),
+  COMPLETED: new Set([]),
+  CANCELLED: new Set([]),
+};
+
+function assertEventStatusTransition(params: {
+  from: EventStatus;
+  to: EventStatus;
+  actor: EventActor;
+  isOwner: boolean;
+  startDate: Date;
+  endDate: Date;
+}) {
+  if (params.from === params.to) return;
+  if (params.actor.role !== 'COORDINATOR' || !params.isOwner) {
+    throw forbidden('Only the event owner coordinator can change event status.');
+  }
+  if (!MANUAL_TRANSITIONS[params.from].has(params.to)) {
+    throw badUserInput(`Invalid event status transition: ${params.from} -> ${params.to}.`);
+  }
+  if (params.to === 'UPCOMING' && !(params.startDate <= params.endDate)) {
+    throw badUserInput('Event startDate must be on or before endDate to publish.');
+  }
 }
 
 export function createEventsService(prisma: PrismaClient) {
@@ -144,14 +163,20 @@ export function createEventsService(prisma: PrismaClient) {
 
   return {
     async list(filter?: EventFilterInput, currentUser?: EventActor | null) {
-      const items = await repository.list(filter);
+      const isCoordinator = currentUser?.role === 'COORDINATOR';
+      const repoFilter: EventFilterInput = {
+        ...filter,
+        ...(isCoordinator ? { coordinatorId: currentUser.userId } : {}),
+        ...(!isCoordinator && filter?.status === 'DRAFT' ? { status: undefined } : {}),
+      };
+
+      const items = await repository.list(repoFilter);
       const visibleItems = items.filter((item) => {
         if (item.status !== 'DRAFT') return true;
         return canViewDraft(item.coordinatorId, currentUser);
       });
       return visibleItems.map(serializeEvent);
     },
-
     async search(input: EventSearchInput = {}, actor: EventActor) {
       const filters = parseInput(
         eventSearchSchema,
@@ -162,6 +187,8 @@ export function createEventsService(prisma: PrismaClient) {
           location: input.filter?.location ?? undefined,
           startDateFrom: input.filter?.startDateFrom ?? undefined,
           startDateTo: input.filter?.startDateTo ?? undefined,
+          endDateFrom: input.filter?.endDateFrom ?? undefined,
+          endDateTo: input.filter?.endDateTo ?? undefined,
           page: input.page?.page ?? undefined,
           limit: input.page?.limit ?? undefined,
           sortField: input.sort?.field ?? undefined,
@@ -170,7 +197,10 @@ export function createEventsService(prisma: PrismaClient) {
         'Invalid event search input.',
       );
 
-      const result = await repository.search(filters, actor.userId);
+      const result = await repository.search(
+        filters,
+        actor.role === 'COORDINATOR' ? { coordinatorId: actor.userId } : undefined,
+      );
       return {
         items: result.items.map(serializeEvent),
         totalCount: result.totalCount,
@@ -183,7 +213,13 @@ export function createEventsService(prisma: PrismaClient) {
     async getById(id: number, currentUser?: EventActor | null) {
       const item = await repository.findById(id);
       if (!item) return null;
-      if (item.status === 'DRAFT' && !canViewDraft(item.coordinatorId, currentUser)) {
+
+      if (currentUser?.role === 'COORDINATOR') {
+        ensureOwner(item.coordinatorId, currentUser, 'view');
+        return serializeEvent(item);
+      }
+
+      if (item.status === 'DRAFT') {
         return null;
       }
       return serializeEvent(item);
@@ -210,6 +246,17 @@ export function createEventsService(prisma: PrismaClient) {
 
       await Promise.all([validateCoordinator(ownerId), validateCategory(input.categoryId)]);
 
+      const initialStatus: EventStatus = input.status ?? 'DRAFT';
+      if (initialStatus !== 'DRAFT') {
+        assertEventStatusTransition({
+          from: 'DRAFT',
+          to: initialStatus,
+          actor,
+          isOwner: true,
+          startDate,
+          endDate,
+        });
+      }
       const created = await repository.create({
         coordinatorId: ownerId,
         categoryId: input.categoryId,
@@ -219,8 +266,7 @@ export function createEventsService(prisma: PrismaClient) {
         address,
         startDate,
         endDate,
-        status: input.status ?? 'DRAFT',
-        applicationMode: input.applicationMode ?? ApplicationMode.INSTANT,
+        status: initialStatus,
       });
 
       return serializeEvent(created);
@@ -268,7 +314,20 @@ export function createEventsService(prisma: PrismaClient) {
 
       ensureDateRange(nextStartDate, nextEndDate);
 
-      const data: Parameters<typeof repository.update>[1] = {
+
+      let nextStatus: EventStatus | undefined;
+      if (input.status !== undefined && input.status !== null) {
+        assertEventStatusTransition({
+          from: existing.status,
+          to: input.status,
+          actor,
+          isOwner: actor.role === 'COORDINATOR' && existing.coordinatorId === actor.userId,
+          startDate: nextStartDate,
+          endDate: nextEndDate,
+        });
+        nextStatus = input.status;
+      }
+      const updated = await repository.update(id, {
         ...(input.categoryId !== undefined && input.categoryId !== null
           ? { categoryId: input.categoryId }
           : {}),
@@ -280,29 +339,7 @@ export function createEventsService(prisma: PrismaClient) {
           ? { startDate: nextStartDate }
           : {}),
         ...(input.endDate !== undefined && input.endDate !== null ? { endDate: nextEndDate } : {}),
-        ...(input.status !== undefined && input.status !== null ? { status: input.status } : {}),
-        ...(input.applicationMode !== undefined && input.applicationMode !== null
-          ? { applicationMode: input.applicationMode }
-          : {}),
-      };
-
-      const updated = await prisma.$transaction(async (tx) => {
-        await repository.lockEvent(tx, id);
-        const fresh = await repository.findByIdInTransaction(tx, id);
-        if (!fresh) throw notFound(`Event with id ${id} was not found.`);
-        ensureOwner(fresh.coordinatorId, actor, 'update');
-
-        if (
-          data.applicationMode !== undefined &&
-          data.applicationMode !== fresh.applicationMode &&
-          (await repository.countSchedulesForEventInTransaction(tx, id)) > 0
-        ) {
-          throw badUserInput(
-            'Application mode cannot change after schedules exist for this event.',
-            'MODE_LOCKED',
-          );
-        }
-        return repository.updateInTransaction(tx, id, data);
+        ...(nextStatus !== undefined ? { status: nextStatus } : {}),
       });
 
       return serializeEvent(updated);
@@ -315,8 +352,12 @@ export function createEventsService(prisma: PrismaClient) {
       }
 
       ensureOwner(existing.coordinatorId, actor, 'delete');
-
-      await prisma.$transaction((tx) => repository.deleteInTransaction(tx, id));
+      if (existing.status !== 'DRAFT') {
+        throw badUserInput(
+          'Only DRAFT events can be deleted. Use CANCELLED status for published events.',
+        );
+      }
+      await repository.delete(id);
       return true;
     },
   };

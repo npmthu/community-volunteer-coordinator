@@ -1,20 +1,40 @@
 ﻿query GetEvents {
   events {
     id
-    coordinatorId
-    categoryId
     title
-    description
+    status
     location
-    address
     startDate
     endDate
-    status
-    applicationMode
     category {
       id
       categoryName
     }
+  }
+}
+
+query SearchEvents($filter: EventFilter, $page: PageInput, $sort: EventSort) {
+  searchEvents(filter: $filter, page: $page, sort: $sort) {
+    items {
+      id
+      coordinatorId
+      categoryId
+      title
+      description
+      location
+      address
+      startDate
+      endDate
+      status
+      category {
+        id
+        categoryName
+      }
+    }
+    totalCount
+    page
+    limit
+    hasMore
   }
 }
 
@@ -30,7 +50,6 @@ query GetEvent($id: Int!) {
     startDate
     endDate
     status
-    applicationMode
     category {
       id
       categoryName
@@ -64,7 +83,6 @@ mutation CreateEvent($input: CreateEventInput!) {
     startDate
     endDate
     status
-    applicationMode
     category {
       id
       categoryName
@@ -84,7 +102,6 @@ mutation UpdateEvent($id: Int!, $input: UpdateEventInput!) {
     startDate
     endDate
     status
-    applicationMode
     category {
       id
       categoryName
@@ -94,10 +111,4 @@ mutation UpdateEvent($id: Int!, $input: UpdateEventInput!) {
 
 mutation DeleteEvent($id: Int!) {
   deleteEvent(id: $id)
-}
-
-query GetEventScheduleExistence($eventId: Int!) {
-  schedules(eventId: $eventId) {
-    shiftId
-  }
 }

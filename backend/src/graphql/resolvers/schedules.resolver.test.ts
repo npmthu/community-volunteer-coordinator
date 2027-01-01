@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { GraphQLError } from 'graphql';
 import { schedulesResolver } from './schedules.resolver.js';
 import { createSchedulesService } from '../../modules/schedules/schedules.service.js';
@@ -58,14 +58,14 @@ describe('schedulesResolver', () => {
 
       await invoke(
         schedulesResolver.Query?.schedules,
-        { shiftId: 10, volunteerId: 2, status: 'CONFIRMED' },
+        { shiftId: 10, volunteerId: 2, isAssigned: true },
         baseContext,
       );
 
       expect(mockSchedulesService.list).toHaveBeenCalledWith({
         shiftId: 10,
         volunteerId: 2,
-        status: 'CONFIRMED',
+        isAssigned: true,
       });
     });
 
@@ -99,27 +99,23 @@ describe('schedulesResolver', () => {
       mockSchedulesService.update.mockResolvedValue({
         volunteerId: 2,
         shiftId: 5,
-        status: 'CONFIRMED',
+        isAssigned: true,
       });
       mockSchedulesService.delete.mockResolvedValue(true);
 
       await invoke(
         schedulesResolver.Mutation?.createSchedule,
-        { input: { volunteerId: 2, shiftId: 5, status: 'CONFIRMED' } },
+        { input: { volunteerId: 2, shiftId: 5 } },
         baseContext,
       );
-      expect(mockSchedulesService.create).toHaveBeenCalledWith({
-        volunteerId: 2,
-        shiftId: 5,
-        status: 'CONFIRMED',
-      });
+      expect(mockSchedulesService.create).toHaveBeenCalledWith({ volunteerId: 2, shiftId: 5 });
 
       await invoke(
         schedulesResolver.Mutation?.updateSchedule,
-        { volunteerId: 2, shiftId: 5, input: { status: 'WAITLISTED' } },
+        { volunteerId: 2, shiftId: 5, input: { isAssigned: true } },
         baseContext,
       );
-      expect(mockSchedulesService.update).toHaveBeenCalledWith(2, 5, { status: 'WAITLISTED' });
+      expect(mockSchedulesService.update).toHaveBeenCalledWith(2, 5, { isAssigned: true });
 
       const deleted = await invoke(
         schedulesResolver.Mutation?.deleteSchedule,

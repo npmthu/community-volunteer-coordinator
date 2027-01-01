@@ -44,22 +44,20 @@ describe('events search & visibility', () => {
         sortField: 'START_DATE',
         sortDirection: 'DESC',
       },
-      10,
+      { coordinatorId: 10 },
     );
 
     expect(result.totalCount).toBe(25);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          AND: expect.arrayContaining([
-            { OR: [{ status: { not: 'DRAFT' } }, { coordinatorId: 10 }] },
-          ]),
+          AND: expect.arrayContaining([{ coordinatorId: 10 }]),
           status: 'UPCOMING',
           categoryId: 2,
           location: { contains: 'Thu Duc', mode: 'insensitive' },
           startDate: {
             gte: new Date('2026-12-01T00:00:00.000Z'),
-            lte: new Date('2026-12-31T00:00:00.000Z'),
+            lt: new Date('2027-01-01T00:00:00.000Z'),
           },
         }),
         orderBy: [{ startDate: 'desc' }, { id: 'asc' }],
@@ -104,60 +102,29 @@ describe('events search & visibility', () => {
     ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
   });
 
-  it('deletes dependent plan runs, schedules, and shifts before the event', async () => {
-    const order: string[] = [];
-    const tx = {
-      schedulePlanRun: {
-        deleteMany: vi.fn(async () => {
-          order.push('planRuns');
-        }),
-      },
-      schedule: {
-        deleteMany: vi.fn(async () => {
-          order.push('schedules');
-        }),
-      },
-      shift: {
-        deleteMany: vi.fn(async () => {
-          order.push('shifts');
-        }),
-      },
-      event: {
-        delete: vi.fn(async () => {
-          order.push('event');
-        }),
-      },
-    };
-    const prisma = {
-      event: { findUnique: vi.fn().mockResolvedValue(makeEventRecord()) },
-      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
-    } as unknown as PrismaClient;
-
-    const service = createEventsService(prisma);
-    await expect(service.delete(1, { userId: 10, role: 'COORDINATOR' })).resolves.toBe(true);
-
-    expect(order).toEqual(['planRuns', 'schedules', 'shifts', 'event']);
-    expect(tx.schedulePlanRun.deleteMany).toHaveBeenCalledWith({ where: { eventId: 1 } });
-    expect(tx.schedule.deleteMany).toHaveBeenCalledWith({ where: { shift: { eventId: 1 } } });
-    expect(tx.shift.deleteMany).toHaveBeenCalledWith({ where: { eventId: 1 } });
-  });
-
   it('hides other coordinators DRAFT events in list and getById', async () => {
     const ownDraft = makeEventRecord({ id: 1, coordinatorId: 10, status: 'DRAFT' });
     const otherDraft = makeEventRecord({ id: 2, coordinatorId: 99, status: 'DRAFT' });
     const upcoming = makeEventRecord({ id: 3, coordinatorId: 99, status: 'UPCOMING' });
     const prisma = {
       event: {
-        findMany: vi.fn().mockResolvedValue([ownDraft, otherDraft, upcoming]),
+        findMany: vi
+          .fn()
+          .mockImplementation(async (args?: { where?: { coordinatorId?: number } }) => {
+            const rows = [ownDraft, otherDraft, upcoming];
+            const coordId = args?.where?.coordinatorId;
+            return coordId !== undefined ? rows.filter((r) => r.coordinatorId === coordId) : rows;
+          }),
         findUnique: vi.fn().mockResolvedValue(otherDraft),
       },
     } as unknown as PrismaClient;
 
     const service = createEventsService(prisma);
     const listResult = await service.list(undefined, { userId: 10, role: 'COORDINATOR' });
-    expect(listResult.map((e) => e.id)).toEqual([1, 3]);
+    expect(listResult.map((e) => e.id)).toEqual([1]);
 
-    const draftResult = await service.getById(2, { userId: 10, role: 'COORDINATOR' });
-    expect(draftResult).toBeNull();
+    await expect(service.getById(2, { userId: 10, role: 'COORDINATOR' })).rejects.toThrow(
+      'You can only view your own events.',
+    );
   });
 });

@@ -1,5 +1,4 @@
 import { AlertTriangle, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
-import type { ScheduleStatus } from '@/generated/graphql';
 import type { EditableSchedule } from './ScheduleFormDialog';
 
 export interface ScheduleListItem {
@@ -12,18 +11,11 @@ export interface ScheduleListItem {
   shiftName: string;
   shiftDateLabel: string;
   timeRange: string;
-  status: ScheduleStatus;
+  isAssigned: boolean;
   notes?: string | null;
   isConflict: boolean;
   conflictWith?: string[];
 }
-
-const statusStyles: Record<ScheduleStatus, string> = {
-  CONFIRMED: 'bg-emerald-100 text-emerald-800',
-  PENDING: 'bg-amber-100 text-amber-800',
-  WAITLISTED: 'bg-sky-100 text-sky-800',
-  CANCELLED: 'bg-slate-200 text-slate-700',
-};
 
 interface ScheduleTableProps {
   items: ScheduleListItem[];
@@ -120,11 +112,15 @@ export function ScheduleTable({
 
               {/* Status badges */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[item.status]}`}
-                >
-                  {item.status}
-                </span>
+                {item.isAssigned ? (
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    ASSIGNED
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                    PENDING
+                  </span>
+                )}
 
                 {item.isConflict && (
                   <span
@@ -162,7 +158,7 @@ export function ScheduleTable({
                       volunteerName: item.volunteerName,
                       shiftId: item.shiftId,
                       shiftName: item.shiftName,
-                      status: item.status,
+                      isAssigned: item.isAssigned,
                       notes: item.notes,
                     })
                   }

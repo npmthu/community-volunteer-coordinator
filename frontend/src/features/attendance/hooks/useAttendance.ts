@@ -1,387 +1,208 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { gql, useApolloClient, useMutation, useQuery } from '@apollo/client';
+import { useEffect, useMemo, useState } from 'react';
+import { useApolloClient } from '@apollo/client';
+import { useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { selectCurrentUser } from '@/app/store';
+import { ATTENDANCE_ROSTER_POLL_INTERVAL } from '@/constants/attendance';
+import {
+  GetShiftsDocument,
+  useGetAttendanceRosterQuery,
+  useGetAttendanceEventsQuery,
+} from '@/generated/graphql';
+import type { GetShiftsQuery, GetShiftsQueryVariables } from '@/generated/graphql';
+import {
+  ALL,
+  getFilterOptions,
+  rankAttendanceSearch,
+  resetAttendanceParams,
+  updateAttendanceParams,
+} from '../attendance.filters';
+import type { FilterKey } from '../attendance.filters';
 import type { AttendanceRecord, AttendanceStatus, ShiftOptionItem } from '../attendance.types';
 
 export type { AttendanceRecord, AttendanceStatus, ShiftOptionItem };
 
-const GET_SHIFTS_BY_EVENT = gql`
-  query AttendanceShiftsByEvent($eventId: Int!) {
-    shifts(eventId: $eventId) {
-      id
-      eventId
-      shiftName
-      shiftDate
-      startTime
-      endTime
-      quota
-      signedUpCount
-    }
-  }
-`;
-
-const GET_ATTENDANCES = gql`
-  query AttendanceRecords($shiftId: Int, $volunteerId: Int, $status: AttendanceStatus) {
-    attendances(shiftId: $shiftId, volunteerId: $volunteerId, status: $status) {
-      volunteerId
-      shiftId
-      checkinTime
-      status
-      volunteer {
-        id
-        email
-        fullName
-        role
-      }
-      shift {
-        id
-        eventId
-        shiftName
-        shiftDate
-        startTime
-        endTime
-        quota
-      }
-    }
-  }
-`;
-
-const UPDATE_ATTENDANCE = gql`
-  mutation UpdateAttendanceRecord(
-    $volunteerId: Int!
-    $shiftId: Int!
-    $input: UpdateAttendanceInput!
-  ) {
-    updateAttendance(volunteerId: $volunteerId, shiftId: $shiftId, input: $input) {
-      volunteerId
-      shiftId
-      checkinTime
-      status
-      volunteer {
-        id
-        email
-        fullName
-        role
-      }
-      shift {
-        id
-        eventId
-        shiftName
-        shiftDate
-        startTime
-        endTime
-        quota
-      }
-    }
-  }
-`;
-
-const DELETE_ATTENDANCE = gql`
-  mutation DeleteAttendanceRecord($volunteerId: Int!, $shiftId: Int!) {
-    deleteAttendance(volunteerId: $volunteerId, shiftId: $shiftId)
-  }
-`;
-
-interface RawShift {
-  id: number;
-  eventId: number;
-  shiftName: string;
-  shiftDate: string;
-  startTime: string;
-  endTime: string;
-  quota: number;
-  signedUpCount?: number;
-}
-
-interface RawAttendance {
-  volunteerId: number;
-  shiftId: number;
-  checkinTime: string | null;
-  status: AttendanceStatus;
-  volunteer?: {
-    id: number;
-    email: string;
-    fullName: string;
-    role: string;
-  } | null;
-  shift?: {
-    id: number;
-    eventId: number;
-    shiftName: string;
-    shiftDate: string;
-    startTime: string;
-    endTime: string;
-    quota: number;
-  } | null;
-}
-
-interface UseAttendanceOptions {
-  eventId?: number;
-}
-
 function formatTimeHHmm(isoOrTime: string): string {
   if (/^\d{2}:\d{2}/.test(isoOrTime)) return isoOrTime.slice(0, 5);
   const date = new Date(isoOrTime);
-  if (Number.isNaN(date.getTime())) return isoOrTime;
-  return date.toISOString().slice(11, 16);
+  return Number.isNaN(date.getTime()) ? isoOrTime : date.toISOString().slice(11, 16);
 }
 
-function minus30Minutes(hhmm: string): string {
-  const match = /^(\d{2}):(\d{2})$/.exec(hhmm);
-  if (!match) return hhmm;
-  const totalMinutes = Number(match[1]) * 60 + Number(match[2]) - 30;
-  const wrapped = ((totalMinutes % (24 * 60)) + 24 * 60) % (24 * 60);
-  const h = String(Math.floor(wrapped / 60)).padStart(2, '0');
-  const m = String(wrapped % 60).padStart(2, '0');
-  return `${h}:${m}`;
-}
-
-export function useAttendance(options?: UseAttendanceOptions) {
-  const eventId = options?.eventId;
+export function useAttendance() {
   const client = useApolloClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentUser = useSelector(selectCurrentUser);
+  const isCoordinator = currentUser?.role === 'COORDINATOR';
 
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [shifts, setShifts] = useState<ShiftOptionItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const searchText = searchParams.get('q') ?? '';
+  const filterEvent = searchParams.get('eventId') ?? ALL;
+  const filterDate = searchParams.get('date') ?? '';
+  const filterShift = searchParams.get('shift') ?? ALL;
 
-  const [searchText, setSearchText] = useState('');
-  const [filterEvent, setFilterEvent] = useState<string>(eventId ? String(eventId) : 'ALL');
-  const [filterDate, setFilterDate] = useState<string>('');
-  const [filterShift, setFilterShift] = useState<string>('ALL');
+  const [allShifts, setAllShifts] = useState<GetShiftsQuery['shifts']>([]);
+  const [shiftsLoading, setShiftsLoading] = useState(false);
+  const [shiftsError, setShiftsError] = useState<string | null>(null);
+
+  const eventsQuery = useGetAttendanceEventsQuery({
+    skip: !isCoordinator,
+  });
+
+  const rosterQuery = useGetAttendanceRosterQuery({
+    skip: !isCoordinator,
+    fetchPolicy: 'network-only',
+    pollInterval: ATTENDANCE_ROSTER_POLL_INTERVAL,
+    notifyOnNetworkStatusChange: false,
+  });
+
+  const events = useMemo(
+    () =>
+      (eventsQuery.data?.events ?? []).filter(
+        (event) =>
+          isCoordinator && event.coordinatorId === currentUser?.id && event.status !== 'CANCELLED',
+      ),
+    [eventsQuery.data, currentUser?.id, isCoordinator],
+  );
 
   useEffect(() => {
-    setFilterEvent(eventId ? String(eventId) : 'ALL');
-    setFilterShift('ALL');
-  }, [eventId]);
+    let cancelled = false;
 
-  const { data: shiftsData } = useQuery<{ shifts: RawShift[] }>(GET_SHIFTS_BY_EVENT, {
-    variables: { eventId: eventId as number },
-    skip: !eventId,
-    fetchPolicy: 'network-only',
-  });
+    setAllShifts([]);
+    setShiftsError(null);
 
-  const { data: baseAttendanceData, refetch: refetchBaseAttendances } = useQuery<{
-    attendances: RawAttendance[];
-  }>(GET_ATTENDANCES, {
-    skip: Boolean(eventId),
-    fetchPolicy: 'network-only',
-  });
+    if (!isCoordinator || events.length === 0) {
+      setShiftsLoading(false);
+      return;
+    }
 
-  const [mutateUpdateAttendance] = useMutation(UPDATE_ATTENDANCE);
-  const [mutateDeleteAttendance] = useMutation(DELETE_ATTENDANCE);
+    setShiftsLoading(true);
 
-  const loadAttendanceData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      let rawRecords: RawAttendance[] = [];
-      let rawShifts: RawShift[] = shiftsData?.shifts ?? [];
-
-      if (eventId) {
-        if (rawShifts.length === 0) {
-          const shiftRes = await client.query<{ shifts: RawShift[] }>({
-            query: GET_SHIFTS_BY_EVENT,
-            variables: { eventId },
-            fetchPolicy: 'network-only',
-          });
-          rawShifts = shiftRes.data?.shifts ?? [];
-        }
-
-        const shiftResponses = await Promise.all(
-          rawShifts.map((sh) =>
-            client.query<{ attendances: RawAttendance[] }>({
-              query: GET_ATTENDANCES,
-              variables: { shiftId: sh.id },
+    async function loadShifts() {
+      try {
+        const results = await Promise.all(
+          events.map((event) =>
+            client.query<GetShiftsQuery, GetShiftsQueryVariables>({
+              query: GetShiftsDocument,
+              variables: { eventId: event.id },
               fetchPolicy: 'network-only',
             }),
           ),
         );
 
-        rawRecords = shiftResponses.flatMap((res) => res.data?.attendances ?? []);
-      } else {
-        const res = await refetchBaseAttendances();
-        rawRecords = res.data?.attendances ?? baseAttendanceData?.attendances ?? [];
-      }
-
-      const mappedRecords: AttendanceRecord[] = rawRecords.map((item) => {
-        const matchedShift = rawShifts.find((s) => s.id === item.shiftId);
-        const resolvedEventId = item.shift?.eventId ?? matchedShift?.eventId ?? eventId ?? 0;
-        const resolvedShiftName = item.shift?.shiftName ?? matchedShift?.shiftName ?? '';
-        const resolvedShiftDate = item.shift?.shiftDate ?? matchedShift?.shiftDate ?? '';
-
-        return {
-          id: `${item.volunteerId}-${item.shiftId}`,
-          volunteerId: item.volunteerId,
-          volunteerName: item.volunteer?.fullName ?? `Volunteer #${item.volunteerId}`,
-          volunteerEmail: item.volunteer?.email ?? '',
-          eventId: resolvedEventId,
-          eventName: resolvedEventId ? `Event #${resolvedEventId}` : 'General',
-          shiftId: item.shiftId,
-          shiftName: resolvedShiftName,
-          shiftDate: resolvedShiftDate,
-          status: item.status,
-          checkinTime: item.checkinTime,
-        };
-      });
-
-      setRecords(mappedRecords);
-
-      // Xây dựng danh sách ca từ shifts của event (nếu có eventId) hoặc tổng hợp từ records
-      const shiftMap = new Map<number, ShiftOptionItem>();
-
-      for (const sh of rawShifts) {
-        const startHHmm = formatTimeHHmm(sh.startTime);
-        const endHHmm = formatTimeHHmm(sh.endTime);
-        const shiftRecords = mappedRecords.filter((r) => r.shiftId === sh.id);
-        const checkedInCount = shiftRecords.filter((r) => r.status === 'PRESENT').length;
-
-        shiftMap.set(sh.id, {
-          shiftId: sh.id,
-          shiftName: sh.shiftName,
-          eventId: sh.eventId,
-          eventName: `Event #${sh.eventId}`,
-          shiftDate: sh.shiftDate,
-          startTime: startHHmm,
-          endTime: endHHmm,
-          allowedFromLabel: minus30Minutes(startHHmm),
-          totalAssigned: Math.max(sh.signedUpCount ?? 0, shiftRecords.length),
-          totalCheckedIn: checkedInCount,
-        });
-      }
-
-      for (const rec of mappedRecords) {
-        if (!shiftMap.has(rec.shiftId)) {
-          const shiftRecords = mappedRecords.filter((r) => r.shiftId === rec.shiftId);
-          shiftMap.set(rec.shiftId, {
-            shiftId: rec.shiftId,
-            shiftName: rec.shiftName || `Shift #${rec.shiftId}`,
-            eventId: rec.eventId,
-            eventName: rec.eventName,
-            shiftDate: rec.shiftDate,
-            startTime: '00:00',
-            endTime: '23:59',
-            allowedFromLabel: '00:00',
-            totalAssigned: shiftRecords.length,
-            totalCheckedIn: shiftRecords.filter((r) => r.status === 'PRESENT').length,
-          });
+        if (!cancelled) {
+          setAllShifts(results.flatMap((result) => result.data?.shifts ?? []));
         }
+      } catch (error) {
+        if (!cancelled) {
+          setShiftsError(error instanceof Error ? error.message : 'Failed to load shifts');
+        }
+      } finally {
+        if (!cancelled) setShiftsLoading(false);
       }
-
-      setShifts(Array.from(shiftMap.values()));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load attendance records');
-    } finally {
-      setLoading(false);
     }
-  }, [client, eventId, shiftsData, baseAttendanceData, refetchBaseAttendances]);
 
-  useEffect(() => {
-    void loadAttendanceData();
-  }, [loadAttendanceData]);
+    void loadShifts();
 
-  const eventOptions = useMemo(() => {
-    return Array.from(new Set(shifts.map((s) => s.eventName)));
-  }, [shifts]);
-
-  const shiftOptions = useMemo(() => {
-    const base = filterEvent === 'ALL' ? shifts : shifts.filter((s) => s.eventName === filterEvent);
-    return Array.from(new Set(base.map((s) => s.shiftName)));
-  }, [shifts, filterEvent]);
-
-  const selectedShift = useMemo<ShiftOptionItem | null>(() => {
-    if (filterShift === 'ALL') return null;
-    const matched = shifts.find(
-      (s) =>
-        s.shiftName === filterShift &&
-        (filterEvent === 'ALL' || s.eventName === filterEvent) &&
-        (!filterDate || s.shiftDate === filterDate),
-    );
-    return matched ?? null;
-  }, [shifts, filterShift, filterEvent, filterDate]);
-
-  const filteredRecords = useMemo(() => {
-    return records.filter((item) => {
-      const matchesEventId = !eventId || item.eventId === eventId;
-      const matchesKeyword =
-        item.volunteerName.toLowerCase().includes(searchText.toLowerCase()) ||
-        item.volunteerEmail.toLowerCase().includes(searchText.toLowerCase());
-      const matchesEvent =
-        filterEvent === 'ALL' ||
-        item.eventName === filterEvent ||
-        String(item.eventId) === filterEvent;
-      const matchesDate = !filterDate || item.shiftDate === filterDate;
-      const matchesShift = filterShift === 'ALL' || item.shiftName === filterShift;
-      return matchesEventId && matchesKeyword && matchesEvent && matchesDate && matchesShift;
-    });
-  }, [records, eventId, searchText, filterEvent, filterDate, filterShift]);
-
-  const stats = useMemo(() => {
-    return {
-      present: filteredRecords.filter((r) => r.status === 'PRESENT').length,
-      pending: filteredRecords.filter((r) => r.status === 'PENDING').length,
-      absent: filteredRecords.filter((r) => r.status === 'ABSENT').length,
-      total: filteredRecords.length,
+    return () => {
+      cancelled = true;
     };
-  }, [filteredRecords]);
+  }, [client, events, isCoordinator]);
 
-  const updateAttendanceStatus = useCallback(
-    async (id: string, status: AttendanceStatus) => {
-      const target = records.find((r) => r.id === id);
-      if (!target) return;
+  const roster = isCoordinator ? rosterQuery.data?.attendanceRoster : undefined;
 
-      await mutateUpdateAttendance({
-        variables: {
-          volunteerId: target.volunteerId,
-          shiftId: target.shiftId,
-          input: {
-            status,
-            checkinTime:
-              status === 'PRESENT' ? (target.checkinTime ?? new Date().toISOString()) : null,
-          },
-        },
-      });
-
-      await loadAttendanceData();
-    },
-    [records, mutateUpdateAttendance, loadAttendanceData],
+  const records = useMemo<AttendanceRecord[]>(
+    () =>
+      (roster ?? []).map((item) => ({
+        id: `${item.volunteerId}-${item.shiftId}`,
+        volunteerId: item.volunteerId,
+        volunteerName: item.volunteer.fullName,
+        volunteerEmail: item.volunteer.email,
+        eventId: item.shift.eventId,
+        eventName: item.eventTitle,
+        shiftId: item.shiftId,
+        shiftName: item.shift.shiftName,
+        shiftDate: item.shift.shiftDate.slice(0, 10),
+        status: item.status,
+        checkinTime: item.checkinTime,
+        hasAttendanceRecord: item.hasAttendanceRecord,
+      })),
+    [roster],
   );
 
-  const deleteAttendance = useCallback(
-    async (id: string) => {
-      const target = records.find((r) => r.id === id);
-      if (!target) return;
+  const shifts = useMemo(() => {
+    const shiftMap = new Map<number, ShiftOptionItem>();
+    const rawShifts = [...allShifts, ...(roster ?? []).map((item) => item.shift)];
 
-      await mutateDeleteAttendance({
-        variables: {
-          volunteerId: target.volunteerId,
-          shiftId: target.shiftId,
-        },
+    for (const shift of rawShifts) {
+      if (shiftMap.has(shift.id)) continue;
+
+      const eventName = events.find((event) => event.id === shift.eventId)?.title;
+      if (!eventName) continue;
+
+      const assigned = records.filter((record) => record.shiftId === shift.id);
+      const startTime = formatTimeHHmm(shift.startTime);
+
+      shiftMap.set(shift.id, {
+        shiftId: shift.id,
+        shiftName: shift.shiftName,
+        eventId: shift.eventId,
+        eventName,
+        shiftDate: shift.shiftDate.slice(0, 10),
+        startTime,
+        endTime: formatTimeHHmm(shift.endTime),
+        totalAssigned: assigned.length,
+        totalCheckedIn: assigned.filter((record) => record.status === 'PRESENT').length,
       });
+    }
 
-      setRecords((prev) => prev.filter((item) => item.id !== id));
-    },
-    [records, mutateDeleteAttendance],
+    return Array.from(shiftMap.values());
+  }, [roster, records, events, allShifts]);
+
+  const filters = { filterEvent, filterDate, filterShift };
+  const { eventOptions, shiftOptions, selectedShift } = getFilterOptions(events, shifts, filters);
+  const hasFilters = Boolean(
+    searchText || filterDate || filterEvent !== ALL || filterShift !== ALL,
   );
+
+  function updateFilter(key: FilterKey, value: string) {
+    setSearchParams(updateAttendanceParams(searchParams, key, value, shifts), { replace: true });
+  }
+
+  function resetFilters() {
+    setSearchParams(resetAttendanceParams(searchParams), { replace: true });
+  }
+
+  const keyword = searchText.trim().toLowerCase();
+
+  const filteredRecords = records.filter(
+    (item) =>
+      item.volunteerName.toLowerCase().includes(keyword) &&
+      (filterEvent === ALL || String(item.eventId) === filterEvent) &&
+      (!filterDate || item.shiftDate === filterDate) &&
+      (filterShift === ALL || String(item.shiftId) === filterShift),
+  );
+
+  const stats = {
+    present: filteredRecords.filter((record) => record.status === 'PRESENT').length,
+    pending: filteredRecords.filter((record) => record.status === 'PENDING').length,
+    absent: filteredRecords.filter((record) => record.status === 'ABSENT').length,
+    total: filteredRecords.length,
+  };
 
   return {
-    records: filteredRecords,
-    loading,
-    error,
+    records: rankAttendanceSearch(filteredRecords, searchText),
+    loading: eventsQuery.loading || rosterQuery.loading || shiftsLoading,
+    error: (eventsQuery.error ?? rosterQuery.error)?.message ?? shiftsError,
     stats,
     eventOptions,
     shiftOptions,
     selectedShift,
     searchText,
-    setSearchText,
     filterEvent,
-    setFilterEvent,
     filterDate,
-    setFilterDate,
     filterShift,
-    setFilterShift,
-    updateAttendanceStatus,
-    deleteAttendance,
-    refetch: loadAttendanceData,
+    updateFilter,
+    resetFilters,
+    hasFilters,
+    refetch: rosterQuery.refetch,
   };
 }

@@ -1,0 +1,23 @@
+meta {
+  name: 04 - Failure - unauthenticated
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query PlanWithoutLogin {
+    planEventSchedule(eventId: {{planningEventId}}) { metrics { assigned } }
+  }
+}
+
+tests {
+  test("Planning requires authentication", function() {
+    expect(res.getBody().errors[0].extensions.code).to.equal("UNAUTHENTICATED");
+  });
+}

@@ -186,7 +186,7 @@ describe('dashboard upcoming events repository', () => {
                 select: {
                   schedules: {
                     where: {
-                      status: 'CONFIRMED',
+                      isAssigned: true,
                       volunteer: {
                         role: 'VOLUNTEER',
                       },

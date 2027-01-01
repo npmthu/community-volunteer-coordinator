@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { UserStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { buildSchema, graphql } from 'graphql';
 import { describe, expect, it, vi } from 'vitest';
@@ -153,6 +154,7 @@ describe('auth resolver & auth flows', () => {
             email: 'v@example.com',
             password: passwordHash,
             role: 'VOLUNTEER',
+            status: UserStatus.ACTIVE,
           }),
         },
       },
@@ -176,6 +178,37 @@ describe('auth resolver & auth flows', () => {
     await expect(
       loginMutation({}, { email: 'v@example.com', password: 'wrong' }, context, {}),
     ).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+  });
+
+  it('rejects inactive accounts during login with UNAUTHENTICATED', async () => {
+    const passwordHash = await bcrypt.hash('secret123', 4);
+    const context = {
+      prisma: {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            id: 8,
+            email: 'inactive@example.com',
+            password: passwordHash,
+            role: 'VOLUNTEER',
+            status: UserStatus.INACTIVE,
+          }),
+        },
+      },
+    } as unknown as GraphQLContext;
+
+    const loginMutation = authResolver.Mutation!.login as (
+      parent: object,
+      args: { email: string; password: string },
+      context: GraphQLContext,
+      info: object,
+    ) => Promise<{ token: string }>;
+
+    await expect(
+      loginMutation({}, { email: 'inactive@example.com', password: 'secret123' }, context, {}),
+    ).rejects.toMatchObject({
+      extensions: { code: 'UNAUTHENTICATED' },
+      message: 'Account is inactive',
+    });
   });
 
   it('verifies email with valid token and rejects expired/invalid token', async () => {

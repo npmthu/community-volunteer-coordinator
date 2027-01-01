@@ -1,5 +1,5 @@
 meta {
-  name: 03 - Plan REVIEW event - success
+  name: 03 - Preview future shift coverage
   type: graphql
   seq: 3
 }
@@ -10,20 +10,28 @@ post {
   auth: bearer
 }
 
+auth:bearer {
+  token: {{plannerOwnerToken}}
+}
+
 body:graphql {
-  query PlanDemoEvent {
+  query PreviewCoverage {
     planEventSchedule(eventId: {{planningEventId}}) {
-      changes { volunteerId shiftId from to reasonCode }
-      issues { type shiftIds volunteerIds facts }
-      metrics { shiftsConsidered confirmed waitlisted undecided issues }
+      shifts {
+        shiftName assigned quota openSlots
+        warnings { volunteerName missingSkills inactive needsExperience hasTimeConflict }
+      }
+      metrics { shiftsConsidered assigned openSlots flaggedAssignments }
     }
   }
 }
 
 tests {
-  test("Planner returns the REVIEW event plan", function() {
+  test("Coverage matches the active assignments", function() {
     const plan = res.getBody().data.planEventSchedule;
-    expect(plan.changes.length).to.be.greaterThan(0);
-    expect(plan.metrics.shiftsConsidered).to.equal(5);
+    expect(plan.metrics.shiftsConsidered).to.equal(plan.shifts.length);
+    for (const shift of plan.shifts) {
+      expect(shift.openSlots).to.equal(Math.max(0, shift.quota - shift.assigned));
+    }
   });
 }

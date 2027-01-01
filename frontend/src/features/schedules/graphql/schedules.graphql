@@ -1,9 +1,8 @@
-query GetSchedules($shiftId: Int, $volunteerId: Int, $status: ScheduleStatus) {
-  schedules(shiftId: $shiftId, volunteerId: $volunteerId, status: $status) {
+query GetSchedules($shiftId: Int, $volunteerId: Int, $isAssigned: Boolean) {
+  schedules(shiftId: $shiftId, volunteerId: $volunteerId, isAssigned: $isAssigned) {
     volunteerId
     shiftId
-    status
-    appliedAt
+    isAssigned
     notes
     createdAt
     updatedAt
@@ -30,8 +29,7 @@ query GetMySchedules {
   mySchedules {
     volunteerId
     shiftId
-    status
-    appliedAt
+    isAssigned
     notes
     createdAt
     updatedAt
@@ -54,35 +52,6 @@ query GetMySchedules {
   }
 }
 
-query GetMyShifts {
-  myShifts(when: ALL) {
-    volunteerId
-    shiftId
-    status
-    shift {
-      id
-      eventId
-      shiftName
-      shiftDate
-      startTime
-      endTime
-    }
-  }
-}
-
-mutation SignUpForShift($shiftId: Int!) {
-  signUpForShift(shiftId: $shiftId) {
-    volunteerId
-    shiftId
-    status
-    eligibilityWarnings
-    shift {
-      id
-      eventId
-    }
-  }
-}
-
 query GetScheduleFormOptions {
   events {
     id
@@ -101,8 +70,7 @@ mutation CreateSchedule($input: CreateScheduleInput!) {
   createSchedule(input: $input) {
     volunteerId
     shiftId
-    status
-    appliedAt
+    isAssigned
     notes
     createdAt
     updatedAt
@@ -129,8 +97,7 @@ mutation UpdateSchedule($volunteerId: Int!, $shiftId: Int!, $input: UpdateSchedu
   updateSchedule(volunteerId: $volunteerId, shiftId: $shiftId, input: $input) {
     volunteerId
     shiftId
-    status
-    appliedAt
+    isAssigned
     notes
     createdAt
     updatedAt
@@ -155,4 +122,22 @@ mutation UpdateSchedule($volunteerId: Int!, $shiftId: Int!, $input: UpdateSchedu
 
 mutation DeleteSchedule($volunteerId: Int!, $shiftId: Int!) {
   deleteSchedule(volunteerId: $volunteerId, shiftId: $shiftId)
+}
+
+mutation SignUpForShift($shiftId: Int!) {
+  signUpForShift(shiftId: $shiftId) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+  }
+}
+
+mutation CancelSignup($shiftId: Int!, $note: String) {
+  cancelSignup(shiftId: $shiftId, note: $note) {
+    volunteerId
+    shiftId
+    isAssigned
+    notes
+  }
 }

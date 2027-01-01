@@ -3,26 +3,30 @@ import { AppLayout } from './AppLayout';
 import { CoordinatorRoute } from './CoordinatorRoute';
 import { VolunteerRoute } from './VolunteerRoute';
 
-import { LandingPage } from '../pages/LandingPage';
-import { EventsPage } from '../pages/EventsPage';
-import { EventDetailPage } from '../pages/EventDetailPage';
-import { LoginPage } from '../pages/LoginPage';
-import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '../pages/ResetPasswordPage';
-import { RegisterPage } from '../pages/RegisterPage';
-import { VerifyEmailPage } from '../pages/VerifyEmailPage';
-import { NotFoundPage } from '../pages/NotFoundPage';
-import { SchedulesPage } from '../pages/SchedulesPage';
-import { AttendancePage } from '../pages/AttendancePage';
-import { AttendanceCheckInPage } from '../pages/AttendanceCheckInPage';
-import { VolunteerHomePage } from '../pages/VolunteerHomePage';
-import { CoordinatorHomePage } from '../pages/CoordinatorHomePage';
+import { LandingPage } from '../pages/LandingPage/LandingPage';
+import { EventsPage } from '../pages/coordinator/EventsPage';
+import { EventDetailPage } from '../pages/coordinator/EventDetailPage';
+import { LoginPage } from '../pages/auth/LoginPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
+import { RegisterPage } from '../pages/auth/RegisterPage';
+import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage';
+import { NotFoundPage } from '../pages/auth/NotFoundPage';
+import { SchedulesPage } from '../pages/coordinator/SchedulesPage';
+import { AttendancePage } from '../pages/coordinator/AttendancePage';
+import { VolunteersPage } from '../pages/coordinator/VolunteersPage';
+import { AttendanceCheckInPage } from '../pages/coordinator/AttendanceCheckInPage';
+import { CoordinatorHomePage } from '../pages/coordinator/CoordinatorHomePage';
+import { VolunteerShiftsPage } from '../pages/volunteer/VolunteerShiftsPage';
+import { MyProfilePage } from '../pages/auth/MyProfilePage';
 
-import { EventsManagementPage } from '../features/coordinator/events/EventsManagementPage';
-import { EventFormPage } from '../features/coordinator/events/EventFormPage';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { EventsManagementPage } from '../pages/coordinator/EventsManagementPage';
+import { EventFormPage } from '../pages/coordinator/EventFormPage';
+import { DashboardPage } from '../pages/coordinator/DashboardPage';
+import { CommunicationPage } from '../pages/coordinator/CommunicationPage';
 
 export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
@@ -32,14 +36,16 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <LandingPage /> },
-
+      {
+        element: <CoordinatorRoute />,
+        children: [{ path: '/coordinator/communication', element: <CommunicationPage /> }],
+      },
       {
         element: <VolunteerRoute />,
         children: [
           {
-            path: '/volunteer/homepage',
-            element: <VolunteerHomePage />,
+            path: '/volunteer/events',
+            element: <VolunteerShiftsPage />,
           },
         ],
       },
@@ -47,6 +53,7 @@ export const router = createBrowserRouter([
       { path: '/events', element: <EventsPage /> },
       { path: '/events/:id', element: <EventDetailPage /> },
       { path: '/attendance/check-in', element: <AttendanceCheckInPage /> },
+      { path: '/profile', element: <MyProfilePage /> },
 
       {
         element: <CoordinatorRoute />,
@@ -56,12 +63,18 @@ export const router = createBrowserRouter([
             element: <CoordinatorHomePage />,
           },
           { path: '/coordinator/events', element: <EventsManagementPage /> },
+          { path: '/coordinator/events/:id', element: <EventDetailPage /> },
           { path: '/coordinator/events/new', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/edit', element: <EventFormPage /> },
           { path: '/coordinator/events/:id/roster', element: <AttendancePage /> },
           { path: '/coordinator/schedules', element: <SchedulesPage /> },
           { path: '/coordinator/attendance', element: <AttendancePage /> },
+          { path: '/coordinator/volunteers', element: <VolunteersPage /> },
           { path: '/coordinator/dashboard', element: <DashboardPage /> },
+          {
+            path: '/coordinator/events/:id/shifts',
+            element: <EventDetailPage />,
+          },
         ],
       },
 

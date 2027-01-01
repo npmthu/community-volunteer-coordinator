@@ -1,178 +1,124 @@
-import { ApplicationMode, EventStatus, UserRole, UserStatus } from '@prisma/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PrismaClient } from '@prisma/client';
+import { describe, expect, it, vi } from 'vitest';
 import { toDbDate, toDbTime } from '../shifts/shifts.time.js';
-import {
-  createSchedulePlanningService,
-  type SubmittedDecision,
-} from './schedule-planning.service.js';
+import { createSchedulePlanningService } from './schedule-planning.service.js';
 
-const now = new Date('2026-12-18T00:00:00.000Z');
-const appliedAt = new Date('2026-12-17T01:00:00.000Z');
-const actor = { userId: 10, role: UserRole.COORDINATOR };
+const actor = { userId: 10, role: 'COORDINATOR' } as const;
+const now = new Date('2027-01-01T01:00:00.000Z');
+const shift = {
+  id: 1,
+  shiftName: 'Morning',
+  shiftDate: toDbDate('2027-01-01'),
+  startTime: toDbTime('08:01'),
+  endTime: toDbTime('10:00'),
+  quota: 2,
+  expRequired: false,
+  shiftSkills: [],
+};
 
-function makePrisma() {
-  const tx = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
-    event: {
-      findUnique: vi.fn().mockResolvedValue({
-        id: 1,
-        coordinatorId: actor.userId,
-        applicationMode: ApplicationMode.REVIEW,
-        status: EventStatus.UPCOMING,
-      }),
+function setup() {
+  const event = vi.fn().mockResolvedValue({ coordinatorId: actor.userId, status: 'UPCOMING' });
+  const shifts = vi
+    .fn()
+    .mockResolvedValue([shift, { ...shift, id: 2, startTime: toDbTime('08:00') }]);
+  const users = vi.fn().mockResolvedValue([
+    {
+      id: 7,
+      fullName: 'An',
+      status: 'ACTIVE',
+      volunteerSkills: [],
+      _count: { schedules: 0 },
+      schedules: [{ shift }],
     },
-    shift: {
-      findMany: vi.fn().mockResolvedValue([
-        {
-          id: 1,
-          eventId: 1,
-          shiftDate: toDbDate('2026-12-19'),
-          startTime: toDbTime('09:00'),
-          endTime: toDbTime('11:00'),
-          quota: 1,
-          expRequired: false,
-          shiftSkills: [],
-        },
-      ]),
-    },
-    schedule: {
-      findMany: vi
-        .fn()
-        .mockResolvedValueOnce([
-          { volunteerId: 2, shiftId: 1, status: 'PENDING', appliedAt },
-          { volunteerId: 1, shiftId: 1, status: 'PENDING', appliedAt },
-        ])
-        .mockResolvedValue([]),
-      update: vi.fn().mockResolvedValue({}),
-    },
-    user: {
-      findMany: vi.fn().mockResolvedValue([
-        { id: 1, status: UserStatus.ACTIVE, volunteerSkills: [] },
-        { id: 2, status: UserStatus.ACTIVE, volunteerSkills: [] },
-      ]),
-    },
-    attendance: { groupBy: vi.fn().mockResolvedValue([]) },
-  };
+  ]);
   const prisma = {
-    ...tx,
-    $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
-  };
-  return { prisma, tx };
+    event: { findUnique: event },
+    shift: { findMany: shifts },
+    user: { findMany: users },
+  } as unknown as PrismaClient;
+  const service = createSchedulePlanningService(prisma, () => now);
+  return { service, event, shifts, users };
 }
 
-const decision = (volunteerId: number, overrides: Partial<SubmittedDecision> = {}) => ({
-  volunteerId,
-  shiftId: 1,
-  from: 'PENDING' as const,
-  to: 'CONFIRMED' as const,
-  ...overrides,
-});
-
-describe('createSchedulePlanningService', () => {
-  let mocks: ReturnType<typeof makePrisma>;
-
-  beforeEach(() => {
-    mocks = makePrisma();
-  });
-
-  it('plans a REVIEW event without writing to the database', async () => {
-    const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
-    const result = await service.plan(1, actor);
-
-    expect(result.changes).toEqual([
-      {
-        volunteerId: 1,
-        shiftId: 1,
-        from: 'PENDING',
-        to: 'CONFIRMED',
-        reasonCode: 'FIRST_COME',
-      },
-      {
-        volunteerId: 2,
-        shiftId: 1,
-        from: 'PENDING',
-        to: 'WAITLISTED',
-        reasonCode: 'SHIFT_FULL',
-      },
-    ]);
-    expect(mocks.tx.schedule.update).not.toHaveBeenCalled();
-  });
-
-  it('rejects non-REVIEW and non-active events', async () => {
-    mocks.tx.event.findUnique.mockResolvedValueOnce({
-      id: 1,
-      coordinatorId: actor.userId,
-      applicationMode: ApplicationMode.INSTANT,
-      status: EventStatus.UPCOMING,
+describe('schedule planning access and selection', () => {
+  it('rejects anonymous, volunteer and invalid requests before reading data', async () => {
+    const { service, event } = setup();
+    await expect(service.plan(1, null)).rejects.toMatchObject({
+      extensions: { code: 'UNAUTHENTICATED' },
     });
-    const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
+    await expect(service.plan(1, { ...actor, role: 'VOLUNTEER' })).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+    await expect(service.plan(0, actor)).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    expect(event).not.toHaveBeenCalled();
+  });
 
+  it('does not read rosters for another coordinator or a missing event', async () => {
+    const { service, event, shifts } = setup();
+    await expect(service.plan(1, { ...actor, userId: 11 })).rejects.toMatchObject({
+      extensions: { code: 'FORBIDDEN' },
+    });
+    event.mockResolvedValueOnce(null);
     await expect(service.plan(1, actor)).rejects.toMatchObject({
-      extensions: { code: 'BAD_USER_INPUT', reason: 'PLANNING_UNAVAILABLE' },
+      extensions: { code: 'NOT_FOUND' },
     });
+    expect(shifts).not.toHaveBeenCalled();
   });
 
-  it('locks users before shifts in ascending id order and keeps appliedAt', async () => {
-    const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
-
-    await service.apply(1, [decision(2, { to: 'WAITLISTED' }), decision(1)], actor);
-
-    const locked = mocks.tx.$queryRaw.mock.calls.map((call) => ({
-      sql: call[0].join('?'),
-      values: call.slice(1),
-    }));
-    expect(locked).toEqual([
-      {
-        sql: 'SELECT "user_id" FROM "users" WHERE "user_id" = ? FOR UPDATE',
-        values: [1],
-      },
-      {
-        sql: 'SELECT "user_id" FROM "users" WHERE "user_id" = ? FOR UPDATE',
-        values: [2],
-      },
-      {
-        sql: 'SELECT "shift_id" FROM "shifts" WHERE "shift_id" = ? FOR UPDATE',
-        values: [1],
-      },
-    ]);
-    expect(mocks.tx.schedule.update.mock.calls.map((call) => call[0].data)).toEqual([
-      { status: 'WAITLISTED' },
-      { status: 'CONFIRMED' },
-    ]);
+  it.each(['DRAFT', 'CANCELLED', 'COMPLETED'])('excludes %s events', async (status) => {
+    const { service, event, shifts } = setup();
+    event.mockResolvedValueOnce({ coordinatorId: actor.userId, status });
+    await expect(service.plan(1, actor)).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    expect(shifts).not.toHaveBeenCalled();
   });
 
-  it('returns only the submitted decisions from the apply mutation', async () => {
-    const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
+  it.each(['UPCOMING', 'IN_PROGRESS'])(
+    'reads only active assignments for future shifts of %s events',
+    async (status) => {
+      const { service, event, users } = setup();
+      event.mockResolvedValueOnce({ coordinatorId: actor.userId, status });
+      const plan = await service.plan(3, actor);
+      expect(plan.metrics).toEqual({
+        shiftsConsidered: 1,
+        assigned: 1,
+        openSlots: 1,
+        flaggedAssignments: 0,
+      });
+      expect(users.mock.calls[0][0]).toMatchObject({
+        where: { schedules: { some: { shiftId: { in: [1] }, isAssigned: true } } },
+        select: {
+          _count: {
+            select: {
+              schedules: {
+                where: {
+                  isAssigned: true,
+                  attendance: { status: 'PRESENT' },
+                  shift: {
+                    OR: [
+                      { shiftDate: { lt: shift.shiftDate } },
+                      { shiftDate: shift.shiftDate, endTime: { lte: toDbTime('08:00') } },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          schedules: {
+            where: { isAssigned: true, shift: { shiftDate: { in: [shift.shiftDate] } } },
+          },
+        },
+      });
+    },
+  );
 
-    const result = await service.apply(1, [decision(2, { to: 'WAITLISTED' })], actor);
-
-    expect(result.changes).toEqual([
-      {
-        volunteerId: 2,
-        shiftId: 1,
-        from: 'PENDING',
-        to: 'WAITLISTED',
-        reasonCode: 'SHIFT_FULL',
-      },
-    ]);
-    expect(result.issues).toEqual([]);
-    expect(result.metrics).toEqual({
-      shiftsConsidered: 1,
-      confirmed: 0,
-      waitlisted: 1,
-      undecided: 1,
-      issues: 0,
-    });
-  });
-
-  it('rejects a stale plan before writing any status', async () => {
-    const service = createSchedulePlanningService(mocks.prisma as never, { now: () => now });
-
-    await expect(
-      service.apply(1, [decision(1, { from: 'WAITLISTED' })], actor),
-    ).rejects.toMatchObject({
-      extensions: { code: 'BAD_USER_INPUT', reason: 'STALE_PLAN' },
-    });
-    expect(mocks.tx.schedule.update).not.toHaveBeenCalled();
+  it('skips volunteer data if there are no future shifts', async () => {
+    const { service, shifts, users } = setup();
+    shifts.mockResolvedValueOnce([{ ...shift, startTime: toDbTime('07:59') }]);
+    expect((await service.plan(1, actor)).shifts).toEqual([]);
+    expect(users).not.toHaveBeenCalled();
   });
 });

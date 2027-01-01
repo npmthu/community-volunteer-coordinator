@@ -1,0 +1,34 @@
+meta {
+  name: 01 - Log in as local demo users
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  mutation LoginPlanningUsers {
+    owner: login(email: "cvc.demo.coordinator1@example.com", password: "123456") { token }
+    other: login(email: "cvc.demo.coordinator2@example.com", password: "123456") { token }
+    volunteer: login(email: "cvc.demo.volunteer1@example.com", password: "123456") { token }
+  }
+}
+
+script:post-response {
+  const users = res.getBody().data;
+  if (users) {
+    bru.setVar("plannerOwnerToken", users.owner.token);
+    bru.setVar("plannerOtherToken", users.other.token);
+    bru.setVar("plannerVolunteerToken", users.volunteer.token);
+  }
+}
+
+tests {
+  test("Demo logins succeeded", function() {
+    expect(res.getBody().errors).to.be.undefined;
+  });
+}

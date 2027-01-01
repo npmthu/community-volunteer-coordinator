@@ -1,3 +1,0 @@
-export const MAX_ACTIVE_SCHEDULES_PER_EVENT = 5;
-
-export const ACTIVE_SCHEDULE_STATUSES = ['PENDING', 'CONFIRMED', 'WAITLISTED'] as const;

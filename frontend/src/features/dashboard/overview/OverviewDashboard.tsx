@@ -12,7 +12,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-import { Button } from '@/shared/components/Button';
+import { Button } from '@/shared/components/button';
 import { useGetDashboardOverviewQuery } from '@/generated/graphql';
 
 import { MetricCard } from '../components/MetricCard';

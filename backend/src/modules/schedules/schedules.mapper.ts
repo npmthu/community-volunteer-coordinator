@@ -1,15 +1,7 @@
-import type {
-  ApplicationMode,
-  AttendanceStatus,
-  EventStatus,
-  ScheduleStatus,
-  UserRole,
-} from '@prisma/client';
+import type { AttendanceStatus, EventStatus, UserRole } from '@prisma/client';
 import {
-  ApplicationMode as GraphQLApplicationMode,
   AttendanceStatus as GraphQLAttendanceStatus,
   EventStatus as GraphQLEventStatus,
-  ScheduleStatus as GraphQLScheduleStatus,
   UserRole as GraphQLUserRole,
 } from '../../generated/resolver-types.js';
 import { fromDbDate, fromDbTime } from '../shifts/shifts.time.js';
@@ -33,23 +25,10 @@ const userRoleMap: Record<UserRole, GraphQLUserRole> = {
   VOLUNTEER: GraphQLUserRole.Volunteer,
 };
 
-const scheduleStatusMap: Record<ScheduleStatus, GraphQLScheduleStatus> = {
-  PENDING: GraphQLScheduleStatus.Pending,
-  CONFIRMED: GraphQLScheduleStatus.Confirmed,
-  WAITLISTED: GraphQLScheduleStatus.Waitlisted,
-  CANCELLED: GraphQLScheduleStatus.Cancelled,
-};
-
-const applicationModeMap: Record<ApplicationMode, GraphQLApplicationMode> = {
-  INSTANT: GraphQLApplicationMode.Instant,
-  REVIEW: GraphQLApplicationMode.Review,
-};
-
 export interface ScheduleRecordInput {
   volunteerId: number;
   shiftId: number;
-  status: ScheduleStatus;
-  appliedAt: Date;
+  isAssigned: boolean;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -68,12 +47,7 @@ export interface ScheduleRecordInput {
     startTime: Date;
     endTime: Date;
     quota: number;
-    event?: {
-      id: number;
-      title: string;
-      status: EventStatus;
-      applicationMode: ApplicationMode;
-    } | null;
+    event?: { id: number; title: string; status: EventStatus } | null;
   } | null;
   attendance?: { status: AttendanceStatus } | null;
 }
@@ -81,20 +55,15 @@ export interface ScheduleRecordInput {
 /**
  * Formats a Prisma schedule record into the GraphQL Schedule representation.
  */
-export function formatScheduleRecord(
-  record: ScheduleRecordInput,
-  eligibilityWarnings: string[] = [],
-) {
+export function formatScheduleRecord(record: ScheduleRecordInput) {
   return {
     volunteerId: record.volunteerId,
     shiftId: record.shiftId,
-    status: scheduleStatusMap[record.status],
-    appliedAt: record.appliedAt.toISOString(),
+    isAssigned: record.isAssigned,
     notes: record.notes,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     attendanceStatus: record.attendance ? attendanceStatusMap[record.attendance.status] : null,
-    eligibilityWarnings,
     ...(record.volunteer
       ? {
           volunteer: {
@@ -119,7 +88,6 @@ export function formatScheduleRecord(
                   id: record.shift.event.id,
                   title: record.shift.event.title,
                   status: eventStatusMap[record.shift.event.status],
-                  applicationMode: applicationModeMap[record.shift.event.applicationMode],
                 }
               : null,
           },

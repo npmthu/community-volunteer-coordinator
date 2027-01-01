@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import { createContext, type GraphQLContext } from './graphql/context.js';
 import { resolvers } from './graphql/resolvers/index.js';
 import { prisma } from './lib/prisma.js';
+import { startEventStatusCron } from './modules/events/events.status-sync.js';
 import { errorHandler } from './middleware/error-handler.js';
 
 const schemaDirectory = new URL('./graphql/schema/', import.meta.url);
@@ -16,12 +17,15 @@ const typeDefs = [
   readFileSync(fileURLToPath(new URL('health.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('events.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('volunteers.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('skills.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('shift.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('auth.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('schedules.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('schedule-planning.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('attendance.graphql', schemaDirectory)), 'utf8'),
   readFileSync(fileURLToPath(new URL('dashboard.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('communications.graphql', schemaDirectory)), 'utf8'),
+  readFileSync(fileURLToPath(new URL('userprofile.graphql', schemaDirectory)), 'utf8'),
 ];
 
 const apollo = new ApolloServer<GraphQLContext>({
@@ -92,7 +96,16 @@ const httpServer = app.listen(env.BACKEND_PORT, () => {
   console.log(`Backend listening at http://localhost:${env.BACKEND_PORT}`);
 });
 
+const stopStatusCron =
+  process.env.DISABLE_EVENT_STATUS_CRON === 'true'
+    ? () => {}
+    : startEventStatusCron({
+        prisma,
+        intervalMs: Number(process.env.EVENT_STATUS_CRON_INTERVAL_MS) || 5 * 60 * 1000,
+      });
+
 async function shutdown(): Promise<void> {
+  stopStatusCron();
   httpServer.close();
   await apollo.stop();
   await prisma.$disconnect();

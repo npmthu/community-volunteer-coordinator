@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import {
   Table,
   TableBody,
@@ -12,12 +12,11 @@ import { AttendanceRow } from './AttendanceRow';
 
 interface AttendanceTableProps {
   records: AttendanceRecord[];
-  onDelete: (id: string) => void;
 }
 
 const PAGE_SIZE = 8;
 
-export function AttendanceTable({ records, onDelete }: AttendanceTableProps) {
+export function AttendanceTable({ records }: AttendanceTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
 
   const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
@@ -40,24 +39,31 @@ export function AttendanceTable({ records, onDelete }: AttendanceTableProps) {
 
   return (
     <div>
-      <div className="overflow-hidden rounded-xl border border-slate-300 bg-white">
-        <Table>
+      <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
+        <Table className="table-fixed min-w-[760px]">
           <TableHeader>
             <TableRow className="border-b border-slate-300 hover:bg-transparent">
-              <TableHead className="py-3.5 pl-5 text-sm font-semibold text-slate-800">No</TableHead>
-              <TableHead className="py-3.5 text-sm font-semibold text-slate-800">
+              <TableHead className="w-[7%] py-3.5 text-center text-sm font-semibold text-slate-800">
+                No
+              </TableHead>
+              <TableHead className="w-[23%] py-3.5 text-sm font-semibold text-slate-800">
                 Volunteer
               </TableHead>
-              <TableHead className="py-3.5 text-sm font-semibold text-slate-800">Email</TableHead>
-              <TableHead className="py-3.5 text-sm font-semibold text-slate-800">Status</TableHead>
-              <TableHead className="py-3.5 text-sm font-semibold text-slate-800">Shifts</TableHead>
-              <TableHead className="py-3.5 pr-5 text-right text-sm font-semibold text-slate-800" />
+              <TableHead className="w-[30%] py-3.5 text-sm font-semibold text-slate-800">
+                Email
+              </TableHead>
+              <TableHead className="w-[17%] py-3.5 text-center text-sm font-semibold text-slate-800">
+                Status
+              </TableHead>
+              <TableHead className="py-3.5 pr-5 text-sm font-semibold text-slate-800">
+                Shifts
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {paginatedRecords.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">
+                <TableCell colSpan={5} className="py-8 text-center text-sm text-slate-500">
                   Không tìm thấy bản ghi điểm danh phù hợp.
                 </TableCell>
               </TableRow>
@@ -67,7 +73,6 @@ export function AttendanceTable({ records, onDelete }: AttendanceTableProps) {
                   key={record.id}
                   index={(currentPage - 1) * PAGE_SIZE + idx}
                   record={record}
-                  onDelete={onDelete}
                 />
               ))
             )}
