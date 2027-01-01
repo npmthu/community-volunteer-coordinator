@@ -45,8 +45,8 @@ export function createSchedulesRepository(prisma: PrismaClient) {
       return tx.shift.findUnique({ where: { id: shiftId }, include: { event: true } });
     },
 
-    lockUser(tx: Prisma.TransactionClient, userId: number) {
-      return tx.$queryRaw`SELECT "user_id" FROM "users" WHERE "user_id" = ${userId} FOR UPDATE`;
+    async lockUser(tx: Prisma.TransactionClient, userId: number): Promise<void> {
+      await tx.$queryRaw`SELECT "user_id" FROM "users" WHERE "user_id" = ${userId} FOR UPDATE`;
     },
 
     lockShift(tx: Prisma.TransactionClient, shiftId: number) {
