@@ -44,6 +44,7 @@ function setup(overrides: Partial<Repository> = {}, currentTime = '2026-12-12T00
     countActive: vi.fn().mockResolvedValue(0),
     findActiveForVolunteerOnDate: vi.fn().mockResolvedValue([]),
     activateOrCreate: vi.fn().mockResolvedValue(schedule()),
+    clearOverlappingWaitlists: vi.fn(),
     deactivate: vi.fn().mockResolvedValue(schedule(false)),
     hasAttendanceInTransaction: vi.fn().mockResolvedValue(false),
     listByVolunteer: vi.fn().mockResolvedValue([]),
@@ -110,6 +111,7 @@ describe('apply service', () => {
     );
     expect(repository.countActive).not.toHaveBeenCalled();
     expect(repository.activateOrCreate).not.toHaveBeenCalled();
+    expect(repository.clearOverlappingWaitlists).not.toHaveBeenCalled();
   });
 
   it('returns SHIFT_FULL when no quota remains', async () => {
@@ -147,6 +149,22 @@ describe('apply service', () => {
     expect(repository.activateOrCreate).toHaveBeenCalledOnce();
   });
 
+  it('assigns a waitlisted volunteer and clears overlaps in the same transaction', async () => {
+    const { service, repository } = setup({
+      findSchedule: vi.fn().mockResolvedValue({ ...schedule(false), waitlistedAt: new Date() }),
+    });
+    await expect(service.signUpForShift(7, volunteer)).resolves.toMatchObject({
+      isAssigned: true,
+      state: 'ASSIGNED',
+    });
+    const tx = vi.mocked(repository.lockUser).mock.calls[0][0];
+    expect(repository.activateOrCreate).toHaveBeenCalledWith(tx, 9, 7);
+    expect(repository.clearOverlappingWaitlists).toHaveBeenCalledWith(tx, 9, shift);
+    expect(repository.activateOrCreate).toHaveBeenCalledBefore(
+      vi.mocked(repository.clearOverlappingWaitlists),
+    );
+  });
+
   it('does not reactivate an inactive signup after the shift fills', async () => {
     const fullShift = { ...shift, quota: 1 };
     const { service, repository } = setup({
@@ -159,6 +177,7 @@ describe('apply service', () => {
       extensions: { code: 'CONFLICT', reason: 'SHIFT_FULL' },
     });
     expect(repository.activateOrCreate).not.toHaveBeenCalled();
+    expect(repository.clearOverlappingWaitlists).not.toHaveBeenCalled();
   });
 
   it('cancels before the deadline and returns cancelled state', async () => {
@@ -168,6 +187,7 @@ describe('apply service', () => {
     );
     await expect(service.cancelSignup(7, 'Plans changed', volunteer)).resolves.toMatchObject({
       isAssigned: false,
+      state: 'INACTIVE',
     });
     expect(repository.deactivate).toHaveBeenCalledWith(expect.anything(), 9, 7, 'Plans changed');
   });
