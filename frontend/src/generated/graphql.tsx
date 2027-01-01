@@ -16,6 +16,11 @@ export type AvailableShiftsFilterInput = {
   search?: string | null | undefined;
 };
 
+export type CoverageIssueType =
+  | 'NO_EXPERIENCE'
+  | 'SHORT_STAFF'
+  | 'SKILL_GAP';
+
 export type CreateEventInput = {
   address: string;
   categoryId: number;
@@ -128,6 +133,11 @@ export type PageInput = {
   page?: number | null | undefined;
 };
 
+export type ScheduleState =
+  | 'ASSIGNED'
+  | 'INACTIVE'
+  | 'WAITLISTED';
+
 export type ShiftQrStatus =
   | 'ACTIVE'
   | 'AVAILABLE'
@@ -138,6 +148,14 @@ export type ShiftQrStatus =
 export type SortDirection =
   | 'ASC'
   | 'DESC';
+
+export type UnresolvedReason =
+  | 'ALREADY_SUGGESTED'
+  | 'NO_CANDIDATES'
+  | 'NO_EXPERIENCED_CANDIDATE'
+  | 'NO_SKILLED_CANDIDATE'
+  | 'SHIFT_FULL'
+  | 'TIME_OVERLAP';
 
 export type UpdateEventInput = {
   address?: string | null | undefined;
@@ -401,6 +419,13 @@ export type UpdateUserProfileMutationVariables = Exact<{
 
 export type UpdateUserProfileMutation = { updateUserProfile: { id: number, fullName: string, email: string, phone: string | null, role: string, skills: Array<{ id: number, name: string }> } };
 
+export type PlanEventScheduleQueryVariables = Exact<{
+  eventId: number;
+}>;
+
+
+export type PlanEventScheduleQuery = { planEventSchedule: { metrics: { shiftsConsidered: number, assigned: number, openSlots: number, flaggedAssignments: number, openIssues: number, suggestions: number }, shifts: Array<{ shiftId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, requiredSkills: Array<string>, expRequired: boolean, quota: number, assigned: number, openSlots: number, activeAssigned: number, issues: Array<{ type: CoverageIssueType, detail: string, resolvedBySuggestions: boolean, unresolvedReason: UnresolvedReason | null }>, suggestions: Array<{ volunteerId: number, volunteerName: string, waitlistedAt: string, fixes: Array<string> }>, warnings: Array<{ volunteerId: number, volunteerName: string, inactive: boolean, hasTimeConflict: boolean }> }> } };
+
 export type GetSchedulesQueryVariables = Exact<{
   shiftId?: number | null | undefined;
   volunteerId?: number | null | undefined;
@@ -408,12 +433,12 @@ export type GetSchedulesQueryVariables = Exact<{
 }>;
 
 
-export type GetSchedulesQuery = { schedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
+export type GetSchedulesQuery = { schedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
 
 export type GetMySchedulesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySchedulesQuery = { mySchedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
+export type GetMySchedulesQuery = { mySchedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
 
 export type GetScheduleFormOptionsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -425,7 +450,7 @@ export type CreateScheduleMutationVariables = Exact<{
 }>;
 
 
-export type CreateScheduleMutation = { createSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
+export type CreateScheduleMutation = { createSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
 
 export type UpdateScheduleMutationVariables = Exact<{
   volunteerId: number;
@@ -434,7 +459,7 @@ export type UpdateScheduleMutationVariables = Exact<{
 }>;
 
 
-export type UpdateScheduleMutation = { updateSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
+export type UpdateScheduleMutation = { updateSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
 
 export type DeleteScheduleMutationVariables = Exact<{
   volunteerId: number;
@@ -449,7 +474,7 @@ export type SignUpForShiftMutationVariables = Exact<{
 }>;
 
 
-export type SignUpForShiftMutation = { signUpForShift: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null } };
+export type SignUpForShiftMutation = { signUpForShift: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null } };
 
 export type CancelSignupMutationVariables = Exact<{
   shiftId: number;
@@ -457,7 +482,43 @@ export type CancelSignupMutationVariables = Exact<{
 }>;
 
 
-export type CancelSignupMutation = { cancelSignup: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null } };
+export type CancelSignupMutation = { cancelSignup: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null } };
+
+export type JoinShiftWaitlistMutationVariables = Exact<{
+  shiftId: number;
+}>;
+
+
+export type JoinShiftWaitlistMutation = { joinShiftWaitlist: { shiftId: number, volunteerId: number, state: ScheduleState } };
+
+export type LeaveShiftWaitlistMutationVariables = Exact<{
+  shiftId: number;
+}>;
+
+
+export type LeaveShiftWaitlistMutation = { leaveShiftWaitlist: { shiftId: number, volunteerId: number, state: ScheduleState } };
+
+export type JoinEventWaitlistMutationVariables = Exact<{
+  eventId: number;
+}>;
+
+
+export type JoinEventWaitlistMutation = { joinEventWaitlist: Array<{ shiftId: number, volunteerId: number, state: ScheduleState }> };
+
+export type LeaveEventWaitlistMutationVariables = Exact<{
+  eventId: number;
+}>;
+
+
+export type LeaveEventWaitlistMutation = { leaveEventWaitlist: Array<{ shiftId: number, volunteerId: number, state: ScheduleState }> };
+
+export type PromoteFromWaitlistMutationVariables = Exact<{
+  shiftId: number;
+  volunteerId: number;
+}>;
+
+
+export type PromoteFromWaitlistMutation = { promoteFromWaitlist: { shiftId: number, volunteerId: number, state: ScheduleState } };
 
 export type GetShiftsQueryVariables = Exact<{
   eventId: number;
@@ -493,7 +554,7 @@ export type AvailableShiftsQueryVariables = Exact<{
 }>;
 
 
-export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, requiredSkills: Array<{ id: number, name: string }>, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
+export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, viewerWaitlisted: boolean, canJoinWaitlist: boolean, requiredSkills: Array<{ id: number, name: string }>, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
 
 export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -1982,12 +2043,94 @@ export function useUpdateUserProfileMutation(baseOptions?: Apollo.MutationHookOp
 export type UpdateUserProfileMutationHookResult = ReturnType<typeof useUpdateUserProfileMutation>;
 export type UpdateUserProfileMutationResult = Apollo.MutationResult<UpdateUserProfileMutation>;
 export type UpdateUserProfileMutationOptions = Apollo.BaseMutationOptions<UpdateUserProfileMutation, UpdateUserProfileMutationVariables>;
+export const PlanEventScheduleDocument = gql`
+    query PlanEventSchedule($eventId: Int!) {
+  planEventSchedule(eventId: $eventId) {
+    metrics {
+      shiftsConsidered
+      assigned
+      openSlots
+      flaggedAssignments
+      openIssues
+      suggestions
+    }
+    shifts {
+      shiftId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      requiredSkills
+      expRequired
+      quota
+      assigned
+      openSlots
+      activeAssigned
+      issues {
+        type
+        detail
+        resolvedBySuggestions
+        unresolvedReason
+      }
+      suggestions {
+        volunteerId
+        volunteerName
+        waitlistedAt
+        fixes
+      }
+      warnings {
+        volunteerId
+        volunteerName
+        inactive
+        hasTimeConflict
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __usePlanEventScheduleQuery__
+ *
+ * To run a query within a React component, call `usePlanEventScheduleQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePlanEventScheduleQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePlanEventScheduleQuery({
+ *   variables: {
+ *      eventId: // value for 'eventId'
+ *   },
+ * });
+ */
+export function usePlanEventScheduleQuery(baseOptions: Apollo.QueryHookOptions<PlanEventScheduleQuery, PlanEventScheduleQueryVariables> & ({ variables: PlanEventScheduleQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>(PlanEventScheduleDocument, options);
+      }
+export function usePlanEventScheduleLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>(PlanEventScheduleDocument, options);
+        }
+// @ts-ignore
+export function usePlanEventScheduleSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>): Apollo.UseSuspenseQueryResult<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>;
+export function usePlanEventScheduleSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>): Apollo.UseSuspenseQueryResult<PlanEventScheduleQuery | undefined, PlanEventScheduleQueryVariables>;
+export function usePlanEventScheduleSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>(PlanEventScheduleDocument, options);
+        }
+export type PlanEventScheduleQueryHookResult = ReturnType<typeof usePlanEventScheduleQuery>;
+export type PlanEventScheduleLazyQueryHookResult = ReturnType<typeof usePlanEventScheduleLazyQuery>;
+export type PlanEventScheduleSuspenseQueryHookResult = ReturnType<typeof usePlanEventScheduleSuspenseQuery>;
+export type PlanEventScheduleQueryResult = Apollo.QueryResult<PlanEventScheduleQuery, PlanEventScheduleQueryVariables>;
 export const GetSchedulesDocument = gql`
     query GetSchedules($shiftId: Int, $volunteerId: Int, $isAssigned: Boolean) {
   schedules(shiftId: $shiftId, volunteerId: $volunteerId, isAssigned: $isAssigned) {
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2054,6 +2197,7 @@ export const GetMySchedulesDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2178,6 +2322,7 @@ export const CreateScheduleDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2232,6 +2377,7 @@ export const UpdateScheduleDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2320,6 +2466,7 @@ export const SignUpForShiftDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
   }
 }
@@ -2356,6 +2503,7 @@ export const CancelSignupDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
   }
 }
@@ -2387,6 +2535,182 @@ export function useCancelSignupMutation(baseOptions?: Apollo.MutationHookOptions
 export type CancelSignupMutationHookResult = ReturnType<typeof useCancelSignupMutation>;
 export type CancelSignupMutationResult = Apollo.MutationResult<CancelSignupMutation>;
 export type CancelSignupMutationOptions = Apollo.BaseMutationOptions<CancelSignupMutation, CancelSignupMutationVariables>;
+export const JoinShiftWaitlistDocument = gql`
+    mutation JoinShiftWaitlist($shiftId: Int!) {
+  joinShiftWaitlist(shiftId: $shiftId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type JoinShiftWaitlistMutationFn = Apollo.MutationFunction<JoinShiftWaitlistMutation, JoinShiftWaitlistMutationVariables>;
+
+/**
+ * __useJoinShiftWaitlistMutation__
+ *
+ * To run a mutation, you first call `useJoinShiftWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useJoinShiftWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [joinShiftWaitlistMutation, { data, loading, error }] = useJoinShiftWaitlistMutation({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *   },
+ * });
+ */
+export function useJoinShiftWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<JoinShiftWaitlistMutation, JoinShiftWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<JoinShiftWaitlistMutation, JoinShiftWaitlistMutationVariables>(JoinShiftWaitlistDocument, options);
+      }
+export type JoinShiftWaitlistMutationHookResult = ReturnType<typeof useJoinShiftWaitlistMutation>;
+export type JoinShiftWaitlistMutationResult = Apollo.MutationResult<JoinShiftWaitlistMutation>;
+export type JoinShiftWaitlistMutationOptions = Apollo.BaseMutationOptions<JoinShiftWaitlistMutation, JoinShiftWaitlistMutationVariables>;
+export const LeaveShiftWaitlistDocument = gql`
+    mutation LeaveShiftWaitlist($shiftId: Int!) {
+  leaveShiftWaitlist(shiftId: $shiftId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type LeaveShiftWaitlistMutationFn = Apollo.MutationFunction<LeaveShiftWaitlistMutation, LeaveShiftWaitlistMutationVariables>;
+
+/**
+ * __useLeaveShiftWaitlistMutation__
+ *
+ * To run a mutation, you first call `useLeaveShiftWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useLeaveShiftWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [leaveShiftWaitlistMutation, { data, loading, error }] = useLeaveShiftWaitlistMutation({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *   },
+ * });
+ */
+export function useLeaveShiftWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<LeaveShiftWaitlistMutation, LeaveShiftWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<LeaveShiftWaitlistMutation, LeaveShiftWaitlistMutationVariables>(LeaveShiftWaitlistDocument, options);
+      }
+export type LeaveShiftWaitlistMutationHookResult = ReturnType<typeof useLeaveShiftWaitlistMutation>;
+export type LeaveShiftWaitlistMutationResult = Apollo.MutationResult<LeaveShiftWaitlistMutation>;
+export type LeaveShiftWaitlistMutationOptions = Apollo.BaseMutationOptions<LeaveShiftWaitlistMutation, LeaveShiftWaitlistMutationVariables>;
+export const JoinEventWaitlistDocument = gql`
+    mutation JoinEventWaitlist($eventId: Int!) {
+  joinEventWaitlist(eventId: $eventId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type JoinEventWaitlistMutationFn = Apollo.MutationFunction<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>;
+
+/**
+ * __useJoinEventWaitlistMutation__
+ *
+ * To run a mutation, you first call `useJoinEventWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useJoinEventWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [joinEventWaitlistMutation, { data, loading, error }] = useJoinEventWaitlistMutation({
+ *   variables: {
+ *      eventId: // value for 'eventId'
+ *   },
+ * });
+ */
+export function useJoinEventWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>(JoinEventWaitlistDocument, options);
+      }
+export type JoinEventWaitlistMutationHookResult = ReturnType<typeof useJoinEventWaitlistMutation>;
+export type JoinEventWaitlistMutationResult = Apollo.MutationResult<JoinEventWaitlistMutation>;
+export type JoinEventWaitlistMutationOptions = Apollo.BaseMutationOptions<JoinEventWaitlistMutation, JoinEventWaitlistMutationVariables>;
+export const LeaveEventWaitlistDocument = gql`
+    mutation LeaveEventWaitlist($eventId: Int!) {
+  leaveEventWaitlist(eventId: $eventId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type LeaveEventWaitlistMutationFn = Apollo.MutationFunction<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>;
+
+/**
+ * __useLeaveEventWaitlistMutation__
+ *
+ * To run a mutation, you first call `useLeaveEventWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useLeaveEventWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [leaveEventWaitlistMutation, { data, loading, error }] = useLeaveEventWaitlistMutation({
+ *   variables: {
+ *      eventId: // value for 'eventId'
+ *   },
+ * });
+ */
+export function useLeaveEventWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>(LeaveEventWaitlistDocument, options);
+      }
+export type LeaveEventWaitlistMutationHookResult = ReturnType<typeof useLeaveEventWaitlistMutation>;
+export type LeaveEventWaitlistMutationResult = Apollo.MutationResult<LeaveEventWaitlistMutation>;
+export type LeaveEventWaitlistMutationOptions = Apollo.BaseMutationOptions<LeaveEventWaitlistMutation, LeaveEventWaitlistMutationVariables>;
+export const PromoteFromWaitlistDocument = gql`
+    mutation PromoteFromWaitlist($shiftId: Int!, $volunteerId: Int!) {
+  promoteFromWaitlist(shiftId: $shiftId, volunteerId: $volunteerId) {
+    shiftId
+    volunteerId
+    state
+  }
+}
+    `;
+export type PromoteFromWaitlistMutationFn = Apollo.MutationFunction<PromoteFromWaitlistMutation, PromoteFromWaitlistMutationVariables>;
+
+/**
+ * __usePromoteFromWaitlistMutation__
+ *
+ * To run a mutation, you first call `usePromoteFromWaitlistMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `usePromoteFromWaitlistMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [promoteFromWaitlistMutation, { data, loading, error }] = usePromoteFromWaitlistMutation({
+ *   variables: {
+ *      shiftId: // value for 'shiftId'
+ *      volunteerId: // value for 'volunteerId'
+ *   },
+ * });
+ */
+export function usePromoteFromWaitlistMutation(baseOptions?: Apollo.MutationHookOptions<PromoteFromWaitlistMutation, PromoteFromWaitlistMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useMutation<PromoteFromWaitlistMutation, PromoteFromWaitlistMutationVariables>(PromoteFromWaitlistDocument, options);
+      }
+export type PromoteFromWaitlistMutationHookResult = ReturnType<typeof usePromoteFromWaitlistMutation>;
+export type PromoteFromWaitlistMutationResult = Apollo.MutationResult<PromoteFromWaitlistMutation>;
+export type PromoteFromWaitlistMutationOptions = Apollo.BaseMutationOptions<PromoteFromWaitlistMutation, PromoteFromWaitlistMutationVariables>;
 export const GetShiftsDocument = gql`
     query GetShifts($eventId: Int!) {
   shifts(eventId: $eventId) {
@@ -2587,6 +2911,8 @@ export const AvailableShiftsDocument = gql`
     viewerSignedUp
     hasTimeConflict
     canApply
+    viewerWaitlisted
+    canJoinWaitlist
     requiredSkills {
       id
       name

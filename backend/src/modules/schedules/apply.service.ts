@@ -100,7 +100,9 @@ export function createApplyService(
         if (sameDay.some((entry) => overlaps(entry.shift, shift))) {
           throw conflict('This shift overlaps another active signup.', 'TIME_OVERLAP');
         }
-        return repository.activateOrCreate(tx, user.userId, validShiftId);
+        const assigned = await repository.activateOrCreate(tx, user.userId, validShiftId);
+        await repository.clearOverlappingWaitlists(tx, user.userId, shift);
+        return assigned;
       });
       try {
         if (typeof prisma.event?.findUnique === 'function') {

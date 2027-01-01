@@ -86,4 +86,30 @@ describe('events status sync', () => {
     expect(result).toEqual({ scanned: 2, updatedCount: 2 });
     expect(update).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps an upcoming shift open for planning and QR check-in before the Vietnam start time', async () => {
+    const shiftDate = new Date('2027-01-02T00:00:00.000Z');
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: 1,
+        status: 'UPCOMING',
+        startDate: shiftDate,
+        endDate: shiftDate,
+        shifts: [
+          {
+            shiftDate,
+            startTime: new Date('1970-01-01T08:00:00.000Z'),
+            endTime: new Date('1970-01-01T10:00:00.000Z'),
+          },
+        ],
+      },
+    ]);
+    const update = vi.fn();
+    const prisma = { event: { findMany, update } } as unknown as PrismaClient;
+
+    await syncEventStatuses(prisma, new Date('2027-01-02T00:30:00.000Z'));
+    expect(update).not.toHaveBeenCalled();
+    await syncEventStatuses(prisma, new Date('2027-01-02T01:00:00.000Z'));
+    expect(update).toHaveBeenCalledWith({ where: { id: 1 }, data: { status: 'IN_PROGRESS' } });
+  });
 });

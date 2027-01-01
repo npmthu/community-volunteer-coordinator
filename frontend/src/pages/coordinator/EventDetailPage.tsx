@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
+import { selectCurrentUser } from '@/app/store';
+import { PlanSchedulesDrawer } from '@/features/schedule-planning/PlanSchedulesDrawer';
 import { Button, ActionButton } from '@/shared/components/button';
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 import { Input } from '@/shared/components/Input';
@@ -25,6 +28,8 @@ export function EventDetailPage() {
 
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const [planningOpen, setPlanningOpen] = useState(false);
+  const currentUser = useSelector(selectCurrentUser);
 
   const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 250);
   const {
@@ -39,6 +44,10 @@ export function EventDetailPage() {
   });
 
   const event = eventData?.event;
+  const canPlan =
+    currentUser?.role === 'COORDINATOR' &&
+    event?.coordinatorId === currentUser.id &&
+    (event.status === 'UPCOMING' || event.status === 'IN_PROGRESS');
 
   const eventStartDate = event?.startDate.slice(0, 10) ?? '';
   const eventEndDate = event?.endDate.slice(0, 10) ?? '';
@@ -138,12 +147,19 @@ export function EventDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 py-5">
             <BackToEventsButton />
 
-            <ActionButton
-              disabled={!event || eventLoading || Boolean(eventError)}
-              onClick={() => setFormDialog({ shift: null })}
-            >
-              + Create Shift
-            </ActionButton>
+            <div className="flex flex-wrap gap-3">
+              {canPlan && (
+                <Button variant="outline" onClick={() => setPlanningOpen(true)}>
+                  Plan schedules
+                </Button>
+              )}
+              <ActionButton
+                disabled={!event || eventLoading || Boolean(eventError)}
+                onClick={() => setFormDialog({ shift: null })}
+              >
+                + Create Shift
+              </ActionButton>
+            </div>
           </div>
 
           {/* Search and date filter (dùng chung SearchFilterBar + date input) */}
@@ -269,6 +285,10 @@ export function EventDetailPage() {
           />
         </div>
       </section>
+
+      {canPlan && planningOpen && (
+        <PlanSchedulesDrawer eventId={eventId} onClose={() => setPlanningOpen(false)} />
+      )}
 
       {/* Create / Edit Shift dialog */}
       {formDialog && (

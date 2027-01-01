@@ -21,6 +21,8 @@ type Shift {
   viewerSignedUp: Boolean!
   hasTimeConflict: Boolean!
   canApply: Boolean!
+  viewerWaitlisted: Boolean!
+  canJoinWaitlist: Boolean!
   conflictingShifts: [ShiftConflict!]!
 }
 

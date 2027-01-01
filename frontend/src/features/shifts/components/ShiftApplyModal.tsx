@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { requiredSkillMessage, scheduleError } from '@/features/schedules/scheduleError';
 import {
   useAvailableShiftsQuery,
   useCancelSignupMutation,
+  useJoinEventWaitlistMutation,
+  useLeaveEventWaitlistMutation,
+  useJoinShiftWaitlistMutation,
+  useLeaveShiftWaitlistMutation,
   useSignUpForShiftMutation,
 } from '../../../generated/graphql';
 import type { ShiftEventItem } from './ShiftEventCard';
@@ -17,65 +22,6 @@ type ShiftApplyModalProps = {
 };
 
 type FeedbackState = { type: 'success' | 'error'; message: string } | null;
-
-function extractGraphQlReason(err: unknown): string | undefined {
-  if (!err || typeof err !== 'object') return undefined;
-  const anyErr = err as {
-    graphQLErrors?: Array<{ extensions?: { reason?: unknown } }>;
-    cause?: { extensions?: { reason?: unknown } };
-  };
-  const fromGraphQl = anyErr.graphQLErrors?.[0]?.extensions?.reason;
-  if (typeof fromGraphQl === 'string') return fromGraphQl;
-  const fromCause = anyErr.cause?.extensions?.reason;
-  if (typeof fromCause === 'string') return fromCause;
-  return undefined;
-}
-
-function mapApplyError(err: unknown): string {
-  const reason = extractGraphQlReason(err);
-  if (reason === 'SHIFT_FULL') return 'Out of slots';
-  if (reason === 'TIME_OVERLAP') return 'Conflicts with existing schedule';
-  if (reason === 'MISSING_REQUIRED_SKILLS' || reason === 'SKILL_MISMATCH') {
-    return 'You do not have the required skills for this shift.';
-  }
-  if (reason === 'EXPERIENCE_REQUIRED') {
-    return 'This shift requires prior volunteer experience.';
-  }
-
-  const raw = err instanceof Error ? err.message : '';
-  const lower = raw.toLowerCase();
-  if (lower.includes('shift is full') || lower.includes('quota')) return 'Out of slots';
-  if (lower.includes('overlap') || lower.includes('conflict')) {
-    return 'Conflicts with existing schedule';
-  }
-  if (lower.includes('skill')) {
-    return 'You do not have the required skills for this shift.';
-  }
-  if (lower.includes('experience')) {
-    return 'This shift requires prior volunteer experience.';
-  }
-  return raw || 'Unable to apply for this shift.';
-}
-
-const CANCEL_CUTOFF_MESSAGE = 'Shifts cannot be cancelled within 24 hours of the shift start time.';
-
-function mapCancelError(err: unknown): string {
-  const reason = extractGraphQlReason(err);
-  if (reason === 'HAS_ATTENDANCE') return 'Cannot cancel after attendance is recorded.';
-  if (reason === 'TOO_LATE_TO_CANCEL') return CANCEL_CUTOFF_MESSAGE;
-
-  const raw = err instanceof Error ? err.message : '';
-  const lower = raw.toLowerCase();
-  if (
-    lower.includes('cancellation deadline') ||
-    lower.includes('too_late_to_cancel') ||
-    lower.includes('24 hours')
-  ) {
-    return CANCEL_CUTOFF_MESSAGE;
-  }
-
-  return raw || 'Unable to cancel this shift.';
-}
 
 export function ShiftApplyModal({
   event,
@@ -98,52 +44,69 @@ export function ShiftApplyModal({
   const [signUpForShift, { loading: applying }] = useSignUpForShiftMutation();
   const [cancelSignup, { loading: cancelling }] = useCancelSignupMutation();
 
-  const shifts = useMemo(() => data?.availableShifts ?? [], [data?.availableShifts]);
-
-  useEffect(() => {
-    setFeedback(null);
-    setNotes('');
-    if (shifts.length > 0) {
-      setSelectedShiftId((prev) =>
-        prev && shifts.some((s) => s.id === prev) ? prev : shifts[0].id,
-      );
-    } else {
-      setSelectedShiftId(null);
-    }
-  }, [event?.id, shifts]);
-
-  const selectedShift = useMemo(
-    () => shifts.find((s) => s.id === selectedShiftId) ?? null,
-    [shifts, selectedShiftId],
-  );
-  const requiredSkills = selectedShift?.requiredSkills ?? [];
-
-  const eligibilityMessage = useMemo(() => {
-    if (!selectedShift) return '';
-    const hasSkills = requiredSkills.length > 0;
-    const needsExp = selectedShift.expRequired;
-
-    if (hasSkills && needsExp) {
-      return 'You do not meet the shift requirements yet. You need prior volunteer experience and at least one of the required skills for this shift.';
-    }
-    if (hasSkills) {
-      return 'You do not have any of the required skills for this shift yet.';
-    }
-    if (needsExp) {
-      return 'This shift requires prior volunteer experience.';
-    }
-    return 'You are currently not eligible to apply for this shift.';
-  }, [selectedShift, requiredSkills.length]);
-
+  const [joinEvent] = useJoinEventWaitlistMutation();
+  const [leaveEvent] = useLeaveEventWaitlistMutation();
+  const [joinShift] = useJoinShiftWaitlistMutation();
+  const [leaveShift] = useLeaveShiftWaitlistMutation();
+  const [waiting, setWaiting] = useState(false);
+  const shifts = data?.availableShifts ?? [];
   if (!event) return null;
 
+  const selectedShift = shifts.find((s) => s.id === selectedShiftId) ?? shifts[0] ?? null;
   const isSignedUp = selectedShift
     ? (selectedShift.viewerSignedUp ?? signedUpShiftIds.has(selectedShift.id))
     : false;
   const isFull = selectedShift ? selectedShift.slotsLeft <= 0 : true;
   const hasConflict = Boolean(selectedShift?.hasTimeConflict && !isSignedUp);
   const canApply = Boolean(selectedShift?.canApply && !isFull && !hasConflict);
-  const busy = applying || cancelling;
+  const busy = applying || cancelling || waiting || loading;
+  const waitlisted = selectedShift?.viewerWaitlisted;
+  const canJoin = selectedShift?.canJoinWaitlist && !canApply && !waitlisted;
+
+  async function changeWaitlist(change: () => Promise<string>) {
+    if (busy || !volunteerId) return;
+    setFeedback(null);
+    setWaiting(true);
+    try {
+      const message = await change();
+      await Promise.all([refetch(), onScheduleChanged()]);
+      setFeedback({ type: 'success', message });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: scheduleError(err, 'Unable to update your waitlist.'),
+      });
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  const canJoinEvent = shifts.some((shift) => shift.canJoinWaitlist);
+  const canLeaveEvent = shifts.some((shift) => shift.viewerWaitlisted);
+
+  function toggleEventWaitlist(join: boolean) {
+    return changeWaitlist(async () => {
+      const variables = { eventId };
+      const rows = join
+        ? (await joinEvent({ variables })).data?.joinEventWaitlist
+        : (await leaveEvent({ variables })).data?.leaveEventWaitlist;
+      if (!rows?.length) return 'No waitlists changed.';
+      return `${join ? 'Joined' : 'Left'} ${rows.length} shift waitlist${rows.length === 1 ? '' : 's'}.`;
+    });
+  }
+
+  function toggleShiftWaitlist() {
+    if (!selectedShift) return;
+    const variables = { shiftId: selectedShift.id };
+    return changeWaitlist(async () => {
+      if (waitlisted) {
+        await leaveShift({ variables });
+        return 'You left the shift waitlist.';
+      }
+      await joinShift({ variables });
+      return 'You joined the shift waitlist.';
+    });
+  }
 
   const notEligible = Boolean(
     volunteerId &&
@@ -154,6 +117,10 @@ export function ShiftApplyModal({
     !selectedShift.canApply,
   );
 
+  const eligibilityMessage = selectedShift?.requiredSkills.length
+    ? requiredSkillMessage
+    : 'You are currently not eligible to apply for this shift.';
+
   async function handleApply() {
     if (!selectedShift || !volunteerId || !canApply) return;
     setFeedback(null);
@@ -161,10 +128,14 @@ export function ShiftApplyModal({
       await signUpForShift({
         variables: { shiftId: selectedShift.id },
       });
+      setNotes('');
       await Promise.all([refetch(), onScheduleChanged()]);
       setFeedback({ type: 'success', message: 'You are in the list!' });
     } catch (err) {
-      setFeedback({ type: 'error', message: mapApplyError(err) });
+      setFeedback({
+        type: 'error',
+        message: scheduleError(err, 'Unable to apply for this shift.'),
+      });
     }
   }
 
@@ -178,10 +149,11 @@ export function ShiftApplyModal({
           note: notes.trim() || null,
         },
       });
+      setNotes('');
       await Promise.all([refetch(), onScheduleChanged()]);
       setFeedback({ type: 'success', message: 'Shift registration cancelled.' });
     } catch (err) {
-      setFeedback({ type: 'error', message: mapCancelError(err) });
+      setFeedback({ type: 'error', message: scheduleError(err, 'Unable to cancel this shift.') });
     }
   }
 
@@ -231,6 +203,39 @@ export function ShiftApplyModal({
           </div>
         </dl>
 
+        {volunteerId && (canJoinEvent || canLeaveEvent) && (
+          <section className="mt-3 rounded-xl border border-[#C9D8C5] p-3">
+            <p className="text-xs leading-relaxed text-[#3F4E42]">
+              Join every upcoming shift waitlist that fits your schedule. A coordinator can then
+              assign you to a shift. Leaving waitlists keeps your confirmed shifts.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {canJoinEvent && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => toggleEventWaitlist(true)}
+                >
+                  Join waitlist for any shift
+                </Button>
+              )}
+              {canLeaveEvent && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => toggleEventWaitlist(false)}
+                >
+                  Leave all event waitlists
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+
         <div className="mt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5A685D]">
             Select a shift
@@ -246,15 +251,17 @@ export function ShiftApplyModal({
           <div className="mt-2 space-y-2">
             {shifts.map((shift) => {
               const joined = shift.viewerSignedUp ?? signedUpShiftIds.has(shift.id);
-              const active = shift.id === selectedShiftId;
+              const active = shift.id === selectedShift?.id;
               const shiftFull = shift.slotsLeft <= 0;
               const shiftSkills = shift.requiredSkills ?? [];
               return (
                 <button
                   key={shift.id}
                   type="button"
+                  disabled={busy}
                   aria-pressed={active}
                   onClick={() => {
+                    if (!active) setNotes('');
                     setSelectedShiftId(shift.id);
                     setFeedback(null);
                   }}
@@ -296,6 +303,11 @@ export function ShiftApplyModal({
                     <p className="font-semibold text-[#273B2E]">
                       {shiftFull ? 'Out of slots' : `${shift.slotsLeft} slots left`}
                     </p>
+                    {shift.viewerWaitlisted && (
+                      <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+                        Waitlisted
+                      </span>
+                    )}
                     {joined && (
                       <span className="mt-0.5 inline-block rounded-full bg-[#3D552C] px-2 py-0.5 text-[10px] font-semibold text-white">
                         Applied
@@ -308,7 +320,7 @@ export function ShiftApplyModal({
           </div>
         </div>
 
-        {!isSignedUp && !notEligible && (
+        {!isSignedUp && canApply && (
           <div className="mt-3">
             <label htmlFor="shift-note" className="block text-xs font-semibold text-[#3F4E42]">
               Notes (optional)
@@ -353,7 +365,7 @@ export function ShiftApplyModal({
           </div>
         )}
 
-        <div className="mt-4 flex items-center justify-end gap-2.5 border-t border-[#E1EBDD] pt-3">
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E1EBDD] pt-3">
           {!volunteerId ? (
             <p className="text-xs text-[#5A685D]">Sign in as a volunteer to apply for shifts.</p>
           ) : isSignedUp ? (
@@ -366,22 +378,35 @@ export function ShiftApplyModal({
               {cancelling ? 'Cancelling...' : 'Cancel registration'}
             </ActionButton>
           ) : (
-            <ActionButton
-              type="button"
-              disabled={busy || !selectedShift || !canApply}
-              onClick={handleApply}
-              variant="default"
-            >
-              {applying
-                ? 'Applying...'
-                : isFull
-                  ? 'Out of slots'
-                  : hasConflict
-                    ? 'Conflict'
-                    : notEligible
-                      ? 'Requirements not met'
-                      : 'Apply'}
-            </ActionButton>
+            <>
+              {(waitlisted || canJoin) && (
+                <ActionButton
+                  variant={waitlisted ? 'outline' : 'default'}
+                  disabled={busy}
+                  onClick={toggleShiftWaitlist}
+                >
+                  {waitlisted ? 'Leave waitlist' : 'Join waitlist'}
+                </ActionButton>
+              )}
+              {(canApply || (!waitlisted && !canJoin)) && (
+                <ActionButton
+                  type="button"
+                  disabled={busy || !selectedShift || !canApply}
+                  onClick={handleApply}
+                  variant="default"
+                >
+                  {applying
+                    ? 'Applying...'
+                    : isFull
+                      ? 'Out of slots'
+                      : hasConflict
+                        ? 'Conflict'
+                        : notEligible
+                          ? 'Requirements not met'
+                          : 'Apply'}
+                </ActionButton>
+              )}
+            </>
           )}
         </div>
       </div>

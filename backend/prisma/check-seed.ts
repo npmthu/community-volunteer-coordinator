@@ -9,7 +9,8 @@ import {
   QR_TOKEN_LENGTH,
 } from '../src/modules/attendance/qr/qr.constants.js';
 import { getQRTimeWindow } from '../src/modules/attendance/qr/qr.time.js';
-import { DEMO_MARKER_PREFIX } from './seed-events.js';
+import { PLANNING_KEY } from './seed-planning.js';
+import { DEMO_MARKER_PREFIX, demoMarker } from './seed-events.js';
 import { loadDemoUsers } from './seed-users.js';
 
 function increment(counts: Record<string, number>, key: string) {
@@ -88,6 +89,7 @@ async function main(): Promise<void> {
       };
 
       let cancelledSchedules = 0;
+      let waitlistedSchedules = 0;
       let attendanceRecords = 0;
 
       const shiftIds = new Set<number>();
@@ -150,13 +152,14 @@ async function main(): Promise<void> {
             assert.equal(schedule.volunteer.role, UserRole.VOLUNTEER);
 
             if (!schedule.isAssigned) {
-              cancelledSchedules++;
-
-              assert.equal(schedule.attendance, null, 'Cancelled fixture has attendance');
+              if (schedule.waitlistedAt) waitlistedSchedules++;
+              else cancelledSchedules++;
+              assert.equal(schedule.attendance, null, 'Unassigned fixture has attendance');
 
               continue;
             }
 
+            assert.equal(schedule.waitlistedAt, null, 'Assigned fixture is still waitlisted');
             assignedVolunteerIds.add(schedule.volunteerId);
 
             const attendance = schedule.attendance;
@@ -257,6 +260,7 @@ async function main(): Promise<void> {
         demo_events: events.length,
         demo_shifts: shiftIds.size,
         cancelled_schedules: cancelledSchedules,
+        waitlisted_schedules: waitlistedSchedules,
         stored_attendance_records: attendanceRecords,
       });
 
@@ -281,6 +285,18 @@ async function main(): Promise<void> {
         assert.ok(capacity.full, 'Missing full shift');
         assert.ok(capacity.one_slot_left, 'Missing one-slot-left shift');
         assert.ok(cancelledSchedules, 'Missing cancelled schedule');
+        const demo = events.find((event) =>
+          event.description?.startsWith(demoMarker(PLANNING_KEY)),
+        );
+        assert.equal(demo?.status, 'UPCOMING');
+        assert.equal(demo?.shifts.length, 2);
+        for (const shift of demo?.shifts ?? []) {
+          assert.equal(shift.schedules.filter((row) => row.waitlistedAt).length, 3);
+          assert.equal(
+            shift.schedules.filter((row) => row.isAssigned).length,
+            shift.expRequired ? 1 : 0,
+          );
+        }
 
         console.log('Fresh fixture coverage: PASS');
       }

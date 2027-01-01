@@ -4,10 +4,17 @@ enum MyShiftsFilter {
   ALL
 }
 
+enum ScheduleState {
+  ASSIGNED
+  WAITLISTED
+  INACTIVE
+}
+
 type Schedule {
   volunteerId: Int!
   shiftId: Int!
   isAssigned: Boolean!
+  state: ScheduleState!
   notes: String
   createdAt: String!
   updatedAt: String!
@@ -58,4 +65,9 @@ extend type Mutation {
   deleteSchedule(volunteerId: Int!, shiftId: Int!): Boolean!
   signUpForShift(shiftId: Int!): Schedule!
   cancelSignup(shiftId: Int!, note: String): Schedule!
+  joinShiftWaitlist(shiftId: Int!): Schedule!
+  joinEventWaitlist(eventId: Int!): [Schedule!]!
+  leaveShiftWaitlist(shiftId: Int!): Schedule!
+  leaveEventWaitlist(eventId: Int!): [Schedule!]!
+  promoteFromWaitlist(shiftId: Int!, volunteerId: Int!): Schedule!
 }

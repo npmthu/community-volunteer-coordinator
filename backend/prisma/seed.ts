@@ -3,6 +3,7 @@ import { prisma } from '../src/lib/prisma.js';
 import { seedDemoUsers, loadDemoUsers } from './seed-users.js';
 import { seedDemoEvents } from './seed-events.js';
 import { seedDemoQR } from './seed-qr.js';
+import { seedDemoPlanning } from './seed-planning.js';
 import { seedDemoSchedules } from './seed-schedules.js';
 import { seedDemoNotifications } from './seed-notifications.js';
 import { previewRefresh, refreshDemoData, type RefreshScope } from './refresh-demo.js';
@@ -99,6 +100,8 @@ async function main(): Promise<void> {
       const qrGroups = await seedDemoQR(tx, users, now);
 
       await seedDemoSchedules(tx, users, ordinaryGroups, qrGroups, now, !qrOnly);
+
+      if (!qrOnly) await seedDemoPlanning(tx, users, now);
 
       await seedDemoNotifications(tx, [...ordinaryGroups, ...qrGroups], now);
 

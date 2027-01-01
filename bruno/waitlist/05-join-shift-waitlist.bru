@@ -1,0 +1,29 @@
+meta {
+  name: 05 - Join shift waitlist
+  type: graphql
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{waitlistVolunteerToken}}
+}
+
+body:graphql {
+  mutation JoinShiftWaitlist {
+    joinShiftWaitlist(shiftId: {{waitlistShiftId}}) { shiftId volunteerId state isAssigned }
+  }
+}
+
+tests {
+  test("Join shift waitlist", function () {
+    const body = res.getBody();
+    expect(body.errors).to.be.undefined;
+    expect(body.data.joinShiftWaitlist).to.include({ state: "WAITLISTED", isAssigned: false });
+  });
+}

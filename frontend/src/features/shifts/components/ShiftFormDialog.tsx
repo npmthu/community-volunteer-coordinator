@@ -9,8 +9,7 @@ import { Input } from '@/shared/components/Input';
 import { Dialog } from '@/shared/components/Dialog';
 import { getErrorMessage } from '../utils/shiftErrors';
 import { isShiftStartInFuture, normalizeDate, normalizeTime } from '../utils/dateTime';
-import { ShiftSkillsSelector } from './ShiftSkillsSelector';
-
+import { MAX_SHIFT_SKILLS, ShiftSkillsSelector } from './ShiftSkillsSelector';
 export type Shift = GetShiftsQuery['shifts'][number];
 
 type Props = {
@@ -100,6 +99,10 @@ function validate(
     return 'Description must not exceed 1000 characters.';
   }
 
+  if (form.skillIds.length > MAX_SHIFT_SKILLS) {
+    return `Select up to ${MAX_SHIFT_SKILLS} required skills.`;
+  }
+
   return '';
 }
 
@@ -139,6 +142,10 @@ export function ShiftFormDialog({
     setFormError(message);
     if (message) return;
 
+    const skillsChanged =
+      !shift ||
+      shift.requiredSkills.length !== form.skillIds.length ||
+      shift.requiredSkills.some(({ id }) => !form.skillIds.includes(id));
     const input = {
       shiftName: form.shiftName.trim(),
       shiftDate: form.shiftDate,
@@ -147,7 +154,7 @@ export function ShiftFormDialog({
       quota: Number(form.quota),
       description: form.description.trim() || null,
       expRequired: form.expRequired,
-      skillIds: form.skillIds,
+      ...(skillsChanged ? { skillIds: form.skillIds } : {}),
     };
 
     try {

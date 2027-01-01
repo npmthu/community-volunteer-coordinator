@@ -1,0 +1,31 @@
+meta {
+  name: 07 - Reject joining an assigned shift
+  type: graphql
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{waitlistVolunteerToken}}
+}
+
+body:graphql {
+  mutation JoinShiftWaitlist {
+    joinShiftWaitlist(shiftId: {{waitlistShiftId}}) { shiftId volunteerId state isAssigned }
+  }
+}
+
+tests {
+  test("Reject joining an assigned shift", function () {
+    const body = res.getBody();
+    expect(body.errors).to.have.lengthOf(1);
+    expect(body.errors[0].path).to.deep.equal(["joinShiftWaitlist"]);
+    expect(body.errors[0].extensions.code).to.equal("CONFLICT");
+    expect(body.errors[0].extensions.reason).to.equal("ALREADY_ASSIGNED");
+  });
+}

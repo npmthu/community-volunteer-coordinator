@@ -66,7 +66,10 @@ function setup(existing: QRProtectedShift | null = createShiftWithoutQR()) {
       return [{ shift_id: TEST_SHIFT_ID }];
     }),
 
+    skill: { count: vi.fn().mockResolvedValue(2) },
+    shiftSkillRequired: { deleteMany: vi.fn(), createMany: vi.fn() },
     shift: {
+      create: vi.fn().mockResolvedValue(updatedShift),
       findUnique: vi.fn(async () => {
         operations.push('read');
         return existing;
@@ -104,6 +107,61 @@ function setup(existing: QRProtectedShift | null = createShiftWithoutQR()) {
     updatedShift,
   };
 }
+
+describe('shift skill persistence', () => {
+  const data = {
+    ...createShiftWithoutQR(),
+    eventId: 1,
+    shiftName: 'Morning',
+    quota: 4,
+    description: null,
+    expRequired: false,
+  };
+
+  it('creates the shift with validated skill links in its transaction', async () => {
+    const { repository, tx, transaction } = setup();
+    await repository.create({ ...data, skillIds: [2, 5] });
+    expect(transaction).toHaveBeenCalledOnce();
+    expect(tx.skill.count).toHaveBeenCalledWith({ where: { id: { in: [2, 5] } } });
+    expect(tx.shift.create).toHaveBeenCalledWith({
+      data: { ...data, shiftSkills: { create: [{ skillId: 2 }, { skillId: 5 }] } },
+      include: { event: true },
+    });
+  });
+
+  it('preserves omitted requirements and clears an explicit empty list', async () => {
+    const { repository, tx } = setup();
+    await repository.update(1, { description: 'Changed' });
+    expect(tx.shiftSkillRequired.deleteMany).not.toHaveBeenCalled();
+    await repository.update(1, { skillIds: [] });
+    expect(tx.shiftSkillRequired.deleteMany).toHaveBeenCalledWith({ where: { shiftId: 1 } });
+    expect(tx.shiftSkillRequired.createMany).not.toHaveBeenCalled();
+  });
+
+  it('replaces the skill links on the locked shift', async () => {
+    const { repository, tx, transaction } = setup();
+    await repository.update(1, { skillIds: [2, 5] });
+    expect(transaction).toHaveBeenCalledOnce();
+    expect(tx.shiftSkillRequired.deleteMany).toHaveBeenCalledWith({ where: { shiftId: 1 } });
+    expect(tx.shiftSkillRequired.createMany).toHaveBeenCalledWith({
+      data: [
+        { shiftId: 1, skillId: 2 },
+        { shiftId: 1, skillId: 5 },
+      ],
+    });
+  });
+
+  it('rejects unknown skills before changing a shift or its links', async () => {
+    const { repository, tx } = setup();
+    tx.skill.count.mockResolvedValue(1);
+    const expected = { extensions: { code: 'BAD_USER_INPUT' } };
+    await expect(repository.create({ ...data, skillIds: [1, 99] })).rejects.toMatchObject(expected);
+    await expect(repository.update(1, { skillIds: [1, 99] })).rejects.toMatchObject(expected);
+    expect(tx.shift.create).not.toHaveBeenCalled();
+    expect(tx.shift.update).not.toHaveBeenCalled();
+    expect(tx.shiftSkillRequired.deleteMany).not.toHaveBeenCalled();
+  });
+});
 
 describe('Shift Repository QR Protection', () => {
   it('QR-REPO-P01: locks before reading and updating', async () => {

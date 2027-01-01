@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronDown, Clock, Search, X } from 'lucide-react';
 import {
+  type ScheduleState,
   useCreateScheduleMutation,
   useGetShiftsQuery,
   useUpdateScheduleMutation,
@@ -22,7 +23,7 @@ export interface EditableSchedule {
   volunteerName: string;
   shiftId: number;
   shiftName: string;
-  isAssigned: boolean;
+  state: ScheduleState;
   notes?: string | null;
 }
 
@@ -86,6 +87,7 @@ export function ScheduleFormDialog({
   onSaved,
 }: ScheduleFormDialogProps) {
   const isEdit = dialogState.mode === 'edit';
+  const waitlisted = isEdit && dialogState.schedule.state === 'WAITLISTED';
 
   const [eventIdInput, setEventIdInput] = useState<string>(() => {
     if (dialogState.mode !== 'create') return '';
@@ -105,7 +107,7 @@ export function ScheduleFormDialog({
 
   const [shiftIdInput, setShiftIdInput] = useState('');
   const [isAssigned, setIsAssigned] = useState(() =>
-    dialogState.mode === 'edit' ? dialogState.schedule.isAssigned : true,
+    dialogState.mode === 'edit' ? dialogState.schedule.state === 'ASSIGNED' : true,
   );
   const [notes, setNotes] = useState(() =>
     dialogState.mode === 'edit' ? (dialogState.schedule.notes ?? '') : '',
@@ -278,7 +280,7 @@ export function ScheduleFormDialog({
             volunteerId: dialogState.schedule.volunteerId,
             shiftId: dialogState.schedule.shiftId,
             input: {
-              isAssigned,
+              ...(waitlisted ? {} : { isAssigned }),
               notes: notes.trim() ? notes.trim() : null,
             },
           },
@@ -519,32 +521,41 @@ export function ScheduleFormDialog({
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
+                disabled={waitlisted}
+                aria-describedby={waitlisted ? 'promotion-hint' : undefined}
                 onClick={() => setIsAssigned(false)}
                 aria-pressed={!isAssigned}
-                className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-bold tracking-wide transition ${
+                className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-bold tracking-wide transition disabled:cursor-not-allowed ${
                   !isAssigned
                     ? 'border-amber-400 bg-amber-50 text-amber-900 shadow-2xs'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 <Clock className="h-4 w-4" />
-                PENDING
+                {waitlisted ? 'Waitlisted' : 'Inactive'}
               </button>
 
               <button
                 type="button"
+                disabled={waitlisted}
+                aria-describedby={waitlisted ? 'promotion-hint' : undefined}
                 onClick={() => setIsAssigned(true)}
                 aria-pressed={isAssigned}
-                className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-bold tracking-wide transition ${
+                className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-bold tracking-wide transition disabled:cursor-not-allowed ${
                   isAssigned
                     ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-2xs'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
-                ASSIGNED
+                Assigned
               </button>
             </div>
+            {waitlisted && (
+              <p id="promotion-hint" className="text-sm text-amber-900">
+                This volunteer is waitlisted. Use Promote in the planner to assign them.
+              </p>
+            )}
           </div>
         )}
 

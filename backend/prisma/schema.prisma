@@ -170,12 +170,13 @@ model ShiftSkillRequired {
 }
 
 model Schedule {
-  volunteerId Int      @map("volunteer_id")
-  shiftId     Int      @map("shift_id")
-  isAssigned  Boolean  @default(true) @map("is_assigned")
-  notes       String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  volunteerId  Int       @map("volunteer_id")
+  shiftId      Int       @map("shift_id")
+  isAssigned   Boolean   @default(true) @map("is_assigned")
+  waitlistedAt DateTime? @map("waitlisted_at")
+  notes        String?   @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
 
   volunteer  User        @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
   shift      Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)

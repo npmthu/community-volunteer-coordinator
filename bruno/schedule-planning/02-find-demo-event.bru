@@ -1,0 +1,32 @@
+meta {
+  name: 02 - Find an upcoming event
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{plannerOwnerToken}}
+}
+
+body:graphql {
+  query FindPlanningEvent {
+    events(status: UPCOMING) { id title }
+  }
+}
+
+script:post-response {
+  const event = res.getBody().data.events[0];
+  if (event) bru.setVar("planningEventId", event.id);
+}
+
+tests {
+  test("Coordinator owns an upcoming event", function() {
+    expect(res.getBody().data.events.length).to.be.greaterThan(0);
+  });
+}

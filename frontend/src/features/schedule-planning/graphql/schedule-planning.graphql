@@ -1,0 +1,43 @@
+query PlanEventSchedule($eventId: Int!) {
+  planEventSchedule(eventId: $eventId) {
+    metrics {
+      shiftsConsidered
+      assigned
+      openSlots
+      flaggedAssignments
+      openIssues
+      suggestions
+    }
+    shifts {
+      shiftId
+      shiftName
+      shiftDate
+      startTime
+      endTime
+      requiredSkills
+      expRequired
+      quota
+      assigned
+      openSlots
+      activeAssigned
+      issues {
+        type
+        detail
+        resolvedBySuggestions
+        unresolvedReason
+      }
+      suggestions {
+        volunteerId
+        volunteerName
+        waitlistedAt
+        fixes
+      }
+      warnings {
+        volunteerId
+        volunteerName
+        inactive
+        hasTimeConflict
+      }
+    }
+  }
+}

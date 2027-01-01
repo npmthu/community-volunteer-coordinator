@@ -1,0 +1,39 @@
+meta {
+  name: 03 - Preview future shift coverage
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{plannerOwnerToken}}
+}
+
+body:graphql {
+  query PreviewCoverage {
+    planEventSchedule(eventId: {{planningEventId}}) {
+      shifts {
+        shiftName assigned quota openSlots
+        warnings { volunteerName inactive hasTimeConflict }
+        issues { type detail resolvedBySuggestions unresolvedReason }
+        suggestions { volunteerName waitlistedAt fixes }
+      }
+      metrics { shiftsConsidered assigned openSlots flaggedAssignments openIssues suggestions }
+    }
+  }
+}
+
+tests {
+  test("Coverage matches the active assignments", function() {
+    const plan = res.getBody().data.planEventSchedule;
+    expect(plan.metrics.shiftsConsidered).to.equal(plan.shifts.length);
+    for (const shift of plan.shifts) {
+      expect(shift.openSlots).to.equal(Math.max(0, shift.quota - shift.assigned));
+    }
+  });
+}

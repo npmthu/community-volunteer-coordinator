@@ -62,13 +62,14 @@ The frontend reads its API URLs from `frontend/.env`. The backend reads its data
 | `npm run format:check`                | Check formatting without writing                       |
 | `npm run typecheck`                   | Regenerate GraphQL types and typecheck both apps       |
 | `npm test`                            | Run unit tests in both apps                            |
+| `npm run test:planner`                | Test shift coverage in UTC and Vietnam time            |
 | `npm run build`                       | Build frontend and backend                             |
 | `npm run codegen`                     | Regenerate typed frontend hooks and backend resolvers  |
 | `npm run db:up` / `npm run db:down`   | Start / stop local PostgreSQL                          |
 | `npm run compose:up` / `compose:down` | Build and start / stop the full Docker stack           |
 | `npm run compose:logs`                | Follow logs from all Docker services                   |
 | `npm run db:migrate`                  | Apply Prisma migrations in development                 |
-| `npm run db:seed`                     | Add one coordinator and two volunteers                 |
+| `npm run db:seed`                     | Add demo users, events, shifts, schedules and QR data  |
 | `npm run db:reset`                    | Reset the local database, apply migrations, and reseed |
 
 Prisma Client and GraphQL types are generated during install. Generated Prisma and GraphQL types are gitignored because they are reproducible from the checked-in schema and operation documents. Root `dev`, `typecheck`, and `build` commands also generate the required types before starting or checking the apps. Update the `.graphql` files, then run `npm run codegen`; do not edit generated output directly.
@@ -81,6 +82,10 @@ Prisma Client and GraphQL types are generated during install. Generated Prisma a
 - `.agent`: coding rules, product context, and task checklists for coding agents.
 - `docs`: architecture, team conventions, and the tech stack decision.
 - `.github`: pull request and issue templates plus pull request CI.
+
+## Schedule planning
+
+On an upcoming or in-progress event, the owning coordinator can select **Plan schedules** to check open slots and assignment warnings. See the [schedule planning guide](docs/schedule-planning.md) for the read-only query, demo and database setup.
 
 ## Troubleshooting
 

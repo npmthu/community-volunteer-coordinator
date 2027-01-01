@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Calendar, CheckCircle2, Clock, X } from 'lucide-react';
+import { ArrowUpRight, Calendar, CheckCircle2, X } from 'lucide-react';
 import {
   useAuthMeQuery,
   useAvailableShiftsQuery,
@@ -67,7 +67,10 @@ export function VolunteerShiftsPage() {
     return map;
   }, [eventsData]);
 
-  const mySchedules = useMemo(() => mySchedulesData?.mySchedules ?? [], [mySchedulesData]);
+  const mySchedules = useMemo(
+    () => mySchedulesData?.mySchedules.filter((row) => row.state === 'ASSIGNED') ?? [],
+    [mySchedulesData],
+  );
 
   const signedUpShiftIds = useMemo(() => new Set(mySchedules.map((i) => i.shiftId)), [mySchedules]);
 
@@ -163,7 +166,7 @@ export function VolunteerShiftsPage() {
     <main className="min-h-screen bg-[#E9EFE6] pb-16">
       <HeroBanner
         title="VOLUNTEER SHIFTS"
-        subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply in one click."
+        subtitle="Browse community opportunities, click any event card to inspect shift slots, and apply or join a waitlist."
       />
 
       <section className="mx-auto max-w-7xl px-6 pt-6">
@@ -269,6 +272,7 @@ export function VolunteerShiftsPage() {
       </section>
 
       <ShiftApplyModal
+        key={activeEventId ?? 'closed'}
         event={activeEvent}
         volunteerId={volunteerId}
         signedUpShiftIds={signedUpShiftIds}
@@ -334,17 +338,10 @@ export function VolunteerShiftsPage() {
                           <span className="text-sm font-semibold text-slate-900">
                             {eventMeta?.title ?? `Event #${eventId ?? ''}`}
                           </span>
-                          {item.isAssigned ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                              <CheckCircle2 className="h-3 w-3" />
-                              ASSIGNED
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                              <Clock className="h-3 w-3" />
-                              PENDING
-                            </span>
-                          )}
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Assigned
+                          </span>
                         </div>
 
                         <p className="text-xs font-medium text-slate-700">

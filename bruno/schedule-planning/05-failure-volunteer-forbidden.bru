@@ -1,0 +1,27 @@
+meta {
+  name: 05 - Failure - volunteer forbidden
+  type: graphql
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{plannerVolunteerToken}}
+}
+
+body:graphql {
+  query PlanAsVolunteer {
+    planEventSchedule(eventId: {{planningEventId}}) { metrics { assigned } }
+  }
+}
+
+tests {
+  test("Volunteers cannot access coordinator planning", function() {
+    expect(res.getBody().errors[0].extensions.code).to.equal("FORBIDDEN");
+  });
+}

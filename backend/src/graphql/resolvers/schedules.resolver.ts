@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql';
 import type { Resolvers } from '../../generated/resolver-types.js';
 import { createApplyService } from '../../modules/schedules/apply.service.js';
 import { createSchedulesService } from '../../modules/schedules/schedules.service.js';
+import { createWaitlistService } from '../../modules/schedules/waitlist.service.js';
 
 function requireAuth(currentUser: { userId: number; role: string } | null | undefined) {
   if (!currentUser) {
@@ -73,5 +74,24 @@ export const schedulesResolver: Pick<Resolvers, 'Query' | 'Mutation'> = {
 
     cancelSignup: (_parent, args, context) =>
       createApplyService(context.prisma).cancelSignup(args.shiftId, args.note, context),
+
+    joinShiftWaitlist: (_parent, args, context) =>
+      createWaitlistService(context.prisma).joinShiftWaitlist(args.shiftId, context),
+
+    joinEventWaitlist: (_parent, args, context) =>
+      createWaitlistService(context.prisma).joinEventWaitlist(args.eventId, context),
+
+    leaveShiftWaitlist: (_parent, args, context) =>
+      createWaitlistService(context.prisma).leaveShiftWaitlist(args.shiftId, context),
+
+    leaveEventWaitlist: (_parent, args, context) =>
+      createWaitlistService(context.prisma).leaveEventWaitlist(args.eventId, context),
+
+    promoteFromWaitlist: (_parent, args, context) =>
+      createWaitlistService(context.prisma).promoteFromWaitlist(
+        args.shiftId,
+        args.volunteerId,
+        context,
+      ),
   },
 };

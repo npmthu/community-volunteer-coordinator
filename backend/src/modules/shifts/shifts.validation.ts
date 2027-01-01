@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { badUserInput } from '../../lib/errors.js';
 
 const dateSchema = z
   .string()
@@ -19,6 +20,10 @@ export const createShiftSchema = z
     quota: z.number().int().min(1),
     description: z.string().max(1000).nullable().optional(),
     expRequired: z.boolean().optional(),
+    skillIds: z
+      .array(z.number().int().positive())
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
   })
   .refine((value) => value.endTime > value.startTime, {
     message: 'endTime must be later than startTime.',
@@ -33,6 +38,11 @@ export function validateShiftRange(values: {
   quota: number;
   description?: string | null;
   expRequired: boolean;
+  skillIds?: number[];
 }) {
-  return createShiftSchema.parse(values);
+  const shift = createShiftSchema.parse(values);
+  if (shift.skillIds && shift.skillIds.length > 3) {
+    throw badUserInput('A shift can require at most 3 skills.', 'TOO_MANY_SKILLS');
+  }
+  return shift;
 }

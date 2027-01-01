@@ -4,6 +4,7 @@ import { shiftResolvers } from './shift.resolver.js';
 import { authResolver } from './auth.resolver.js';
 import { directoryResolver } from './directory.resolver.js';
 import { schedulesResolver } from './schedules.resolver.js';
+import { schedulePlanningResolver } from './schedule-planning.resolver.js';
 import { eventsResolver } from './events.resolver.js';
 import { attendanceResolver } from './attendance.resolver.js';
 import { dashboardResolver } from './dashboard.resolver.js';
@@ -25,6 +26,7 @@ export const resolvers: Resolvers = {
     ...volunteersResolver.Query,
     ...authResolver.Query,
     ...schedulesResolver.Query,
+    ...schedulePlanningResolver.Query,
     ...attendanceResolver.Query,
     ...dashboardResolver.Query,
     ...qrResolver.Query,

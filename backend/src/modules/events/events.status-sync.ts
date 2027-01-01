@@ -1,4 +1,5 @@
 import type { EventStatus, PrismaClient } from '@prisma/client';
+import { shiftEndInstant, shiftStartInstant } from '../shifts/shifts.time.js';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -119,7 +120,10 @@ export async function syncEventStatuses(
   for (const event of candidates) {
     const nextStatus = computeExpectedEventStatus({
       current: event.status,
-      shifts: event.shifts,
+      shifts: event.shifts.map((shift) => ({
+        startTime: shiftStartInstant(shift),
+        endTime: shiftEndInstant(shift),
+      })),
       fallbackStart: event.startDate,
       fallbackEnd: event.endDate,
       now,

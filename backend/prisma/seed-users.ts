@@ -85,8 +85,38 @@ async function ensureUser(
   });
 }
 
+const planningAccounts = [
+  { email: 'cvc.demo.tutor@example.com', fullName: 'Nguyen Lan' },
+  { email: 'cvc.demo.returning@example.com', fullName: 'Tran Son' },
+  { email: 'cvc.demo.newcomer@example.com', fullName: 'Le Ha' },
+  { email: 'cvc.demo.helper@example.com', fullName: 'Pham Nam' },
+] as const;
+
+function demoPasswordHash() {
+  return bcrypt.hash(process.env.DEMO_SEED_PASSWORD || '123456', 10);
+}
+
+export async function ensurePlanningVolunteers(tx: Prisma.TransactionClient) {
+  const password = await demoPasswordHash();
+  const volunteers: DemoUser[] = [];
+  for (const account of planningAccounts) {
+    const person = await ensureUser(tx, {
+      ...account,
+      password,
+      role: UserRole.VOLUNTEER,
+      status: UserStatus.ACTIVE,
+      isAvailable: true,
+      isEmailVerified: true,
+    });
+    if (person.status !== UserStatus.ACTIVE)
+      throw new Error(`Inactive planner fixture: ${account.email}`);
+    volunteers.push(person);
+  }
+  return volunteers;
+}
+
 export async function seedDemoUsers(tx: Prisma.TransactionClient): Promise<DemoUsers> {
-  const password = await bcrypt.hash(process.env.DEMO_SEED_PASSWORD || '123456', 10);
+  const password = await demoPasswordHash();
 
   const coordinators: DemoUser[] = [];
   const volunteers: DemoUser[] = [];
@@ -185,6 +215,8 @@ export async function seedDemoUsers(tx: Prisma.TransactionClient): Promise<DemoU
   const existingVolunteers = await tx.user.findMany({
     where: {
       role: UserRole.VOLUNTEER,
+      // Keep planner-only accounts out of ordinary skills and fill targets on reruns.
+      email: { notIn: planningAccounts.map((account) => account.email) },
       id: {
         notIn: volunteers.map((user) => user.id),
       },

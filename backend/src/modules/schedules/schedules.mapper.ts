@@ -2,6 +2,7 @@ import type { AttendanceStatus, EventStatus, UserRole } from '@prisma/client';
 import {
   AttendanceStatus as GraphQLAttendanceStatus,
   EventStatus as GraphQLEventStatus,
+  ScheduleState,
   UserRole as GraphQLUserRole,
 } from '../../generated/resolver-types.js';
 import { fromDbDate, fromDbTime } from '../shifts/shifts.time.js';
@@ -29,6 +30,7 @@ export interface ScheduleRecordInput {
   volunteerId: number;
   shiftId: number;
   isAssigned: boolean;
+  waitlistedAt: Date | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -60,6 +62,11 @@ export function formatScheduleRecord(record: ScheduleRecordInput) {
     volunteerId: record.volunteerId,
     shiftId: record.shiftId,
     isAssigned: record.isAssigned,
+    state: record.isAssigned
+      ? ScheduleState.Assigned
+      : record.waitlistedAt != null
+        ? ScheduleState.Waitlisted
+        : ScheduleState.Inactive,
     notes: record.notes,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),

@@ -78,6 +78,8 @@ query AvailableShifts($filter: AvailableShiftsFilterInput) {
     viewerSignedUp
     hasTimeConflict
     canApply
+    viewerWaitlisted
+    canJoinWaitlist
     requiredSkills {
       id
       name
