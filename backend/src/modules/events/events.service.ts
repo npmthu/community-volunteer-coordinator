@@ -97,8 +97,6 @@ function serializeEvent<
   };
 }
 
-
-
 const MANUAL_TRANSITIONS: Record<EventStatus, ReadonlySet<EventStatus>> = {
   DRAFT: new Set(['UPCOMING', 'CANCELLED']),
   UPCOMING: new Set(['IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
@@ -313,7 +311,6 @@ export function createEventsService(prisma: PrismaClient) {
           : existing.endDate;
 
       ensureDateRange(nextStartDate, nextEndDate);
-
 
       let nextStatus: EventStatus | undefined;
       if (input.status !== undefined && input.status !== null) {
