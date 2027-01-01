@@ -118,6 +118,7 @@ export function ShiftApplyModal({
       await signUpForShift({
         variables: { shiftId: selectedShift.id },
       });
+      setNotes('');
       await Promise.all([refetch(), onScheduleChanged()]);
       setFeedback({ type: 'success', message: 'You are in the list!' });
     } catch (err) {
@@ -138,6 +139,7 @@ export function ShiftApplyModal({
           note: notes.trim() || null,
         },
       });
+      setNotes('');
       await Promise.all([refetch(), onScheduleChanged()]);
       setFeedback({ type: 'success', message: 'Shift registration cancelled.' });
     } catch (err) {
@@ -252,6 +254,7 @@ export function ShiftApplyModal({
                   disabled={busy}
                   aria-pressed={active}
                   onClick={() => {
+                    if (!active) setNotes('');
                     setSelectedShiftId(shift.id);
                     setFeedback(null);
                   }}

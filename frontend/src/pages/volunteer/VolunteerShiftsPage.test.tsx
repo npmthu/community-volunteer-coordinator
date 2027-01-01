@@ -132,3 +132,19 @@ it('shows reasons inline when joining fails', async () => {
   expect(box.querySelector('[role=status]')?.textContent).toContain('already assigned');
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it('never carries a draft from signup into cancellation', async () => {
+  await open({ slotsLeft: 1, canApply: true });
+  const input = box.querySelector<HTMLInputElement>('#shift-note')!;
+  act(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(input, 'Available early');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  apply.mockImplementationOnce(async () => {
+    Object.assign(shift, { viewerSignedUp: true, canApply: false, canJoinWaitlist: false });
+  });
+  await click('Apply');
+  await click('Cancel registration');
+  expect(cancel).toHaveBeenCalledWith({ variables: { shiftId: 7, note: null } });
+});
