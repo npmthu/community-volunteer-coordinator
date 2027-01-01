@@ -23,6 +23,7 @@ function schedule(isAssigned = true) {
     volunteerId: 9,
     shiftId: 7,
     isAssigned,
+    waitlistedAt: null,
     notes: null,
     createdAt: new Date('2026-12-01T00:00:00Z'),
     updatedAt: new Date('2026-12-01T00:00:00Z'),

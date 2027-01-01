@@ -4,10 +4,17 @@ enum MyShiftsFilter {
   ALL
 }
 
+enum ScheduleState {
+  ASSIGNED
+  WAITLISTED
+  INACTIVE
+}
+
 type Schedule {
   volunteerId: Int!
   shiftId: Int!
   isAssigned: Boolean!
+  state: ScheduleState!
   notes: String
   createdAt: String!
   updatedAt: String!
