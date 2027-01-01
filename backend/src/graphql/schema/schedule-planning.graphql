@@ -1,3 +1,32 @@
+enum CoverageIssueType {
+  SHORT_STAFF
+  SKILL_GAP
+  NO_EXPERIENCE
+}
+
+enum UnresolvedReason {
+  SHIFT_FULL
+  NO_CANDIDATES
+  NO_SKILLED_CANDIDATE
+  NO_EXPERIENCED_CANDIDATE
+  TIME_OVERLAP
+  ALREADY_SUGGESTED
+}
+
+type CoverageIssue {
+  type: CoverageIssueType!
+  detail: String!
+  resolvedBySuggestions: Boolean!
+  unresolvedReason: UnresolvedReason
+}
+
+type WaitlistSuggestion {
+  volunteerId: Int!
+  volunteerName: String!
+  waitlistedAt: String!
+  fixes: [String!]!
+}
+
 type AssignmentWarning {
   volunteerId: Int!
   volunteerName: String!
