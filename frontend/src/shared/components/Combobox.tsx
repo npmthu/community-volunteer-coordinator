@@ -10,6 +10,7 @@ export interface ComboboxOption {
   id: number;
   name: string;
   description?: string | null;
+  disabled?: boolean;
 }
 
 export interface ComboboxProps {
@@ -121,6 +122,7 @@ export function Combobox({
                     <CommandItem
                       key={option.id}
                       value={option.name}
+                      disabled={option.disabled}
                       aria-describedby={
                         option.description ? `category-description-${option.id}` : undefined
                       }
@@ -128,6 +130,7 @@ export function Combobox({
                         onToggle(option.id);
                       }}
                       className={cn(
+                        'data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-50',
                         'group relative flex w-full cursor-pointer select-none items-start rounded-sm px-2 py-1.5 text-sm outline-none transition-colors duration-200 hover:bg-accent hover:text-accent-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
                       )}
                     >

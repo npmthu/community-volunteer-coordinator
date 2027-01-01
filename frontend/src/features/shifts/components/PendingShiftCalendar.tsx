@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import type { CreateShiftMutationVariables } from '@/generated/graphql';
-import { ShiftSkillsSelector } from './ShiftSkillsSelector';
+import { MAX_SHIFT_SKILLS, ShiftSkillsSelector } from './ShiftSkillsSelector';
 import { isShiftStartInFuture } from '../utils/dateTime';
 import { ActionButton, Button } from '@/shared/components/button';
 
@@ -72,6 +72,9 @@ export function PendingShiftCalendar({
     }
     if ((form.description ?? '').length > 1000) {
       return setError('Description must not exceed 1000 characters.');
+    }
+    if ((form.skillIds?.length ?? 0) > MAX_SHIFT_SKILLS) {
+      return setError(`Select up to ${MAX_SHIFT_SKILLS} required skills.`);
     }
 
     const next = [...shifts];
