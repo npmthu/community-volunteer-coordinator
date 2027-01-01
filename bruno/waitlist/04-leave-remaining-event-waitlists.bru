@@ -1,0 +1,31 @@
+meta {
+  name: 04 - Leave remaining event waitlists
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{waitlistVolunteerToken}}
+}
+
+body:graphql {
+  mutation LeaveEventWaitlist {
+    leaveEventWaitlist(eventId: {{waitlistEventId}}) { shiftId volunteerId state isAssigned }
+  }
+}
+
+tests {
+  test("Leave remaining event waitlists", function () {
+    const body = res.getBody();
+    expect(body.errors).to.be.undefined;
+    const rows = body.data.leaveEventWaitlist;
+    expect(rows).to.have.lengthOf(Number(bru.getVar("remainingWaitlistCount")));
+    expect(rows.every(row => row.state === "INACTIVE" && !row.isAssigned)).to.equal(true);
+  });
+}

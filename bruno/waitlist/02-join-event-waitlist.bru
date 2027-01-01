@@ -1,0 +1,32 @@
+meta {
+  name: 02 - Join event waitlist
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{waitlistVolunteerToken}}
+}
+
+body:graphql {
+  mutation JoinEventWaitlist {
+    joinEventWaitlist(eventId: {{waitlistEventId}}) { shiftId volunteerId state isAssigned }
+  }
+}
+
+tests {
+  test("Join event waitlist", function () {
+    const body = res.getBody();
+    expect(body.errors).to.be.undefined;
+    const rows = body.data.joinEventWaitlist;
+    expect(rows.map(row => row.shiftId)).to.include(Number(bru.getEnvVar("waitlistShiftId")));
+    expect(rows.every(row => row.state === "WAITLISTED" && !row.isAssigned)).to.equal(true);
+    bru.setVar("remainingWaitlistCount", rows.length - 1);
+  });
+}

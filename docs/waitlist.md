@@ -27,3 +27,11 @@ From the repository root with dependencies installed, export the test database U
 The test synchronizes two real transactions immediately before their user locks. Each race has a one-slot shift. Two promotions of the same volunteer must produce one assignment and one `NOT_WAITLISTED` error. A promotion racing a different volunteer's direct signup must produce one assignment and one `SHIFT_FULL` error. Both races verify the winning volunteer in PostgreSQL.
 
 For CI, provision a fresh PostgreSQL service, wait for readiness, set the two URLs to that database, and deploy migrations before `npm test`. The standard test command already discovers the integration test.
+
+## Run the Bruno requests
+
+Open `bruno/` and select a copy of the local environment. Use a disposable event and a fresh active volunteer. The run assigns the volunteer and may clear overlapping waitlists across events.
+
+1. Set `baseUrl`, `coordinatorEmail` and `volunteerEmail`. Set `coordinatorPassword` and `volunteerPassword` as secrets.
+2. Add numeric environment variables `waitlistEventId` for an open event owned by the coordinator and `waitlistShiftId` for a future shift in it with a free slot. A second eligible shift lets you check a nonempty event leave.
+3. Run the **Waitlist** folder in sequence. Login saves both tokens and the volunteer ID for this run. Requests 02–06 join the event, leave one shift, leave the rest, rejoin the target shift and promote the volunteer.

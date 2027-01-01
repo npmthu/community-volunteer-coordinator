@@ -1,0 +1,35 @@
+meta {
+  name: 01 - Log in as owner and volunteer
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  mutation LoginWaitlistUsers {
+    owner: login(email: "{{coordinatorEmail}}", password: "{{coordinatorPassword}}") { token }
+    volunteer: login(email: "{{volunteerEmail}}", password: "{{volunteerPassword}}") { token user { id } }
+  }
+}
+
+script:post-response {
+  const users = res.getBody().data;
+  if (users) {
+    bru.setVar("waitlistOwnerToken", users.owner.token);
+    bru.setVar("waitlistVolunteerToken", users.volunteer.token);
+    bru.setVar("waitlistVolunteerId", users.volunteer.user.id);
+  }
+}
+
+tests {
+  test("Log in as owner and volunteer", function () {
+    const body = res.getBody();
+    expect(body.errors).to.be.undefined;
+    expect(body.data.volunteer.user.id).to.be.above(0);
+  });
+}
