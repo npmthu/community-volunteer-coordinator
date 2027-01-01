@@ -433,12 +433,12 @@ export type GetSchedulesQueryVariables = Exact<{
 }>;
 
 
-export type GetSchedulesQuery = { schedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
+export type GetSchedulesQuery = { schedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
 
 export type GetMySchedulesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMySchedulesQuery = { mySchedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
+export type GetMySchedulesQuery = { mySchedules: Array<{ volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null }> };
 
 export type GetScheduleFormOptionsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -450,7 +450,7 @@ export type CreateScheduleMutationVariables = Exact<{
 }>;
 
 
-export type CreateScheduleMutation = { createSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
+export type CreateScheduleMutation = { createSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
 
 export type UpdateScheduleMutationVariables = Exact<{
   volunteerId: number;
@@ -459,7 +459,7 @@ export type UpdateScheduleMutationVariables = Exact<{
 }>;
 
 
-export type UpdateScheduleMutation = { updateSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
+export type UpdateScheduleMutation = { updateSchedule: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null, createdAt: string, updatedAt: string, volunteer: { id: number, email: string, fullName: string, role: UserRole, isEmailVerified: boolean } | null, shift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number } | null } };
 
 export type DeleteScheduleMutationVariables = Exact<{
   volunteerId: number;
@@ -474,7 +474,7 @@ export type SignUpForShiftMutationVariables = Exact<{
 }>;
 
 
-export type SignUpForShiftMutation = { signUpForShift: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null } };
+export type SignUpForShiftMutation = { signUpForShift: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null } };
 
 export type CancelSignupMutationVariables = Exact<{
   shiftId: number;
@@ -482,7 +482,7 @@ export type CancelSignupMutationVariables = Exact<{
 }>;
 
 
-export type CancelSignupMutation = { cancelSignup: { volunteerId: number, shiftId: number, isAssigned: boolean, notes: string | null } };
+export type CancelSignupMutation = { cancelSignup: { volunteerId: number, shiftId: number, isAssigned: boolean, state: ScheduleState, notes: string | null } };
 
 export type JoinShiftWaitlistMutationVariables = Exact<{
   shiftId: number;
@@ -2130,6 +2130,7 @@ export const GetSchedulesDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2196,6 +2197,7 @@ export const GetMySchedulesDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2309,6 +2311,7 @@ export const CreateScheduleDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2363,6 +2366,7 @@ export const UpdateScheduleDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -2451,6 +2455,7 @@ export const SignUpForShiftDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
   }
 }
@@ -2487,6 +2492,7 @@ export const CancelSignupDocument = gql`
     volunteerId
     shiftId
     isAssigned
+    state
     notes
   }
 }

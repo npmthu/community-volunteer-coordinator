@@ -1,7 +1,10 @@
+import { scheduleError } from '../scheduleError';
+
 interface GraphQLErrorItem {
   message?: string;
   extensions?: {
     code?: string;
+    reason?: string;
   };
 }
 
@@ -15,6 +18,7 @@ export function getScheduleErrorMessage(
     const gqlCode = firstError?.extensions?.code;
     const gqlMessage = firstError?.message;
 
+    if (firstError?.extensions?.reason) return scheduleError(error, fallback);
     switch (gqlCode) {
       case 'CONFLICT':
         return 'This volunteer already has a schedule for this shift.';

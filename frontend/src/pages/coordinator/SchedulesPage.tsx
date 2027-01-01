@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import {} from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
+  type ScheduleState,
   useDeleteScheduleMutation,
   useGetScheduleFormOptionsQuery,
   useGetSchedulesQuery,
@@ -29,7 +29,7 @@ import {
 import { getScheduleErrorMessage } from '../../features/schedules/utils/scheduleErrors';
 
 import { HeroBanner } from '@/shared/components/HeroBanner';
-type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
+type ScheduleTab = 'ALL' | ScheduleState | 'CONFLICTS';
 
 const PAGE_SIZE = 10;
 
@@ -164,14 +164,16 @@ export function SchedulesPage() {
 
   const existingScheduleSlots = useMemo<ExistingScheduleSlot[]>(
     () =>
-      schedules.map((s) => ({
-        volunteerId: s.volunteerId,
-        shiftId: s.shiftId,
-        shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
-        shiftDate: normalizeDateKey(s.shift?.shiftDate),
-        startTime: s.shift?.startTime ?? '',
-        endTime: s.shift?.endTime ?? '',
-      })),
+      schedules
+        .filter((s) => s.state === 'ASSIGNED')
+        .map((s) => ({
+          volunteerId: s.volunteerId,
+          shiftId: s.shiftId,
+          shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
+          shiftDate: normalizeDateKey(s.shift?.shiftDate),
+          startTime: s.shift?.startTime ?? '',
+          endTime: s.shift?.endTime ?? '',
+        })),
     [schedules],
   );
 
@@ -179,29 +181,29 @@ export function SchedulesPage() {
   const conflictMap = useMemo(() => {
     const result = new Map<string, string[]>();
 
-    for (let i = 0; i < schedules.length; i++) {
-      const a = schedules[i];
-      const dateA = normalizeDateKey(a.shift?.shiftDate);
-      const startA = parseMinutes(a.shift?.startTime);
-      const endA = parseMinutes(a.shift?.endTime);
+    for (let i = 0; i < existingScheduleSlots.length; i++) {
+      const a = existingScheduleSlots[i];
+      const dateA = a.shiftDate;
+      const startA = parseMinutes(a.startTime);
+      const endA = parseMinutes(a.endTime);
       if (!dateA || startA === null || endA === null) continue;
 
-      for (let j = i + 1; j < schedules.length; j++) {
-        const b = schedules[j];
+      for (let j = i + 1; j < existingScheduleSlots.length; j++) {
+        const b = existingScheduleSlots[j];
         if (a.volunteerId !== b.volunteerId) continue;
 
-        const dateB = normalizeDateKey(b.shift?.shiftDate);
+        const dateB = b.shiftDate;
         if (dateA !== dateB) continue;
 
-        const startB = parseMinutes(b.shift?.startTime);
-        const endB = parseMinutes(b.shift?.endTime);
+        const startB = parseMinutes(b.startTime);
+        const endB = parseMinutes(b.endTime);
         if (startB === null || endB === null) continue;
 
         if (startA < endB && startB < endA) {
           const keyA = `${a.volunteerId}__${a.shiftId}`;
           const keyB = `${b.volunteerId}__${b.shiftId}`;
-          const nameA = a.shift?.shiftName ?? `Shift #${a.shiftId}`;
-          const nameB = b.shift?.shiftName ?? `Shift #${b.shiftId}`;
+          const nameA = a.shiftName;
+          const nameB = b.shiftName;
 
           result.set(keyA, [...(result.get(keyA) ?? []), nameB]);
           result.set(keyB, [...(result.get(keyB) ?? []), nameA]);
@@ -210,7 +212,7 @@ export function SchedulesPage() {
     }
 
     return result;
-  }, [schedules]);
+  }, [existingScheduleSlots]);
 
   // Danh sách đã lọc theo search, event, date (trước khi chia tab để đếm chuẩn từng tab)
   const baseFilteredItems = useMemo<ScheduleListItem[]>(() => {
@@ -257,7 +259,7 @@ export function SchedulesPage() {
           shiftName: s.shift?.shiftName ?? `Shift #${s.shiftId}`,
           shiftDateLabel: formatDisplayDate(s.shift?.shiftDate),
           timeRange: formatTimeRange(s.shift?.startTime, s.shift?.endTime),
-          isAssigned: s.isAssigned,
+          state: s.state,
           notes: s.notes,
           isConflict: Boolean(conflictWith && conflictWith.length > 0),
           conflictWith,
@@ -268,8 +270,9 @@ export function SchedulesPage() {
   const tabCounts = useMemo(
     () => ({
       ALL: baseFilteredItems.length,
-      ASSIGNED: baseFilteredItems.filter((i) => i.isAssigned).length,
-      PENDING: baseFilteredItems.filter((i) => !i.isAssigned).length,
+      ASSIGNED: baseFilteredItems.filter((i) => i.state === 'ASSIGNED').length,
+      WAITLISTED: baseFilteredItems.filter((i) => i.state === 'WAITLISTED').length,
+      INACTIVE: baseFilteredItems.filter((i) => i.state === 'INACTIVE').length,
       CONFLICTS: baseFilteredItems.filter((i) => i.isConflict).length,
     }),
     [baseFilteredItems],
@@ -278,9 +281,9 @@ export function SchedulesPage() {
   const visibleItems = useMemo(() => {
     switch (activeTab) {
       case 'ASSIGNED':
-        return baseFilteredItems.filter((i) => i.isAssigned);
-      case 'PENDING':
-        return baseFilteredItems.filter((i) => !i.isAssigned);
+      case 'WAITLISTED':
+      case 'INACTIVE':
+        return baseFilteredItems.filter((i) => i.state === activeTab);
       case 'CONFLICTS':
         return baseFilteredItems.filter((i) => i.isConflict);
       default:
@@ -344,8 +347,9 @@ export function SchedulesPage() {
 
   const tabs: Array<{ key: ScheduleTab; label: string; count: number }> = [
     { key: 'ALL', label: 'ALL', count: tabCounts.ALL },
-    { key: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
-    { key: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
+    { key: 'ASSIGNED', label: 'Assigned', count: tabCounts.ASSIGNED },
+    { key: 'WAITLISTED', label: 'Waitlisted', count: tabCounts.WAITLISTED },
+    { key: 'INACTIVE', label: 'Inactive', count: tabCounts.INACTIVE },
     { key: 'CONFLICTS', label: 'CONFLICTS', count: tabCounts.CONFLICTS },
   ];
 

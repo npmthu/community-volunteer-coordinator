@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  type ScheduleState,
   useCreateScheduleMutation,
   useGetShiftsQuery,
   useUpdateScheduleMutation,
@@ -21,7 +22,7 @@ export interface EditableSchedule {
   volunteerName: string;
   shiftId: number;
   shiftName: string;
-  isAssigned: boolean;
+  state: ScheduleState;
   notes?: string | null;
 }
 
@@ -84,6 +85,7 @@ export function ScheduleFormDialog({
   onSaved,
 }: ScheduleFormDialogProps) {
   const isEdit = dialogState.mode === 'edit';
+  const waitlisted = isEdit && dialogState.schedule.state === 'WAITLISTED';
 
   const [eventIdInput, setEventIdInput] = useState<string>(() => {
     if (dialogState.mode !== 'create') return '';
@@ -95,7 +97,7 @@ export function ScheduleFormDialog({
   const [volunteerIdInput, setVolunteerIdInput] = useState('');
   const [shiftIdInput, setShiftIdInput] = useState('');
   const [isAssigned, setIsAssigned] = useState(() =>
-    dialogState.mode === 'edit' ? dialogState.schedule.isAssigned : true,
+    dialogState.mode === 'edit' ? dialogState.schedule.state === 'ASSIGNED' : true,
   );
   const [notes, setNotes] = useState(() =>
     dialogState.mode === 'edit' ? (dialogState.schedule.notes ?? '') : '',
@@ -182,7 +184,7 @@ export function ScheduleFormDialog({
             volunteerId: dialogState.schedule.volunteerId,
             shiftId: dialogState.schedule.shiftId,
             input: {
-              isAssigned,
+              ...(waitlisted ? {} : { isAssigned }),
               notes: notes.trim() ? notes.trim() : null,
             },
           },
@@ -362,10 +364,17 @@ export function ScheduleFormDialog({
             <input
               type="checkbox"
               checked={isAssigned}
+              disabled={waitlisted}
+              aria-describedby={waitlisted ? 'promotion-hint' : undefined}
               onChange={(e) => setIsAssigned(e.target.checked)}
             />
             Assigned
           </label>
+        )}
+        {waitlisted && (
+          <p id="promotion-hint" className="text-sm text-amber-900">
+            This volunteer is waitlisted. Use Promote in the planner to assign them.
+          </p>
         )}
 
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">

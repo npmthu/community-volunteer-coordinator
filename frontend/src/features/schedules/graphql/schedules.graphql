@@ -3,6 +3,7 @@ query GetSchedules($shiftId: Int, $volunteerId: Int, $isAssigned: Boolean) {
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -30,6 +31,7 @@ query GetMySchedules {
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -71,6 +73,7 @@ mutation CreateSchedule($input: CreateScheduleInput!) {
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -98,6 +101,7 @@ mutation UpdateSchedule($volunteerId: Int!, $shiftId: Int!, $input: UpdateSchedu
     volunteerId
     shiftId
     isAssigned
+    state
     notes
     createdAt
     updatedAt
@@ -129,6 +133,7 @@ mutation SignUpForShift($shiftId: Int!) {
     volunteerId
     shiftId
     isAssigned
+    state
     notes
   }
 }
@@ -138,6 +143,7 @@ mutation CancelSignup($shiftId: Int!, $note: String) {
     volunteerId
     shiftId
     isAssigned
+    state
     notes
   }
 }

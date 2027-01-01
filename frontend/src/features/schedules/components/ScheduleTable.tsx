@@ -1,5 +1,17 @@
+import type { ScheduleState } from '@/generated/graphql';
 import { AlertTriangle, Calendar, Clock, Pencil, Trash2 } from 'lucide-react';
 import type { EditableSchedule } from './ScheduleFormDialog';
+
+const labels: Record<ScheduleState, string> = {
+  ASSIGNED: 'Assigned',
+  WAITLISTED: 'Waitlisted',
+  INACTIVE: 'Inactive',
+};
+const styles: Record<ScheduleState, string> = {
+  ASSIGNED: 'bg-emerald-100 text-emerald-800',
+  WAITLISTED: 'bg-amber-100 text-amber-800',
+  INACTIVE: 'bg-slate-100 text-slate-700',
+};
 
 export interface ScheduleListItem {
   volunteerId: number;
@@ -11,7 +23,7 @@ export interface ScheduleListItem {
   shiftName: string;
   shiftDateLabel: string;
   timeRange: string;
-  isAssigned: boolean;
+  state: ScheduleState;
   notes?: string | null;
   isConflict: boolean;
   conflictWith?: string[];
@@ -112,15 +124,11 @@ export function ScheduleTable({
 
               {/* Status badges */}
               <div className="flex flex-wrap items-center gap-1.5">
-                {item.isAssigned ? (
-                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-                    ASSIGNED
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                    PENDING
-                  </span>
-                )}
+                <span
+                  className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${styles[item.state]}`}
+                >
+                  {labels[item.state]}
+                </span>
 
                 {item.isConflict && (
                   <span
@@ -158,7 +166,7 @@ export function ScheduleTable({
                       volunteerName: item.volunteerName,
                       shiftId: item.shiftId,
                       shiftName: item.shiftName,
-                      isAssigned: item.isAssigned,
+                      state: item.state,
                       notes: item.notes,
                     })
                   }
