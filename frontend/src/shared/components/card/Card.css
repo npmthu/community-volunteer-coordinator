@@ -1,0 +1,135 @@
+.home-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.25rem;
+  border-radius: 0;
+  min-width: 0;
+  transition: transform 180ms ease;
+}
+
+.home-card:hover {
+  transform: translateY(-4px);
+}
+
+.home-card-icon {
+  background: #ffffff;
+  border: 1.5px solid #3d552c;
+  box-shadow: 0 8px 20px rgba(31, 61, 22, 0.14);
+  color: #26361c;
+  width: 3.35rem;
+  height: 3.35rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-bottom: 0.25rem;
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.home-card-icon svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.home-card-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #000000;
+  margin: 0;
+}
+
+.home-card-desc {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1.45;
+  color: #243818;
+  margin: 0;
+  max-width: 34ch;
+}
+
+.home-card-desc--min {
+  min-height: 0;
+}
+
+.home-card .home-card-link.cvc-btn--link {
+  margin-top: 0.35rem;
+  padding: 0;
+  height: auto;
+  min-height: 0;
+  justify-content: center;
+  align-self: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f3d16;
+  text-decoration: none;
+  text-underline-offset: 4px;
+  transition:
+    color 160ms ease,
+    text-decoration-color 160ms ease;
+}
+
+.home-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 1.75rem 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .home-grid--coordinator {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-grid--coordinator {
+    width: 100%;
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+    overflow: visible;
+    padding-bottom: 7.5rem;
+  }
+
+  /* 1 hàng ngang ziczac: 2, 4, 6 hạ xuống 36px */
+  .home-grid--coordinator > .home-card:nth-child(even) {
+    transform: translateY(96px);
+  }
+
+  .home-grid--coordinator > .home-card:nth-child(even):hover {
+    transform: translateY(88px);
+  }
+}
+
+.home-card:hover .home-card-icon {
+  background: #3d552c;
+  border-color: #3d552c;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.home-card .home-card-link.cvc-btn--link:hover,
+.home-card .home-card-link.cvc-btn--link:focus-visible {
+  color: #3d552c;
+  text-decoration: underline;
+  text-decoration-color: #3d552c;
+}

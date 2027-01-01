@@ -80,7 +80,7 @@ export function UpcomingEventsTable({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-separate border-spacing-y-1 text-left">
+          <table className="w-full min-w-[760px] border-separate border-spacing-y-2.5 text-left">
             <thead>
               <tr className="bg-secondary text-xs font-semibold text-secondary-foreground">
                 <th scope="col" className="rounded-l-sm px-3 py-2.5">
@@ -109,7 +109,7 @@ export function UpcomingEventsTable({
               </tr>
             </thead>
 
-            <tbody>
+            <tbody className="[&>tr]:bg-white [&>tr]:shadow-2xs [&>tr>td:first-child]:rounded-l-full [&>tr>td:last-child]:rounded-r-full">
               {data.map((event) => (
                 <tr
                   key={event.eventId}

@@ -78,15 +78,15 @@ export function ShiftTable(props: Props) {
   const { title, hint } = emptyState(props);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-hidden px-0.5">
       <div className="overflow-x-auto">
-        <Table>
+        <Table className="border-separate border-spacing-y-2.5">
           <TableHeader>
-            <TableRow className="bg-[#e5eae6] hover:bg-[#e5eae6]">
+            <TableRow>
               {columns.map((column) => (
                 <TableHead
                   key={column}
-                  className="whitespace-nowrap px-5 py-4 text-center text-xs font-bold uppercase tracking-wide text-slate-700"
+                  className="whitespace-nowrap px-5 py-4 text-center text-xs font-bold uppercase tracking-wide"
                 >
                   {column}
                 </TableHead>
@@ -108,10 +108,7 @@ export function ShiftTable(props: Props) {
                 const hasSignUps = shift.signedUpCount > 0;
 
                 return (
-                  <TableRow
-                    key={shift.id}
-                    className="border-b border-slate-100 transition-colors hover:bg-slate-50"
-                  >
+                  <TableRow key={shift.id}>
                     <TableCell className="min-w-48 px-5 py-4 text-left">
                       <p className="font-semibold text-slate-800">{shift.shiftName}</p>
 

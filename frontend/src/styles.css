@@ -156,22 +156,6 @@
 }
 
 @layer components {
-  .landing-card {
-    background: #fff;
-    border: 1px solid #e3e6f0;
-    border-radius: 20px;
-    transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease,
-      border-color 0.2s ease;
-  }
-
-  .landing-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 20px 40px -20px rgba(10, 18, 48, 0.25);
-    border-color: transparent;
-  }
-
   .landing-corkboard {
     position: relative;
     border-radius: 28px;
@@ -536,16 +520,9 @@
 @layer components {
   /* === Coordinator / Home page layout === */
   .home-page {
-    min-height: 100%;
-    position: relative;
-    overflow-x: clip;
-  }
-
-  .home-container {
-    position: relative;
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 2.5rem 1.5rem 4rem;
+    min-height: 100vh;
+    background: transparent;
+    background-attachment: fixed;
   }
 
   .home-hero-blob-top,
@@ -573,93 +550,17 @@
     left: -60px;
     background: #8aa876;
   }
+}
 
-  .home-grid {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: 1.25rem;
-  }
+.home-container {
+  position: relative;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
 
-  @media (min-width: 640px) {
-    .home-grid--coordinator {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .home-grid--coordinator {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  .home-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-    padding: 1.5rem;
-    border-radius: 1rem;
-    background: #ffffff;
-    border: 1px solid rgba(61, 85, 44, 0.14);
-    box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.08);
-    transition:
-      transform 180ms ease,
-      box-shadow 180ms ease,
-      border-color 180ms ease;
-  }
-
-  .home-card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(61, 85, 44, 0.35);
-    box-shadow: 0 14px 28px -12px rgba(15, 23, 42, 0.14);
-  }
-
-  .home-card-icon {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 0.75rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(61, 85, 44, 0.1);
-    color: #3d552c;
-  }
-
-  .home-card-icon svg {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  .home-card-title {
-    margin: 0.25rem 0 0;
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: #111827;
-  }
-
-  .home-card-desc {
-    margin: 0;
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    color: #4b5563;
-  }
-
-  .home-card-desc--min {
-    min-height: 2.85rem;
-  }
-
-  .home-card-link {
-    margin-top: auto;
-    padding-top: 0.5rem;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    color: #3d552c;
-    text-decoration: none;
-  }
-
-  .home-card-link:hover {
-    color: #2f4224;
-    text-decoration: underline;
-  }
+.home-container:has(.home-grid--coordinator) {
+  max-width: 100%;
+  padding-inline: clamp(1.5rem, 4vw, 4rem);
 }

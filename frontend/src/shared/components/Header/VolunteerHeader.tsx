@@ -1,11 +1,9 @@
 import { ChevronDown, LogOut, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import logo from '../../../assets/logo.svg';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 import './Header.css';
-import { HeaderNotificationsSlot } from '@/features/notifications/components/HeaderNotificationsSlot';
-import { NOTIFICATIONS_ROUTE, navigateToUrl } from '@/app/router';
 
 type VolunteerHeaderProps = {
   user: {
@@ -22,7 +20,6 @@ type VolunteerHeaderProps = {
 export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: VolunteerHeaderProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
 
   const displayName = user.fullName || 'Volunteer';
   const role = user.role?.trim().toUpperCase() || 'VOLUNTEER';
@@ -48,21 +45,15 @@ export function VolunteerHeader({ user, onSignOut, isSigningOut = false }: Volun
 
   return (
     <header className="coordi-topbar sticky top-0 z-50 border-b">
-      <nav className="flex w-full items-center justify-between gap-4 pl-2 pr-6 py-1.5">
-        <Link to="/volunteer/events" className="flex shrink-0 items-center gap-2">
-          <img src={logo} alt="CoordiNet logo" className="coordi-logo-mark object-contain" />
-          <span className="coordi-logo">CoordiNet</span>
-        </Link>
+      <nav className="mx-auto flex min-h-[3.75rem] w-full max-w-[1380px] items-center justify-between gap-6 px-6 py-1.5">
+        <div className="shrink-0">
+          <Link to="/volunteer/events" className="flex items-center gap-2">
+            <img src={logo} alt="CoordiNet logo" className="coordi-logo-mark object-contain" />
+            <span className="coordi-logo">CoordiNet</span>
+          </Link>
+        </div>
 
         <div className="flex shrink-0 items-center gap-4">
-          <div className="text-yellow-300">
-            <HeaderNotificationsSlot
-              enabled
-              onNavigate={(url) => navigateToUrl(url, navigate)}
-              onSeeAll={() => navigateToUrl(NOTIFICATIONS_ROUTE, navigate)}
-            />
-          </div>
-
           <span className="coordi-greeting hidden md:inline">Hello, {displayName}</span>
 
           <div className="relative" ref={dropdownRef}>

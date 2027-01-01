@@ -48,7 +48,7 @@ export function VolunteerRow({
         : 'This volunteer cannot be removed';
 
   return (
-    <TableRow className="border-b border-border last:border-b-0 hover:bg-muted/50">
+    <TableRow>
       <TableCell className="py-3.5 text-center text-sm text-foreground">{rowNumber}</TableCell>
 
       <TableCell className="whitespace-nowrap py-3.5 text-sm text-foreground">

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FilterTabs } from '@/shared/components/filter';
 import {} from 'lucide-react';
 import {} from 'react-router-dom';
 
@@ -38,28 +39,13 @@ export function DashboardPage() {
           />
         </div>
 
-        <div
-          role="group"
-          aria-label="Dashboard sections"
-          className="flex items-center gap-6 border-b border-border"
-        >
-          {tabs.map((tab) => (
-            <Button
-              key={tab}
-              type="button"
-              variant="ghost"
-              aria-pressed={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`h-10 rounded-none border-b-2 px-3 shadow-none hover:bg-transparent ${
-                activeTab === tab
-                  ? 'border-primary font-semibold text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {tab}
-            </Button>
-          ))}
-        </div>
+        <FilterTabs
+          ariaLabel="Dashboard sections"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={tabs.map((tab) => ({ value: tab, label: tab }))}
+          className="font-sans"
+        />
 
         {activeTab === 'Overview' && <OverviewDashboard dateRange={dateRange} />}
 

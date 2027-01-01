@@ -1,20 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   useDeleteScheduleMutation,
   useGetScheduleFormOptionsQuery,
   useGetSchedulesQuery,
 } from '@/generated/graphql';
-import { Button, ActionButton } from '@/shared/components/button';
-import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
-import { Input } from '@/shared/components/Input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/Select';
 import {
   ScheduleFormDialog,
   type ExistingScheduleSlot,
@@ -27,7 +17,16 @@ import {
 } from '../../features/schedules/components/ScheduleTable';
 import { getScheduleErrorMessage } from '../../features/schedules/utils/scheduleErrors';
 import { HeroBanner } from '@/shared/components/HeroBanner';
-
+import {
+  DropdownFilter,
+  type FilterOption,
+  SearchFilter,
+  DateFilter,
+  FilterReset,
+  FilterTabs,
+} from '@/shared/components/filter';
+import { ActionButton, Button } from '@/shared/components/button';
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog';
 type ScheduleTab = 'ALL' | 'ASSIGNED' | 'PENDING' | 'CONFLICTS';
 
 const PAGE_SIZE = 10;
@@ -395,16 +394,6 @@ export function SchedulesPage() {
     setCurrentPage(1);
   }
 
-  const tabs: Array<{ key: ScheduleTab; label: string; count: number }> = [
-    { key: 'ALL', label: 'ALL', count: tabCounts.ALL },
-    { key: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
-    { key: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
-    { key: 'CONFLICTS', label: 'CONFLICTS', count: tabCounts.CONFLICTS },
-  ];
-
-  const startIndex = visibleItems.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const endIndex = Math.min(safePage * PAGE_SIZE, visibleItems.length);
-
   return (
     <>
       <section className="min-h-screen bg-[#e5eae6] pb-12">
@@ -418,42 +407,26 @@ export function SchedulesPage() {
 
           {/* Status Tabs + Primary CTA (+ Assign) cùng một hàng ngang */}
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-slate-300/80">
-            <div className="flex flex-wrap items-center gap-7">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.key);
-                      setCurrentPage(1);
-                    }}
-                    className={`relative cursor-pointer pb-3 text-xs font-bold tracking-wider transition ${
-                      isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      {tab.label}
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] ${
-                          tab.key === 'CONFLICTS' && tab.count > 0
-                            ? 'bg-orange-100 text-orange-800'
-                            : isActive
-                              ? 'bg-[#3d523e] text-white'
-                              : 'bg-white/80 text-slate-600'
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    </span>
-                    {isActive && (
-                      <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-slate-900" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterTabs
+              ariaLabel="Schedule status"
+              value={activeTab}
+              onChange={(tab) => {
+                setActiveTab(tab);
+                setCurrentPage(1);
+              }}
+              className="border-b-0"
+              items={[
+                { value: 'ALL', label: 'ALL', count: tabCounts.ALL },
+                { value: 'ASSIGNED', label: 'ASSIGNED', count: tabCounts.ASSIGNED },
+                { value: 'PENDING', label: 'PENDING', count: tabCounts.PENDING },
+                {
+                  value: 'CONFLICTS',
+                  label: 'CONFLICTS',
+                  count: tabCounts.CONFLICTS,
+                  tone: tabCounts.CONFLICTS > 0 ? 'danger' : 'default',
+                },
+              ]}
+            />
 
             <div className="pb-2">
               <ActionButton
@@ -471,70 +444,49 @@ export function SchedulesPage() {
           </div>
 
           {/* Filter bar — Search + Event + Date */}
-          <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_240px_190px]">
-            <div className="relative">
-              <Input
-                type="search"
-                aria-label="Search schedules"
-                placeholder="Search volunteer, shift, or event..."
-                value={searchKeyword}
-                onChange={(e) => {
-                  setSearchKeyword(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="h-11 rounded-full border-0 bg-white pr-10 pl-5"
-              />
-              <Search className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            </div>
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <SearchFilter
+              className="w-full sm:w-[340px]"
+              value={searchKeyword}
+              onChange={(value) => {
+                setSearchKeyword(value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search volunteer, shift, or event..."
+              ariaLabel="Search schedules"
+            />
 
-            <Select
+            <DropdownFilter
+              className="w-full sm:w-[200px]"
+              label="Filter by event"
+              placeholder="All events"
               value={selectedEventId}
-              onValueChange={(val) => {
+              onChange={(val) => {
                 setSelectedEventId(val);
                 setCurrentPage(1);
               }}
-            >
-              <SelectTrigger
-                aria-label="Filter by event"
-                className="h-11 rounded-full border-0 bg-white px-4"
-              >
-                <SelectValue placeholder="All events" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All events</SelectItem>
-                {eventOptions.map(([id, title]) => (
-                  <SelectItem key={id} value={String(id)}>
-                    {title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              options={[
+                { value: 'ALL', label: 'All events' },
+                ...eventOptions.map(([id, title]): FilterOption => ({
+                  value: String(id),
+                  label: title,
+                })),
+              ]}
+            />
 
-            <Input
-              type="date"
-              aria-label="Filter by date"
+            <DateFilter
+              className="w-full sm:w-[200px]"
               value={filterDate}
-              onChange={(e) => {
-                setFilterDate(e.target.value);
+              ariaLabel="Filter by date"
+              placeholder="Date"
+              onChange={(value) => {
+                setFilterDate(value);
                 setCurrentPage(1);
               }}
-              className="h-11 rounded-full border-0 bg-white px-4 text-slate-700"
             />
-          </div>
 
-          {hasActiveFilters && (
-            <div className="mb-4 flex justify-end">
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                onClick={clearFilters}
-                className="h-auto cursor-pointer px-0 text-xs font-semibold text-slate-700 underline underline-offset-4 hover:text-emerald-800"
-              >
-                Clear filters
-              </Button>
-            </div>
-          )}
+            {hasActiveFilters && <FilterReset onClick={clearFilters} />}
+          </div>
 
           {/* Toast feedback */}
           {toastMessage && (
@@ -592,13 +544,7 @@ export function SchedulesPage() {
           />
 
           {/* Footer pagination */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-600">
-            <p>
-              Showing <span className="font-semibold text-slate-800">{startIndex}</span> to{' '}
-              <span className="font-semibold text-slate-800">{endIndex}</span> of{' '}
-              <span className="font-semibold text-slate-800">{visibleItems.length}</span> schedules
-            </p>
-
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-4 text-sm text-slate-600">
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"

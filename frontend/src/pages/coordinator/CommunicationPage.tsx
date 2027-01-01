@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DateRangeFilter, type DateRangeValue } from '@/shared/components/filter/DateRangeFilter';
 import {} from 'react-router-dom';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { CheckCircle2, RotateCcw, Send } from 'lucide-react';
@@ -147,7 +148,7 @@ export function CommunicationPage() {
   } = useQuery<{ events: EventOption[] }>(GET_COMMUNICATION_EVENTS);
   const events = useMemo(() => eventsData?.events ?? [], [eventsData?.events]);
 
-  const [selectedDate, setSelectedDate] = useState('');
+  const [dateRange, setDateRange] = useState<DateRangeValue | undefined>(undefined);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [templateType, setTemplateType] = useState<NotificationType>('BEFORE_EVENT');
 
@@ -160,13 +161,23 @@ export function CommunicationPage() {
   const [logsRefreshError, setLogsRefreshError] = useState<string | null>(null);
 
   const filteredEvents = useMemo(() => {
-    if (!selectedDate) return events;
+    const fromIso = dateRange?.from
+      ? `${dateRange.from.getFullYear()}-${String(dateRange.from.getMonth() + 1).padStart(2, '0')}-${String(dateRange.from.getDate()).padStart(2, '0')}`
+      : '';
+    const toIso = dateRange?.to
+      ? `${dateRange.to.getFullYear()}-${String(dateRange.to.getMonth() + 1).padStart(2, '0')}-${String(dateRange.to.getDate()).padStart(2, '0')}`
+      : fromIso;
+
+    if (!fromIso && !toIso) return events;
     return events.filter((event) => {
       const start = event.startDate?.slice(0, 10) ?? '';
       const end = event.endDate?.slice(0, 10) ?? start;
-      return selectedDate >= start && selectedDate <= end;
+      if (!start && !end) return false;
+      const rangeStart = fromIso || toIso;
+      const rangeEnd = toIso || fromIso;
+      return start <= rangeEnd && (end || start) >= rangeStart;
     });
-  }, [events, selectedDate]);
+  }, [events, dateRange]);
 
   useEffect(() => {
     if (!selectedEventId && filteredEvents.length > 0) {
@@ -186,7 +197,17 @@ export function CommunicationPage() {
 
   const parsedEventId = selectedEvent ? Number(selectedEvent.id) : null;
   const eventTitleLabel = selectedEvent?.title ?? 'Event';
-  const eventDateLabel = selectedDate || selectedEvent?.startDate?.slice(0, 10) || '';
+  const eventDateLabel = (() => {
+    const fmt = (d?: Date) =>
+      d
+        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        : '';
+    const fromStr = fmt(dateRange?.from);
+    const toStr = fmt(dateRange?.to);
+    if (fromStr && toStr && fromStr !== toStr) return `${fromStr} - ${toStr}`;
+    if (fromStr) return fromStr;
+    return selectedEvent?.startDate?.slice(0, 10) || '';
+  })();
 
   const applyTemplateDraft = (nextTemplate: NotificationType, title: string, date: string) => {
     const tpl = TEMPLATE_OPTIONS.find((t) => t.value === nextTemplate) ?? TEMPLATE_OPTIONS[0];
@@ -321,7 +342,7 @@ export function CommunicationPage() {
 
   return (
     <div
-      className="min-h-screen bg-[#e9efe8] pb-12 text-slate-900"
+      className="min-h-screen bg-background pb-12 text-slate-900"
       style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       <HeroBanner
@@ -340,20 +361,15 @@ export function CommunicationPage() {
             <label htmlFor="comm-date" className="pt-2 text-sm font-medium text-[#243026]">
               Event
             </label>
-            <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-              <input
-                id="comm-date"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
-                  setSelectedDate(e.target.value);
+            <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
+              <DateRangeFilter
+                value={dateRange}
+                onChange={(range) => {
+                  setDateRange(range);
                   setSelectedEventId('');
-                  setIsDraftDirty(false);
-                  setFormError(null);
-                  setSuccessNotice(null);
                 }}
-                aria-label="Filter events by date"
-                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+                placeholder="Date"
+                className="w-full shrink-0 sm:w-auto sm:min-w-[200px]"
               />
 
               <select
@@ -364,7 +380,7 @@ export function CommunicationPage() {
                   setSuccessNotice(null);
                 }}
                 aria-label="Select event"
-                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+                className="h-11 min-w-0 flex-1 rounded-full border border-[#c6d1c9] bg-white/[0.72] px-4 text-sm text-[#3d552c] backdrop-blur-[6px] outline-none transition-all duration-200 focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
               >
                 <option value="">
                   {eventsLoading
@@ -399,7 +415,7 @@ export function CommunicationPage() {
                 setIsDraftDirty(false);
                 setSuccessNotice(null);
               }}
-              className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+              className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-background px-3 text-sm text-[#243026] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             >
               {TEMPLATE_OPTIONS.map((tpl) => (
                 <option key={tpl.value} value={tpl.value}>
@@ -472,7 +488,7 @@ export function CommunicationPage() {
                   setIsDraftDirty(true);
                 }}
                 placeholder="Auto-filled from template"
-                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-[#e5eae6] px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+                className="h-10 w-full rounded-xl border border-[#c6d1c9] bg-background px-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
               />
               <p
                 className={`mt-1 text-right text-xs ${
@@ -504,7 +520,7 @@ export function CommunicationPage() {
                 setIsDraftDirty(true);
               }}
               placeholder="Auto-filled from template"
-              className="w-full resize-y rounded-xl border border-[#c6d1c9] bg-[#e5eae6] p-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
+              className="w-full resize-y rounded-xl border border-[#c6d1c9] bg-background p-3 text-sm text-[#243026] placeholder:text-[#7a877d] outline-none focus:border-[#3f5139] focus:ring-2 focus:ring-[#3f5139]/20"
             />
           </div>
 

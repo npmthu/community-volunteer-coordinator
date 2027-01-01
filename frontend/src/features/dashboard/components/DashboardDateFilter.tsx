@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 
-import { Button } from '@/shared/components/button';
-import { DateRangePicker } from '@/shared/components/DateRangePicker';
+import { DateRangeFilter } from '@/shared/components/filter';
 import {
   Select,
   SelectContent,
@@ -14,7 +13,6 @@ import {
 import {
   DASHBOARD_PERIODS,
   formatDashboardDate,
-  isValidDashboardRange,
   type DashboardDateRange,
   type DashboardPeriod,
 } from '../utils/dashboardDates';
@@ -52,16 +50,6 @@ export function DashboardDateFilter({
 }: DashboardDateFilterProps) {
   const [draft, setDraft] = useState<DateSelection>(() => toDateSelection(dateRange));
 
-  const customRange =
-    draft.from && draft.to
-      ? {
-          startDate: formatDashboardDate(draft.from),
-          endDate: formatDashboardDate(draft.to),
-        }
-      : null;
-
-  const valid = customRange !== null && isValidDashboardRange(customRange);
-
   function handlePeriodChange(value: string) {
     const nextPeriod = value as DashboardPeriod;
 
@@ -72,18 +60,13 @@ export function DashboardDateFilter({
     onPeriodChange(nextPeriod);
   }
 
-  function handleApply() {
-    if (customRange && valid) {
-      onCustomRangeChange(customRange);
-    }
-  }
-
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2">
       <Select value={period} onValueChange={handlePeriodChange}>
         <SelectTrigger
+          style={{ fontFamily: '"Plus Jakarta Sans", sans-serif', fontSize: '14px' }}
           aria-label="Dashboard date range"
-          className="w-[180px] rounded-sm bg-card text-foreground"
+          className="!h-11 w-[180px] !rounded-full border-[#c6d1c9] bg-white/[0.72] px-4 text-[14px] font-normal text-[#3d552c] backdrop-blur-[6px]"
         >
           <div className="flex items-center gap-2">
             <CalendarDays size={16} className="shrink-0 text-primary" />
@@ -108,17 +91,21 @@ export function DashboardDateFilter({
       )}
 
       {period === 'CUSTOM' && (
-        <div className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-card p-3">
-          <DateRangePicker
-            value={draft}
-            onChange={(range) => setDraft(range ?? {})}
-            className="w-full sm:w-[280px]"
-          />
-
-          <Button type="button" disabled={!valid} onClick={handleApply} className="rounded-sm">
-            Apply
-          </Button>
-        </div>
+        <DateRangeFilter
+          placeholder="Date"
+          value={draft}
+          onChange={(range) => {
+            const next = range ?? {};
+            setDraft(next);
+            if (next.from && next.to && next.from <= next.to) {
+              onCustomRangeChange({
+                startDate: formatDashboardDate(next.from),
+                endDate: formatDashboardDate(next.to),
+              });
+            }
+          }}
+          className="w-full sm:min-w-[200px] sm:w-auto"
+        />
       )}
     </div>
   );

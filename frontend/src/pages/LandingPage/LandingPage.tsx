@@ -74,12 +74,12 @@ const ORBIT_CYCLE_SECONDS = 24;
 
 export function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#ecefe9] text-[#284229]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-background text-[#284229]">
       <PublicHeader />
 
       <main className="flex-1">
         {/* Hero: ảnh bàn tay hòa mềm sang cột nội dung */}
-        <section className="relative overflow-hidden bg-[#ecefe9]">
+        <section className="relative overflow-hidden bg-background">
           <div className="grid min-h-[480px] items-center md:grid-cols-[1.18fr_0.82fr] lg:min-h-[560px]">
             {/* Cột trái: bám trái nhưng kéo vùng nắm tay vào trung tâm hơn */}
             <div className="relative flex h-full items-center self-stretch">
@@ -138,7 +138,7 @@ export function LandingPage() {
 
         {/* Arch-curved Moving Activity Strip + Editorial Caption */}
         <section
-          className="relative overflow-hidden bg-[#ecefe9] pt-6 pb-20 sm:pt-8 sm:pb-24"
+          className="relative overflow-hidden bg-background pt-6 pb-20 sm:pt-8 sm:pb-24"
           aria-label="Volunteer activities showcase"
         >
           <div className="lp-arch-stage">

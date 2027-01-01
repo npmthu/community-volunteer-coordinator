@@ -10,20 +10,20 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn('p-3', className)}
+      className={cn('relative p-3', className)}
       classNames={{
         months: 'flex flex-col sm:flex-row gap-4',
         month: 'space-y-4',
         month_caption: 'flex justify-center pt-1 relative items-center',
-        caption_label: 'text-sm font-medium',
-        nav: 'flex items-center gap-1',
+        caption_label: 'text-sm font-medium text-[#3d552c]',
+        nav: 'pointer-events-none absolute inset-x-3 top-4 z-10 flex items-center justify-between',
         button_previous: cn(
           buttonVariants({ variant: 'outline' }),
-          'absolute left-1 h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100',
+          'pointer-events-auto h-7 w-7 rounded-full border-[#c6d1c9] bg-white/[0.85] p-0 text-[#3d552c] opacity-90 hover:bg-white hover:opacity-100',
         ),
         button_next: cn(
           buttonVariants({ variant: 'outline' }),
-          'absolute right-1 h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100',
+          'pointer-events-auto h-7 w-7 rounded-full border-[#c6d1c9] bg-white/[0.85] p-0 text-[#3d552c] opacity-90 hover:bg-white hover:opacity-100',
         ),
         month_grid: 'w-full border-collapse space-y-1',
         weekdays: 'flex',
@@ -48,9 +48,9 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
       components={{
         Chevron: ({ orientation, className: chevronClassName }) =>
           orientation === 'left' ? (
-            <ChevronLeft className={cn('h-4 w-4', chevronClassName)} />
+            <ChevronLeft className={cn('h-4 w-4 text-[#3d552c]', chevronClassName)} />
           ) : (
-            <ChevronRight className={cn('h-4 w-4', chevronClassName)} />
+            <ChevronRight className={cn('h-4 w-4 text-[#3d552c]', chevronClassName)} />
           ),
       }}
       {...props}
