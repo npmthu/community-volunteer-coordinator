@@ -443,7 +443,7 @@ export type GetMySchedulesQuery = { mySchedules: Array<{ volunteerId: number, sh
 export type GetScheduleFormOptionsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetScheduleFormOptionsQuery = { events: Array<{ id: number, title: string }>, volunteers: { items: Array<{ id: number, fullName: string, email: string }> } };
+export type GetScheduleFormOptionsQuery = { events: Array<{ id: number, title: string, status: EventStatus }>, volunteers: { items: Array<{ id: number, fullName: string, email: string }> }, allVolunteers: { items: Array<{ id: number, fullName: string, skills: Array<{ id: number, name: string }> }> } };
 
 export type CreateScheduleMutationVariables = Exact<{
   input: CreateScheduleInput;
@@ -532,7 +532,7 @@ export type CreateShiftMutationVariables = Exact<{
 }>;
 
 
-export type CreateShiftMutation = { createShift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number } };
+export type CreateShiftMutation = { createShift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, requiredSkills: Array<{ id: number, name: string }> } };
 
 export type UpdateShiftMutationVariables = Exact<{
   id: number;
@@ -540,7 +540,7 @@ export type UpdateShiftMutationVariables = Exact<{
 }>;
 
 
-export type UpdateShiftMutation = { updateShift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number } };
+export type UpdateShiftMutation = { updateShift: { id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, requiredSkills: Array<{ id: number, name: string }> } };
 
 export type DeleteShiftMutationVariables = Exact<{
   id: number;
@@ -554,7 +554,7 @@ export type AvailableShiftsQueryVariables = Exact<{
 }>;
 
 
-export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, viewerWaitlisted: boolean, canJoinWaitlist: boolean, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
+export type AvailableShiftsQuery = { availableShifts: Array<{ id: number, eventId: number, shiftName: string, shiftDate: string, startTime: string, endTime: string, quota: number, description: string | null, expRequired: boolean, signedUpCount: number, slotsLeft: number, viewerSignedUp: boolean, hasTimeConflict: boolean, canApply: boolean, viewerWaitlisted: boolean, canJoinWaitlist: boolean, requiredSkills: Array<{ id: number, name: string }>, conflictingShifts: Array<{ shiftId: number, shiftName: string, startTime: string, endTime: string }> }> };
 
 export type GetSkillsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2260,12 +2260,23 @@ export const GetScheduleFormOptionsDocument = gql`
   events {
     id
     title
+    status
   }
   volunteers(page: {page: 1, limit: 100}) {
     items {
       id
       fullName
       email
+    }
+  }
+  allVolunteers(input: {page: 1, pageSize: 100}) {
+    items {
+      id
+      fullName
+      skills {
+        id
+        name
+      }
     }
   }
 }
@@ -2771,6 +2782,10 @@ export const CreateShiftDocument = gql`
     expRequired
     signedUpCount
     slotsLeft
+    requiredSkills {
+      id
+      name
+    }
   }
 }
     `;
@@ -2814,6 +2829,10 @@ export const UpdateShiftDocument = gql`
     expRequired
     signedUpCount
     slotsLeft
+    requiredSkills {
+      id
+      name
+    }
   }
 }
     `;
@@ -2894,6 +2913,10 @@ export const AvailableShiftsDocument = gql`
     canApply
     viewerWaitlisted
     canJoinWaitlist
+    requiredSkills {
+      id
+      name
+    }
     conflictingShifts {
       shiftId
       shiftName

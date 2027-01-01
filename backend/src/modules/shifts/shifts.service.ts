@@ -220,6 +220,7 @@ export function createShiftsService(
         repository.findOpenShifts(filter?.eventId, trimmedSearch),
         repository.findVolunteerAvailability(user.userId),
       ]);
+      const volunteerSkillIds = new Set(viewer?.volunteerSkills.map(({ skillId }) => skillId));
       const schedules = viewer?.schedules ?? [];
       const activeShiftTimes = schedules.filter((row) => row.isAssigned).map((row) => row.shift);
       const waiting = new Set(
@@ -245,7 +246,10 @@ export function createShiftsService(
           const hasTimeConflict = conflictingShifts.length > 0;
           const viewerWaitlisted = waiting.has(shift.id);
           const eligible = viewer?.status === 'ACTIVE' && !viewerSignedUp && !hasTimeConflict;
-          const canApply = eligible && slotsLeft > 0;
+          const meetsSkillRequirement =
+            shift.shiftSkills.length === 0 ||
+            shift.shiftSkills.some(({ skillId }) => volunteerSkillIds.has(skillId));
+          const canApply = eligible && slotsLeft > 0 && meetsSkillRequirement;
 
           return {
             ...shift,

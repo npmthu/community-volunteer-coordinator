@@ -179,7 +179,7 @@ export function ShiftFormDialog({
       className="max-w-xl"
       closeOnOutsideClick={!isSaving}
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         {/* Parent event context */}
         <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
@@ -323,6 +323,7 @@ export function ShiftFormDialog({
             />
             Previous experience is required
           </label>
+
           <div className="mt-4">
             <ShiftSkillsSelector
               selectedIds={form.skillIds}

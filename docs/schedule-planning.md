@@ -14,7 +14,7 @@ Each volunteer and shift share one schedule row. GraphQL derives `Schedule.state
 
 The Schedules page uses these states for filters and labels. Only assigned rows contribute to conflicts. Coordinators can edit notes on a waitlisted row and use **Promote** in the planner for assignment.
 
-On **Volunteer shifts**, an active volunteer can apply directly when a slot is open or join the waitlist when a shift is full. **Only available slots** filters by direct signup eligibility. Turn it off to browse full shifts. **Join waitlist for any shift** joins every eligible future shift in the event, including shifts with openings. Repeating a join preserves the original timestamp.
+On **Volunteer shifts**, an active volunteer can apply directly to a shift with an open slot and no time conflict. If the shift lists required skills, direct signup requires at least one match. Volunteers can join the waitlist even when the shift is full or they lack those skills. The planner considers skill coverage across the team when suggesting promotions. **Only available slots** filters by direct signup eligibility. Turn it off to browse full shifts. **Join waitlist for any shift** joins every eligible future shift in the event, including shifts with openings. Repeating a join preserves the original timestamp.
 
 Leaving a waitlist keeps all assignments. Applying or being promoted clears that entry's timestamp and notes, and removes the volunteer from overlapping waitlists across events. Cancelling a signup leaves the row inactive. See the [waitlist API and race test](waitlist.md) for mutation behavior and Bruno setup.
 

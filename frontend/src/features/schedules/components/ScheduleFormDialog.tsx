@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, ChevronDown, Clock, Search, X } from 'lucide-react';
 import {
   type ScheduleState,
   useCreateScheduleMutation,
@@ -30,6 +31,7 @@ export interface VolunteerOption {
   id: number;
   fullName: string;
   email?: string;
+  skills?: Array<{ id: number; name: string }>;
 }
 
 export interface ExistingScheduleSlot {
@@ -89,12 +91,20 @@ export function ScheduleFormDialog({
 
   const [eventIdInput, setEventIdInput] = useState<string>(() => {
     if (dialogState.mode !== 'create') return '';
-    if (dialogState.defaultEventId && dialogState.defaultEventId !== 'ALL') {
+    if (
+      dialogState.defaultEventId &&
+      dialogState.defaultEventId !== 'ALL' &&
+      eventOptions.some(([id]) => String(id) === dialogState.defaultEventId)
+    ) {
       return dialogState.defaultEventId;
     }
     return eventOptions.length > 0 ? String(eventOptions[0][0]) : '';
   });
   const [volunteerIdInput, setVolunteerIdInput] = useState('');
+  const [volunteerQuery, setVolunteerQuery] = useState('');
+  const [volunteerDropdownOpen, setVolunteerDropdownOpen] = useState(false);
+  const volunteerPickerRef = useRef<HTMLDivElement | null>(null);
+
   const [shiftIdInput, setShiftIdInput] = useState('');
   const [isAssigned, setIsAssigned] = useState(() =>
     dialogState.mode === 'edit' ? dialogState.schedule.state === 'ASSIGNED' : true,
@@ -125,20 +135,61 @@ export function ScheduleFormDialog({
     [availableShifts, shiftIdInput],
   );
 
+  const filteredVolunteers = useMemo(() => {
+    const keyword = volunteerQuery.trim().toLowerCase();
+    if (!keyword) return volunteerOptions;
+
+    return volunteerOptions.filter((v) => {
+      const nameMatch = v.fullName.toLowerCase().includes(keyword);
+      const emailMatch = (v.email ?? '').toLowerCase().includes(keyword);
+      return nameMatch || emailMatch;
+    });
+  }, [volunteerOptions, volunteerQuery]);
+
   const scheduleWarning = useMemo(() => {
-    if (isEdit || !selectedShift) return null;
+    if (dialogState.mode === 'edit') {
+      const target = existingSchedules.find(
+        (item) =>
+          item.volunteerId === dialogState.schedule.volunteerId &&
+          item.shiftId === dialogState.schedule.shiftId,
+      );
+      if (!target || !target.shiftDate) return null;
+
+      const startA = parseMinutes(target.startTime);
+      const endA = parseMinutes(target.endTime);
+      if (startA === null || endA === null) return null;
+
+      const overlapped = existingSchedules.find((item) => {
+        if (item.volunteerId !== target.volunteerId) return false;
+        if (item.shiftId === target.shiftId) return false;
+        if (item.shiftDate !== target.shiftDate) return false;
+        const startB = parseMinutes(item.startTime);
+        const endB = parseMinutes(item.endTime);
+        if (startB === null || endB === null) return false;
+        return startA < endB && startB < endA;
+      });
+
+      if (overlapped) {
+        return `Time conflict: This schedule overlaps with "${overlapped.shiftName}" (${formatTimeRange(overlapped.startTime, overlapped.endTime)}) on ${target.shiftDate}.`;
+      }
+      return null;
+    }
+
+    if (!selectedShift) return null;
     const vId = Number(volunteerIdInput);
     if (!Number.isInteger(vId) || vId <= 0) return null;
+
+    const warnings: string[] = [];
 
     const alreadyInShift = existingSchedules.some(
       (item) => item.volunteerId === vId && item.shiftId === selectedShift.id,
     );
     if (alreadyInShift) {
-      return 'This volunteer is already assigned to this shift.';
+      warnings.push('This volunteer is already assigned to this shift.');
     }
 
     if (selectedShift.slotsLeft <= 0) {
-      return 'This shift has reached its maximum volunteer quota.';
+      warnings.push('This shift has reached its maximum volunteer quota.');
     }
 
     const targetDate = selectedShift.shiftDate.slice(0, 10);
@@ -156,22 +207,67 @@ export function ScheduleFormDialog({
       });
 
       if (overlapped) {
-        return `Time conflict with "${overlapped.shiftName}" (${formatTimeRange(overlapped.startTime, overlapped.endTime)}) on ${targetDate}.`;
+        warnings.push(
+          `Time conflict with "${overlapped.shiftName}" (${formatTimeRange(overlapped.startTime, overlapped.endTime)}) on ${targetDate}.`,
+        );
       }
     }
 
-    return null;
-  }, [isEdit, selectedShift, volunteerIdInput, existingSchedules]);
+    const selectedVolunteer = volunteerOptions.find((v) => v.id === vId);
+    const requiredSkills = selectedShift.requiredSkills ?? [];
+    if (selectedVolunteer && requiredSkills.length > 0) {
+      const ownedSkillIds = new Set((selectedVolunteer.skills ?? []).map((sk) => sk.id));
+      const missingSkills = requiredSkills
+        .filter((req) => !ownedSkillIds.has(req.id))
+        .map((req) => req.name);
+
+      if (missingSkills.length > 0) {
+        warnings.push(`Missing required skills: ${missingSkills.join(', ')}.`);
+      }
+    }
+
+    if (selectedShift.expRequired) {
+      warnings.push('Note: This shift requires previous volunteer experience.');
+    }
+
+    return warnings.length > 0 ? warnings.join(' ') : null;
+  }, [dialogState, selectedShift, volunteerIdInput, existingSchedules, volunteerOptions]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
+        if (volunteerDropdownOpen) {
+          setVolunteerDropdownOpen(false);
+          return;
+        }
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isSubmitting, onClose]);
+  }, [isSubmitting, volunteerDropdownOpen, onClose]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (volunteerPickerRef.current && !volunteerPickerRef.current.contains(e.target as Node)) {
+        setVolunteerDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  function handleSelectVolunteer(v: VolunteerOption) {
+    setVolunteerIdInput(String(v.id));
+    setVolunteerQuery(v.email ? `${v.fullName} (${v.email})` : v.fullName);
+    setVolunteerDropdownOpen(false);
+  }
+
+  function handleClearVolunteer() {
+    setVolunteerIdInput('');
+    setVolunteerQuery('');
+    setVolunteerDropdownOpen(true);
+  }
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -273,20 +369,84 @@ export function ScheduleFormDialog({
 
         {!isEdit && (
           <>
-            <div className="space-y-1.5">
-              <Label>Volunteer</Label>
-              <Select value={volunteerIdInput} onValueChange={setVolunteerIdInput}>
-                <SelectTrigger className="h-11 rounded-xl">
-                  <SelectValue placeholder="Select a volunteer..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {volunteerOptions.map((v) => (
-                    <SelectItem key={v.id} value={String(v.id)}>
-                      {v.fullName} {v.email ? `(${v.email})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {/* Searchable Volunteer Combobox */}
+            <div ref={volunteerPickerRef} className="relative space-y-1.5">
+              <Label htmlFor="volunteer-search-input">Volunteer</Label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  id="volunteer-search-input"
+                  type="text"
+                  autoComplete="off"
+                  value={volunteerQuery}
+                  onFocus={() => setVolunteerDropdownOpen(true)}
+                  onChange={(e) => {
+                    setVolunteerQuery(e.target.value);
+                    setVolunteerIdInput('');
+                    setVolunteerDropdownOpen(true);
+                  }}
+                  placeholder="Search by name or email..."
+                  className="h-11 rounded-xl pr-14 pl-9"
+                />
+                <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1">
+                  {volunteerQuery && (
+                    <button
+                      type="button"
+                      onClick={handleClearVolunteer}
+                      aria-label="Clear volunteer"
+                      className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setVolunteerDropdownOpen((prev) => !prev)}
+                    aria-label="Toggle volunteer list"
+                    className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {volunteerDropdownOpen && (
+                <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                  {filteredVolunteers.length === 0 ? (
+                    <div className="px-3.5 py-2.5 text-xs text-slate-500">
+                      No matching volunteers found.
+                    </div>
+                  ) : (
+                    filteredVolunteers.map((v) => {
+                      const isSelected = String(v.id) === volunteerIdInput;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => handleSelectVolunteer(v)}
+                          className={`flex w-full cursor-pointer flex-col items-start px-3.5 py-2 text-left transition ${
+                            isSelected
+                              ? 'bg-emerald-50 text-emerald-950'
+                              : 'hover:bg-slate-50 text-slate-800'
+                          }`}
+                        >
+                          <span className="text-sm font-medium">
+                            {v.fullName}{' '}
+                            {v.email && (
+                              <span className="font-normal text-slate-500">({v.email})</span>
+                            )}
+                          </span>
+                          {v.skills && v.skills.length > 0 && (
+                            <span className="mt-0.5 text-[11px] text-slate-500">
+                              Skills: {v.skills.map((sk) => sk.name).join(', ')}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -297,9 +457,16 @@ export function ScheduleFormDialog({
                   setEventIdInput(val);
                   setShiftIdInput('');
                 }}
+                disabled={eventOptions.length === 0}
               >
                 <SelectTrigger className="h-11 rounded-xl">
-                  <SelectValue placeholder="Select an event..." />
+                  <SelectValue
+                    placeholder={
+                      eventOptions.length === 0
+                        ? 'No active events available'
+                        : 'Select an event...'
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {eventOptions.map(([id, title]) => (
@@ -348,6 +515,50 @@ export function ScheduleFormDialog({
           </>
         )}
 
+        {isEdit && (
+          <div className="space-y-1.5">
+            <Label>Assignment Status</Label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={waitlisted}
+                aria-describedby={waitlisted ? 'promotion-hint' : undefined}
+                onClick={() => setIsAssigned(false)}
+                aria-pressed={!isAssigned}
+                className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-bold tracking-wide transition disabled:cursor-not-allowed ${
+                  !isAssigned
+                    ? 'border-amber-400 bg-amber-50 text-amber-900 shadow-2xs'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Clock className="h-4 w-4" />
+                {waitlisted ? 'Waitlisted' : 'Inactive'}
+              </button>
+
+              <button
+                type="button"
+                disabled={waitlisted}
+                aria-describedby={waitlisted ? 'promotion-hint' : undefined}
+                onClick={() => setIsAssigned(true)}
+                aria-pressed={isAssigned}
+                className={`flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-bold tracking-wide transition disabled:cursor-not-allowed ${
+                  isAssigned
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-2xs'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Assigned
+              </button>
+            </div>
+            {waitlisted && (
+              <p id="promotion-hint" className="text-sm text-amber-900">
+                This volunteer is waitlisted. Use Promote in the planner to assign them.
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <Label htmlFor="schedule-notes">{isEdit ? 'Notes' : 'Notes (optional)'}</Label>
           <Input
@@ -358,24 +569,6 @@ export function ScheduleFormDialog({
             className="h-11 rounded-xl"
           />
         </div>
-
-        {isEdit && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-800">
-            <input
-              type="checkbox"
-              checked={isAssigned}
-              disabled={waitlisted}
-              aria-describedby={waitlisted ? 'promotion-hint' : undefined}
-              onChange={(e) => setIsAssigned(e.target.checked)}
-            />
-            Assigned
-          </label>
-        )}
-        {waitlisted && (
-          <p id="promotion-hint" className="text-sm text-amber-900">
-            This volunteer is waitlisted. Use Promote in the planner to assign them.
-          </p>
-        )}
 
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
           <Button

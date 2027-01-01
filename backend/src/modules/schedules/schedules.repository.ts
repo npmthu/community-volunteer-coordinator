@@ -42,7 +42,22 @@ export function createSchedulesRepository(prisma: PrismaClient) {
     },
 
     findShiftInTransaction(tx: Prisma.TransactionClient, shiftId: number) {
-      return tx.shift.findUnique({ where: { id: shiftId }, include: { event: true } });
+      return tx.shift.findUnique({
+        where: { id: shiftId },
+        include: {
+          event: true,
+          shiftSkills: { select: { skillId: true } },
+        },
+      });
+    },
+
+    findVolunteerSkillIdsInTransaction(tx: Prisma.TransactionClient, volunteerId: number) {
+      return tx.volunteerSkill
+        .findMany({
+          where: { volunteerId },
+          select: { skillId: true },
+        })
+        .then((rows) => rows.map((row) => row.skillId));
     },
 
     async lockUser(tx: Prisma.TransactionClient, userId: number): Promise<void> {

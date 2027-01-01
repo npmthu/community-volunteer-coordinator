@@ -16,12 +16,7 @@ export interface HeaderProps {
   minimal?: boolean;
 }
 
-export function Header({
-  user,
-  onSignOut,
-  isSigningOut = false,
-  minimal = false,
-}: HeaderProps) {
+export function Header({ user, onSignOut, isSigningOut = false, minimal = false }: HeaderProps) {
   const role = user?.role?.trim().toUpperCase();
 
   if (!user) {

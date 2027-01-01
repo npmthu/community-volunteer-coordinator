@@ -33,7 +33,9 @@
   padding-bottom: 0.75rem;
   border-bottom: 1.5px solid transparent;
   box-sizing: border-box;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
 }
 
 .coordi-nav-link:hover,

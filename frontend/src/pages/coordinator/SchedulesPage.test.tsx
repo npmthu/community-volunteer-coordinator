@@ -72,9 +72,15 @@ it.each([1, 2, 3])(
     act(() =>
       box.querySelector<HTMLButtonElement>(`[aria-label="Edit Shift ${id} for An"]`)!.click(),
     );
-    const checkbox = box.querySelector<HTMLInputElement>('input[type=checkbox]')!;
-    expect(checkbox.disabled).toBe(id === 2);
-    expect(checkbox.checked).toBe(id === 1);
+    const [unassigned, assigned] = box.querySelectorAll<HTMLButtonElement>(
+      'form button[aria-pressed]',
+    );
+    expect(unassigned.textContent).toBe(id === 2 ? 'Waitlisted' : 'Inactive');
+    expect(assigned.textContent).toBe('Assigned');
+    expect(assigned.disabled).toBe(id === 2);
+    expect(unassigned.disabled).toBe(id === 2);
+    expect(assigned.getAttribute('aria-pressed')).toBe(String(id === 1));
+    act(() => (id === 1 ? unassigned : assigned).click());
     expect(box.textContent?.includes('Use Promote in the planner')).toBe(id === 2);
     await act(async () => {
       box
@@ -87,7 +93,7 @@ it.each([1, 2, 3])(
         shiftId: id,
         input: {
           notes: 'Keep me',
-          ...(id === 2 ? {} : { isAssigned: id === 1 }),
+          ...(id === 2 ? {} : { isAssigned: id === 3 }),
         },
       },
     });

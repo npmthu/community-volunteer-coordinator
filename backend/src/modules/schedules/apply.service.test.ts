@@ -149,6 +149,21 @@ describe('apply service', () => {
     expect(repository.activateOrCreate).toHaveBeenCalledOnce();
   });
 
+  it('preserves waitlist membership when the volunteer lacks a skill for direct signup', async () => {
+    const { service, repository } = setup({
+      findSchedule: vi.fn().mockResolvedValue({ ...schedule(false), waitlistedAt: new Date() }),
+      findShiftInTransaction: vi
+        .fn()
+        .mockResolvedValue({ ...shift, shiftSkills: [{ skillId: 2 }] }),
+      findVolunteerSkillIdsInTransaction: vi.fn().mockResolvedValue([3]),
+    });
+    await expect(service.signUpForShift(7, volunteer)).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT', reason: 'MISSING_REQUIRED_SKILL' },
+    });
+    expect(repository.activateOrCreate).not.toHaveBeenCalled();
+    expect(repository.clearOverlappingWaitlists).not.toHaveBeenCalled();
+  });
+
   it('assigns a waitlisted volunteer and clears overlaps in the same transaction', async () => {
     const { service, repository } = setup({
       findSchedule: vi.fn().mockResolvedValue({ ...schedule(false), waitlistedAt: new Date() }),

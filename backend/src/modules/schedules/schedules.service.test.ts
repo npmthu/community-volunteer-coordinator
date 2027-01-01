@@ -13,11 +13,12 @@ const shift = {
   endTime: toDbTime('11:00'),
 };
 
-function setup(waitlistedAt: Date | null) {
+function setup(waitlistedAt: Date | null, status = 'UPCOMING') {
+  const eventShift = { ...shift, event: { id: 2, title: 'Drive', status } };
   const existing = {
     volunteerId: 9,
     shiftId: 7,
-    shift,
+    shift: eventShift,
     isAssigned: false,
     waitlistedAt,
     notes: null,
@@ -26,6 +27,7 @@ function setup(waitlistedAt: Date | null) {
   };
   const schedule = {
     findUnique: vi.fn().mockResolvedValue(existing),
+    delete: vi.fn(),
     count: vi.fn().mockResolvedValue(0),
     create: vi.fn(({ data }: { data: Partial<typeof existing> }) =>
       Promise.resolve({ ...existing, ...data }),
@@ -39,9 +41,10 @@ function setup(waitlistedAt: Date | null) {
     schedule,
     $queryRaw: vi.fn(),
     user: { findUnique: vi.fn().mockResolvedValue({ role: 'VOLUNTEER' }) },
-    shift: { findUnique: vi.fn().mockResolvedValue(shift) },
+    shift: { findUnique: vi.fn().mockResolvedValue(eventShift) },
   };
   const prisma = {
+    schedule,
     $transaction: vi.fn((write: (client: typeof tx) => Promise<unknown>) => write(tx)),
   } as unknown as PrismaClient;
   return { service: createSchedulesService(prisma), tx, schedule };
@@ -118,3 +121,17 @@ describe('coordinator schedule updates', () => {
     expect(schedule.update).toHaveBeenCalledBefore(schedule.findMany);
   });
 });
+
+it.each(['DRAFT', 'CANCELLED', 'COMPLETED'])(
+  'blocks coordinator schedule writes for %s events',
+  async (status) => {
+    const { service, schedule } = setup(null, status);
+    const expected = { extensions: { code: 'BAD_USER_INPUT' } };
+    await expect(service.create({ volunteerId: 9, shiftId: 7 })).rejects.toMatchObject(expected);
+    await expect(service.update(9, 7, { isAssigned: true })).rejects.toMatchObject(expected);
+    await expect(service.delete(9, 7)).rejects.toMatchObject(expected);
+    expect(schedule.create).not.toHaveBeenCalled();
+    expect(schedule.update).not.toHaveBeenCalled();
+    expect(schedule.delete).not.toHaveBeenCalled();
+  },
+);

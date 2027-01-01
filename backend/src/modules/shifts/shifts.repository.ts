@@ -45,6 +45,7 @@ export function createShiftsRepository(prisma: PrismaClient) {
         },
         include: {
           event: { select: { id: true, title: true, status: true } },
+          shiftSkills: { select: { skillId: true } },
           schedules: {
             where: { isAssigned: true },
             select: { volunteerId: true },
@@ -58,6 +59,7 @@ export function createShiftsRepository(prisma: PrismaClient) {
         where: { id },
         select: {
           status: true,
+          volunteerSkills: { select: { skillId: true } },
           schedules: {
             where: { OR: [{ isAssigned: true }, { waitlistedAt: { not: null } }] },
             select: {

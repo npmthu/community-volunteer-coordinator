@@ -4,6 +4,7 @@ import { overlaps, shiftStartInstant } from '../shifts/shifts.time.js';
 import { formatScheduleRecord } from './schedules.mapper.js';
 import { createSchedulesRepository } from './schedules.repository.js';
 import { validateCancelNote, validateShiftId } from './schedules.validation.js';
+import { createNotificationsService } from '../notifications/notifications.service.js';
 
 export type MyShiftsFilter = 'UPCOMING' | 'PAST' | 'ALL';
 
@@ -38,7 +39,9 @@ export function createApplyService(
     return user;
   }
 
-  function requireEligibleShift(shift: Awaited<ReturnType<typeof repository.findShift>>) {
+  function requireEligibleShift<T extends Awaited<ReturnType<typeof repository.findShift>>>(
+    shift: T,
+  ): NonNullable<T> {
     if (!shift) throw notFound('Shift not found.');
     if (
       shift.event.status !== EventStatus.UPCOMING &&
@@ -55,7 +58,7 @@ export function createApplyService(
     async signUpForShift(shiftId: number, ctx: ScheduleServiceContext) {
       const validShiftId = validateShiftId(shiftId);
       const user = await requireActiveVolunteer(ctx);
-      requireEligibleShift(await repository.findShift(validShiftId));
+      const shiftMeta = requireEligibleShift(await repository.findShift(validShiftId));
 
       const schedule = await prisma.$transaction(async (tx) => {
         await repository.lockUser(tx, user.userId);
@@ -69,6 +72,22 @@ export function createApplyService(
         );
         const existing = await repository.findSchedule(tx, user.userId, validShiftId);
         if (existing?.isAssigned) return existing;
+
+        const requiredSkillIds = (shift.shiftSkills ?? []).map((item) => item.skillId);
+        if (requiredSkillIds.length > 0) {
+          const volunteerSkillIds = new Set(
+            await repository.findVolunteerSkillIdsInTransaction(tx, user.userId),
+          );
+          const hasAtLeastOneSkill = requiredSkillIds.some((skillId) =>
+            volunteerSkillIds.has(skillId),
+          );
+          if (!hasAtLeastOneSkill) {
+            throw conflict(
+              'You must have at least one required skill to apply for this shift.',
+              'MISSING_REQUIRED_SKILL',
+            );
+          }
+        }
 
         if ((await repository.countActive(tx, validShiftId)) >= shift.quota) {
           throw conflict('The shift is full.', 'SHIFT_FULL');
@@ -85,7 +104,26 @@ export function createApplyService(
         await repository.clearOverlappingWaitlists(tx, user.userId, shift);
         return assigned;
       });
-
+      try {
+        if (typeof prisma.event?.findUnique === 'function') {
+          const event = await prisma.event.findUnique({
+            where: { id: shiftMeta.eventId },
+            select: { id: true, coordinatorId: true, title: true },
+          });
+          if (event?.coordinatorId) {
+            await createNotificationsService(prisma).createCoordinatorNotification({
+              eventId: event.id,
+              coordinatorId: event.coordinatorId,
+              recipientIds: [event.coordinatorId],
+              subject: `New shift application #${validShiftId}`,
+              message: `Volunteer #${user.userId} applied for shift #${validShiftId} in "${event.title}".`,
+              type: 'BEFORE_EVENT',
+            });
+          }
+        }
+      } catch (error) {
+        console.warn('[notifications] failed to notify coordinator on shift sign-up:', error);
+      }
       return formatScheduleRecord(schedule);
     },
 

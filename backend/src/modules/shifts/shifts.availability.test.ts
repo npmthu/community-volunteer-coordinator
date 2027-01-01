@@ -11,14 +11,21 @@ const shift = {
   endTime: toDbTime('10:00'),
   quota: 1,
   id: 1,
+  shiftSkills: [],
   schedules: [],
 };
 
-function available(waiting: boolean, assigned: boolean, status = 'ACTIVE') {
+function available(
+  waiting: boolean,
+  assigned: boolean,
+  status = 'ACTIVE',
+  volunteerSkills: { skillId: number }[] = [],
+) {
   const prisma = {
     user: {
       findUnique: vi.fn().mockResolvedValue({
         status,
+        volunteerSkills,
         schedules: [
           ...(waiting ? [{ shift, isAssigned: false, waitlistedAt: now() }] : []),
           ...(assigned
@@ -35,6 +42,7 @@ function available(waiting: boolean, assigned: boolean, status = 'ACTIVE') {
           { ...shift, id: 2, schedules: [{ volunteerId: 8 }] },
           { ...shift, id: 3, schedules: [{ volunteerId: 9 }] },
           { ...shift, id: 4, startTime: toDbTime('08:00') },
+          { ...shift, id: 5, shiftSkills: [{ skillId: 2 }, { skillId: 3 }] },
         ]),
     },
   } as unknown as PrismaClient;
@@ -48,6 +56,7 @@ it('offers waiting even on full shifts, keeps direct signup and filters only by 
     { viewerWaitlisted: true, canJoinWaitlist: false, canApply: true, slotsLeft: 1 },
     { viewerWaitlisted: false, canJoinWaitlist: true, canApply: false, slotsLeft: 0 },
     { viewerSignedUp: true, canJoinWaitlist: false, canApply: false },
+    { id: 5, canJoinWaitlist: true, canApply: false, slotsLeft: 1 },
   ]);
   expect(await list({ onlyAvailable: true }, context)).toEqual([rows[0]]);
 });
@@ -57,4 +66,14 @@ it('blocks waitlist joins on conflicts and inactive accounts', async () => {
     const shifts = await list({}, context);
     expect(shifts.some((row) => row.canJoinWaitlist)).toBe(false);
   }
+});
+
+it('allows direct signup with one matching skill and keeps waitlists open without a match', async () => {
+  const noMatch = available(false, false, 'ACTIVE', [{ skillId: 1 }]);
+  const oneMatch = available(false, false, 'ACTIVE', [{ skillId: 3 }]);
+  expect((await noMatch({}, context)).find((row) => row.id === 5)).toMatchObject({
+    canApply: false,
+    canJoinWaitlist: true,
+  });
+  expect((await oneMatch({ onlyAvailable: true }, context)).map((row) => row.id)).toEqual([1, 5]);
 });

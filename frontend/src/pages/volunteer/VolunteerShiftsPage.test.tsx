@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { VolunteerShiftsPage } from './VolunteerShiftsPage';
@@ -19,6 +20,7 @@ const initial = {
   endTime: '10:00',
   shiftName: 'Morning',
   slotsLeft: 0,
+  requiredSkills: [] as { id: number; name: string }[],
   canApply: false,
   hasTimeConflict: false,
   viewerWaitlisted: false,
@@ -30,7 +32,17 @@ vi.mock('@/generated/graphql', () => ({
   useAuthMeQuery: () => ({ data: { me: { id: 5 } } }),
   useAvailableShiftsQuery: () => ({ data: { availableShifts: [shift] }, refetch: refresh }),
   useGetEventsQuery: () => ({ data: { events: [{ id: 2, title: 'Drive' }] } }),
-  useGetMySchedulesQuery: () => ({ refetch: schedules }),
+  useGetEventCategoriesQuery: () => ({ data: { eventCategories: [] } }),
+  useGetMySchedulesQuery: () => ({
+    data: {
+      mySchedules: [
+        { shiftId: 7, state: 'WAITLISTED' },
+        { shiftId: 8, state: 'INACTIVE' },
+        { shiftId: 9, state: 'ASSIGNED' },
+      ],
+    },
+    refetch: schedules,
+  }),
   useJoinShiftWaitlistMutation: () => [join],
   useLeaveShiftWaitlistMutation: () => [leave],
   useJoinEventWaitlistMutation: () => [joinEvent],
@@ -60,7 +72,13 @@ afterEach(() => {
 });
 async function open(values: Partial<typeof initial> = {}) {
   Object.assign(shift, values);
-  act(() => root.render(<VolunteerShiftsPage />));
+  act(() =>
+    root.render(
+      <MemoryRouter>
+        <VolunteerShiftsPage />
+      </MemoryRouter>,
+    ),
+  );
   await click('View');
 }
 
@@ -147,4 +165,41 @@ it('never carries a draft from signup into cancellation', async () => {
   await click('Apply');
   await click('Cancel registration');
   expect(cancel).toHaveBeenCalledWith({ variables: { shiftId: 7, note: null } });
+});
+
+it('counts only assignments in Applied and never marks a waitlist entry as joined', async () => {
+  await open({ viewerWaitlisted: true, canJoinWaitlist: false });
+  expect(box.querySelector('article')?.textContent).not.toContain('Joined');
+  await click('Close');
+  await click('Applied1');
+  expect(box.textContent).toContain('My Applied Shifts (1)');
+  expect(box.textContent).toContain('Shift #9');
+  expect(box.textContent).not.toContain('Shift #7');
+  expect(box.textContent).not.toContain('Shift #8');
+});
+
+it('shows required skills and offers the waitlist when direct signup needs a skill', async () => {
+  await open({ slotsLeft: 1, requiredSkills: [{ id: 2, name: 'Teaching' }] });
+  expect(box.querySelector('[role=dialog]')?.textContent).toContain('Teaching');
+  expect(box.querySelector('[role=note]')?.textContent).toContain('at least one');
+  expect(box.querySelector('[role=note] a')?.getAttribute('href')).toBe('/profile');
+  expect(button('Apply')).toBeUndefined();
+  await click('Join waitlist');
+  expect(join).toHaveBeenCalledWith({ variables: { shiftId: 7 } });
+});
+
+it('explains a skill mismatch if requirements change before signup', async () => {
+  await open({ slotsLeft: 1, canApply: true });
+  apply.mockRejectedValue({
+    graphQLErrors: [{ extensions: { reason: 'MISSING_REQUIRED_SKILL' } }],
+  });
+  await click('Apply');
+  expect(box.querySelector('[role=status]')?.textContent).toContain('at least one');
+});
+
+it('keeps the cancellation deadline message for assignments', async () => {
+  await open({ viewerSignedUp: true, canJoinWaitlist: false });
+  cancel.mockRejectedValue({ graphQLErrors: [{ extensions: { reason: 'TOO_LATE_TO_CANCEL' } }] });
+  await click('Cancel registration');
+  expect(box.querySelector('[role=status]')?.textContent).toContain('24 hours');
 });

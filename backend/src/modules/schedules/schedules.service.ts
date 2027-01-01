@@ -1,4 +1,3 @@
-import { GraphQLError } from 'graphql';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { badUserInput, conflict, notFound } from '../../lib/errors.js';
 import { formatScheduleRecord } from './schedules.mapper.js';
@@ -20,6 +19,15 @@ export interface CreateScheduleDto {
 export interface UpdateScheduleDto {
   isAssigned?: boolean | null;
   notes?: string | null;
+}
+
+function assertEventCanModifySchedule(eventStatus: string) {
+  if (eventStatus === 'COMPLETED' || eventStatus === 'CANCELLED') {
+    throw badUserInput(`Cannot modify schedules for a ${eventStatus.toLowerCase()} event`);
+  }
+  if (eventStatus === 'DRAFT') {
+    throw badUserInput('Cannot schedule volunteers for a draft event');
+  }
 }
 
 export function createSchedulesService(prisma: PrismaClient) {
@@ -46,7 +54,7 @@ export function createSchedulesService(prisma: PrismaClient) {
           ...(filter?.isAssigned != null ? { isAssigned: filter.isAssigned } : {}),
         },
         include: scheduleReadInclude,
-        orderBy: [{ shiftId: 'asc' }, { createdAt: 'desc' }],
+        orderBy: [{ createdAt: 'desc' }, { updatedAt: 'desc' }],
       });
 
       return records.map(formatScheduleRecord);
@@ -74,6 +82,7 @@ export function createSchedulesService(prisma: PrismaClient) {
 
         const shift = await repository.findShiftInTransaction(tx, shiftId);
         if (!shift) throw notFound('Shift not found');
+        assertEventCanModifySchedule(shift.event.status);
         if (await repository.findSchedule(tx, volunteerId, shiftId)) {
           throw conflict('Volunteer is already scheduled for this shift');
         }
@@ -98,6 +107,7 @@ export function createSchedulesService(prisma: PrismaClient) {
       return withScheduleLocks(volunteerId, shiftId, async (tx) => {
         const existing = await repository.findSchedule(tx, volunteerId, shiftId);
         if (!existing) throw notFound('Schedule not found');
+        assertEventCanModifySchedule(existing.shift.event.status);
 
         const assigning = input.isAssigned === true && !existing.isAssigned;
         if (assigning && existing.waitlistedAt != null) {
@@ -117,15 +127,9 @@ export function createSchedulesService(prisma: PrismaClient) {
     },
 
     async delete(volunteerId: number, shiftId: number) {
-      const existing = await prisma.schedule.findUnique({
-        where: { volunteerId_shiftId: { volunteerId, shiftId } },
-      });
-
-      if (!existing) {
-        throw new GraphQLError('Schedule not found', {
-          extensions: { code: 'NOT_FOUND' },
-        });
-      }
+      const existing = await repository.findSchedule(prisma, volunteerId, shiftId);
+      if (!existing) throw notFound('Schedule not found');
+      assertEventCanModifySchedule(existing.shift.event.status);
 
       await prisma.schedule.delete({
         where: { volunteerId_shiftId: { volunteerId, shiftId } },

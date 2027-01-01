@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { scheduleError } from '@/features/schedules/scheduleError';
+import { Link } from 'react-router-dom';
+import { requiredSkillMessage, scheduleError } from '@/features/schedules/scheduleError';
 import {
   useAvailableShiftsQuery,
   useCancelSignupMutation,
@@ -107,9 +108,18 @@ export function ShiftApplyModal({
     });
   }
 
-  const requirementLabel = selectedShift?.expRequired
-    ? 'Prior volunteer experience required'
-    : 'No prior experience required';
+  const notEligible = Boolean(
+    volunteerId &&
+    selectedShift &&
+    !isSignedUp &&
+    !isFull &&
+    !hasConflict &&
+    !selectedShift.canApply,
+  );
+
+  const eligibilityMessage = selectedShift?.requiredSkills.length
+    ? requiredSkillMessage
+    : 'You are currently not eligible to apply for this shift.';
 
   async function handleApply() {
     if (!selectedShift || !volunteerId || !canApply) return;
@@ -176,7 +186,7 @@ export function ShiftApplyModal({
           </Button>
         </div>
 
-        <dl className="mt-3 grid grid-cols-1 gap-1.5 rounded-xl bg-[#F5F8F4] p-3 text-xs sm:grid-cols-2">
+        <dl className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-[#F5F8F4] p-3 text-xs sm:grid-cols-2">
           <div>
             <dt className="font-semibold text-[#5A685D]">Location</dt>
             <dd className="text-[#243026]">{event.location || 'TBA'}</dd>
@@ -190,10 +200,6 @@ export function ShiftApplyModal({
             <dd className="line-clamp-2 text-[#3F4E42]">
               {event.description || 'No additional event description provided.'}
             </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="font-semibold text-[#5A685D]">Requirement</dt>
-            <dd className="text-[#3F4E42]">{requirementLabel}</dd>
           </div>
         </dl>
 
@@ -247,6 +253,7 @@ export function ShiftApplyModal({
               const joined = shift.viewerSignedUp ?? signedUpShiftIds.has(shift.id);
               const active = shift.id === selectedShift?.id;
               const shiftFull = shift.slotsLeft <= 0;
+              const shiftSkills = shift.requiredSkills ?? [];
               return (
                 <button
                   key={shift.id}
@@ -258,24 +265,41 @@ export function ShiftApplyModal({
                     setSelectedShiftId(shift.id);
                     setFeedback(null);
                   }}
-                  className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
                     active
                       ? 'border-[#273B2E] bg-[#EEF4EC]'
                       : 'border-[#DCE6D9] bg-white hover:bg-[#F7FAF6]'
                   }`}
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-[#18251D]">{shift.shiftName}</p>
                     <p className="text-xs text-[#5A685D]">
                       {shift.shiftDate} · {shift.startTime} – {shift.endTime}
                     </p>
+                    {(shift.expRequired || shiftSkills.length > 0) && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {shift.expRequired && (
+                          <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
+                            Exp. required
+                          </span>
+                        )}
+                        {shiftSkills.map((skill) => (
+                          <span
+                            key={skill.id}
+                            className="rounded-md bg-[#E1EBDD]/80 px-1.5 py-0.5 text-[10px] font-medium text-[#273B2E]"
+                          >
+                            {skill.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {!joined && shift.hasTimeConflict && (
                       <p className="mt-0.5 text-[11px] font-medium text-amber-700">
                         Conflicts with existing schedule
                       </p>
                     )}
                   </div>
-                  <div className="text-right text-xs">
+                  <div className="shrink-0 text-right text-xs">
                     <p className="font-semibold text-[#273B2E]">
                       {shiftFull ? 'Out of slots' : `${shift.slotsLeft} slots left`}
                     </p>
@@ -309,6 +333,22 @@ export function ShiftApplyModal({
               placeholder="Any availability note for the coordinator"
               className="mt-1 w-full rounded-xl border border-[#C9D8C5] px-3 py-1.5 text-sm outline-none focus:border-[#273B2E]"
             />
+          </div>
+        )}
+
+        {notEligible && (
+          <div
+            role="note"
+            className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+          >
+            <p className="font-medium">{eligibilityMessage}</p>
+            <Link
+              to="/profile"
+              onClick={onClose}
+              className="mt-1 inline-block font-semibold text-[#273B2E] underline hover:text-[#18251D]"
+            >
+              Update your profile &amp; skills →
+            </Link>
           </div>
         )}
 
@@ -361,7 +401,9 @@ export function ShiftApplyModal({
                       ? 'Out of slots'
                       : hasConflict
                         ? 'Conflict'
-                        : 'Apply'}
+                        : notEligible
+                          ? 'Requirements not met'
+                          : 'Apply'}
                 </ActionButton>
               )}
             </>
